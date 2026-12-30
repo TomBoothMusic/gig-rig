@@ -7,6 +7,7 @@
 #include "spring/SpringReverb.h"
 #include "tapedelay/TapeDelay.h"
 #include "tremolo/Tremolo.h"
+#include "wavetrem/WaveTrem.h"
 #include "vibrato/Vibrato.h"
 #include "wah/Wah.h"
 #include "circuitwah/CircuitWah.h"
@@ -93,6 +94,7 @@ void consoleEqChecks (const Check&);
 void deluxeDelayChecks (const Check&);
 void spatialChorusChecks (const Check&);
 void tremoloChecks (const Check&);
+void waveTremChecks (const Check&);
 void springChecks (const Check&);
 void modulationChecks (const std::string& id, const Check&);
 void reverbChecks (const std::string& id, const Check&);
@@ -153,7 +155,9 @@ const std::vector<EffectType>& effectTypes()
         { "spring",       "Spring reverb",         "Time", "Two-spring tank like a Fender Deluxe Reverb's, with the drip. Put it after the amp.",
           [] { return std::make_unique<SpringReverb>(); }, springChecks, "Kept" },      // in the chains only (Tom, 28 Dec 2026); older acts and songs with it in a mixer slot still load
         { "tremolo",      "Tremolo",               "Modulation", "The amp's pulsing volume (the Dream calls it vibrato): speed, intensity and a smooth-to-choppy shape. After the amp.",
-          [] { return std::make_unique<Tremolo>(); }, tremoloChecks },
+          [] { return std::make_unique<Tremolo>(); }, tremoloChecks, "", true },   // retired (30 Dec 2026: the amp's own Vibrato and the tremolo pedal from its circuit, wavetrem, take its place); still loads, its sound untouched
+        { "wavetrem",     "Tremolo pedal (circuit)", "Modulation", "The 1997 compact tremolo pedal built from its circuit: a triangle that Wave turns into a square, a gain cell, and the pedal's own Rate, Wave and Depth. For the acoustic, or any chain.",
+          [] { return std::make_unique<WaveTrem>(); }, waveTremChecks },
         { "vibrato",      "Vibrato",               "Modulation", "True pitch vibrato (VB-2 style): only the wobbled sound comes out.",
           [] { return std::make_unique<Vibrato>(); }, [] (const Check& c) { modulationChecks ("vibrato", c); } },
         { "chorus",       "Chorus",                "Modulation", "Analog-style chorus (CE-2): two swept, slightly dark copies with the dry guitar.",

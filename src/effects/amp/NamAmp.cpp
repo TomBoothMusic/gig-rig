@@ -230,6 +230,19 @@ NamAmp::NamAmp()
     pTreble   = tone ("treble",   "Treble");
     pPresence = tone ("presence", "Presence");
 
+    // The amp's own Vibrato (30 Dec 2026; AmpVibrato.h): the panel's words and ranges. The switch is the amp's footswitch.
+    // After every older setting; saved with presets and songs. Off (how it starts, and how every older file reads) is the
+    // amp as before, sample for sample.
+    pVibrato   = addToggle ("vibrato", "Vibrato", false);
+    pSpeed     = addParam ("speed",     "Speed",     "", 1.0f, 10.0f, 5.0f);
+    pIntensity = addParam ("intensity", "Intensity", "", 1.0f, 10.0f, 5.0f);
+    for (int i = 0; i <= vibratoPoints; ++i)
+    {
+        const double knob = 1.0 + 9.0 * (double) i / (double) vibratoPoints;
+        vibratoHz[(size_t) i]   = (float) ampvibrato::hertzAt (knob);
+        vibratoGrid[(size_t) i] = (float) ampvibrato::gridSwingAt (knob);
+    }
+
     std::string def;
     {
         std::lock_guard<std::mutex> l (folderLock);
@@ -449,6 +462,7 @@ void NamAmp::onPrepare (double rate, int /*maxBlock*/)
     oldOut.assign (maxInner, 0.0f);
     here.assign ((size_t) (2 * maxInner + 4), 0.0f);
     dcBlock.highPass (rate, 5.0);
+    vibratoEvery = std::max (8, (int) std::lround (rate / 3000.0));     // the lamp and cell worked 3000 times a second
     fadeLength = std::max (1, (int) (0.02 * rate));
 
     // Audio is stopped while preparing: take any model waiting, and settle the one in use.
@@ -483,6 +497,12 @@ void NamAmp::onReset() noexcept
     haveCarry = false;
     lastInGain = lastOutGain = -1.0f;
     dcBlock.clear();
+    vibrato.rest();
+    vibratoAsleep = true;
+    vibratoSleptSeconds = 1.0e6;
+    vibratoUntil = 0;
+    vibratoLevel = vibratoAim = 1.0f;
+    vibratoInc = 0.0f;
     std::fill (here.begin(), here.end(), 0.0f);
     hereCount = factor == 2 ? 1 : 0;    // one sample of slack, so an odd-sized chunk always has one to give
 }
@@ -600,6 +620,59 @@ void NamAmp::runModel (Model& m, const float* in, float* out, int n) noexcept
     }
 }
 
+void NamAmp::runVibrato (float* x, int n) noexcept
+{
+    // The amp's Vibrato, after the whole capture (AmpVibrato.h says why there). Off and the cell dark again, it is asleep:
+    // no sample is touched, which is the amp of every build before.
+    const bool on = value (pVibrato) >= 0.5f;
+
+    if (vibratoAsleep)
+    {
+        if (! on)
+        {
+            vibratoSleptSeconds += (double) n / sampleRate();
+            return;
+        }
+
+        // Switched on: the driver's cathode capacitor has been emptying through its resistor all the while.
+        vibrato.cathodeVolts *= std::exp (-std::min (vibratoSleptSeconds, 100.0) / (ampvibrato::cathodeOhms * ampvibrato::cathodeFarads));
+        vibrato.turn = 0.5;
+        vibratoAsleep = false;
+        vibratoUntil = 0;
+        vibratoLevel = vibratoAim = 1.0f;
+        vibratoInc = 0.0f;
+    }
+
+    const float place = std::clamp ((value (pSpeed) - 1.0f) / 9.0f, 0.0f, 1.0f) * (float) vibratoPoints;
+    const int at = std::min ((int) place, vibratoPoints - 1);
+    const float part = place - (float) at;
+    const double hz   = vibratoHz[(size_t) at]   + part * (vibratoHz[(size_t) at + 1]   - vibratoHz[(size_t) at]);
+    const double grid = vibratoGrid[(size_t) at] + part * (vibratoGrid[(size_t) at + 1] - vibratoGrid[(size_t) at]);
+    const double knob = value (pIntensity), seconds = (double) vibratoEvery / sampleRate();
+
+    for (int i = 0; i < n; ++i)
+    {
+        if (vibratoUntil <= 0)
+        {
+            vibratoUntil = vibratoEvery;
+            vibratoLevel = vibratoAim;      // exactly where the last glide was going, so rounding never gathers
+            vibrato.step (seconds, on, hz, grid);
+            vibratoAim = (float) vibrato.level (knob);
+            vibratoInc = (vibratoAim - vibratoLevel) / (float) vibratoEvery;
+        }
+
+        --vibratoUntil;
+        x[i] *= (vibratoLevel += vibratoInc);
+    }
+
+    if (! on && vibrato.dark() && vibratoAim == 1.0f && vibratoInc == 0.0f)
+    {
+        vibratoAsleep = true;
+        vibratoSleptSeconds = 0.0;
+        vibratoLevel = 1.0f;
+    }
+}
+
 void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
 {
     if (n <= 0)
@@ -709,6 +782,8 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
 
     for (int i = 0; i < n; ++i)
         x[i] = dcBlock.run (x[i], 0) * (outNow += outStep);
+
+    runVibrato (x, n);
 
     for (int c = 1; c < numCh; ++c)
         std::copy (x, x + n, ch[c]);

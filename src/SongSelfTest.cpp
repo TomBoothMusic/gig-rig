@@ -115,6 +115,17 @@ void runSongSelfTest (const Check& check)
 
     // ---- FX switches by looper bank (Tom, 27 Dec 2026): "bank 2 switch" lines ----
     {
+        // The amp's Vibrato as a switch's job (30 Dec 2026): the words "amp vibrato" (an effect called vibrato keeps "vibrato on off").
+        {
+            const auto vib = SongSounds::fromText ("switch 4 = Electric / amp vibrato\nswitch 5 = Electric / vibrato on off\n");
+            fx::ChainModel withAmp;
+            withAmp.slots.push_back ({ "amp", true, {}, {} });
+            check (vib.switches.size() == 2 && vib.switches[0].action == "amp vibrato" && vib.switches[1].action == "vibrato on off"
+                   && vib.toText ("x").contains ("switch 4 = Electric / amp vibrato")
+                   && switchActionWords (EffectsRack::actionAmpVibrato, withAmp) == "amp vibrato",
+                   "songs: 'amp vibrato' is a switch's job (the amp's own Vibrato on and off) and comes back from the file as written");
+        }
+
         const auto song = SongSounds::fromText ("switch 5 = Electric / chorus on off\nbank 2 switch 5 = Electric / tremolo on off\nbank 2 switch 6 = free\nbank 2 switch 99 = free\n");
         const auto again = SongSounds::fromText (song.toText ("x"));
         check (song.switches.size() == 3 && song.notUnderstood.size() == 1

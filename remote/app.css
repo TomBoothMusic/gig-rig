@@ -3258,3 +3258,10 @@ div.gx-tbtog span:first-child { display: none; }
 .gf-mhlogo.has-logo .gf-logo { filter: drop-shadow(0 1px 0 #9c9a93) drop-shadow(0 2px 3px #000); }
 .gf-tblogo.has-logo { font: inherit; width: clamp(80px, 16cqi, 180px); }
 .f-blackface .gf-panel .gf-row { flex-wrap: nowrap; }
+/* the amp's own Vibrato: its switch and two knobs in a ruled box at the panel's end; on a narrow screen the box drops under the other knobs */
+.f-blackface .gl-vib { display: flex; align-items: flex-end; flex: 0 0 auto; gap: 4px clamp(8px, 1.8cqi, 18px); padding: 4px 0 2px clamp(8px, 1.8cqi, 18px); border-left: 1px solid #f6f4ee55; }
+.f-blackface .gl-vib .gk, .f-blackface .gf-panel .gf-row > .gk { flex: 0 0 auto; }
+/* six knobs and a switch fill the panel's width, as on the amp; its name and the lamp go on a line under them */
+.f-blackface .gf-panel { flex-wrap: wrap; justify-content: space-around; row-gap: 6px; } .f-blackface .gf-panel .gf-rows { flex: 1 1 100%; }
+@container (min-width: 621px) { .f-blackface .gf-panel .gf-row { gap: 4px clamp(8px, 2cqi, 22px); } .f-blackface .gk-size-M .gk-dial { --d: clamp(56px, 7.4cqi, 84px); } }
+@container (max-width: 620px) { .f-blackface .gf-panel .gf-row { flex-wrap: wrap; justify-content: center; } .f-blackface .gl-vib { border-left: 0; border-top: 1px solid #f6f4ee55; } }

@@ -1245,8 +1245,12 @@ void whammyChecks (const Check& check)
     }
 }
 
+void ampVibratoChecks (const Check& check);     // amp/AmpVibratoChecks.cpp
+
 void ampChecks (const Check& check)
 {
+    ampVibratoChecks (check);
+
     constexpr double rate = 96000.0;
     const size_t from = (size_t) (0.4 * rate);
 

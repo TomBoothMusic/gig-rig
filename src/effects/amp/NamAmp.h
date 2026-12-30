@@ -2,6 +2,7 @@
 
 #include "../Effect.h"
 #include "../Oversampler.h"
+#include "AmpVibrato.h"
 
 #include <array>
 #include <atomic>
@@ -34,6 +35,12 @@ namespace gigrig::fx
     amp's Input and Output knobs are shared by every model the switch steps through); either may be left off (0 dB), and
     the cab may be "none" (a model with its cab built in that only needs its levels). A model with no line plays as every
     build before, sample for sample. The file's words and layout are on Tom's disk: never rename, only add.
+
+    Its Vibrato (30 Dec 2026, Tom: the pulsing volume on the amp's own face, named as the amp names it): the black-panel
+    combo's oscillator, neon lamp and light cell worked out from its drawing (AmpVibrato.h), after the capture. Settings
+    "vibrato" (the footswitch: on or off), "speed" and "intensity" (1 to 10, as the panel), added after every older
+    setting and saved with presets and songs like Input and Output (not kept per capture: it is switched per song).
+    Off, or Intensity at 1, is the amp as before, sample for sample.
 
     Loading happens on the message thread; the audio thread only swaps pointers. */
 class NamAmp final : public Effect
@@ -89,6 +96,7 @@ private:
     static bool loadCab (Model& m, const std::string& modelFolder, std::string& note);
 
     void updateTone() noexcept;
+    void runVibrato (float* x, int n) noexcept;
 
     int pInput, pOutput, pBass = -1, pMiddle = -1, pTreble = -1, pPresence = -1;
     static constexpr int toneBands = 4;
@@ -116,6 +124,16 @@ private:
     std::vector<float> inner, innerOut, oldOut, here;
     OnePole dcBlock;
     int latency = 0;
+
+    // The amp's Vibrato (AmpVibrato.h). Audio thread, but for the two tables (made once, in the constructor).
+    int pVibrato = -1, pSpeed = -1, pIntensity = -1;
+    static constexpr int vibratoPoints = 64;
+    std::array<float, vibratoPoints + 1> vibratoHz {}, vibratoGrid {};     // the oscillator's speed and the driver's grid swing, Speed 1 to 10
+    ampvibrato::Works vibrato;
+    bool vibratoAsleep = true;          // off and the cell dark again: nothing is worked on and no sample is touched
+    double vibratoSleptSeconds = 1.0e6; // how long it has been so (the driver's cathode capacitor empties meanwhile)
+    int vibratoEvery = 32, vibratoUntil = 0;    // the lamp and cell are worked once in this many samples...
+    float vibratoLevel = 1.0f, vibratoAim = 1.0f, vibratoInc = 0.0f;   // ...and the level glides between
 };
 
 } // namespace gigrig::fx

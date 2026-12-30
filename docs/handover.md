@@ -525,6 +525,10 @@ gear each needs. **New this week, none tried:** `board-look`, `fx-bank-2`, `rec-
 
 **Things on the W1 a later chat must know** (section 6b for the routine):
 
+- **The amp's Vibrato and the tremolo pedal** (30 Dec 2026; `docs/effects.md`, the three sections of that day): built, **not heard by Tom**. His
+  listening clips are in the project files, `tremolo-30-dec/`. `tools/tremolo_to_vibrato.py` (list, `--go`, `--undo`) is **not run and waits for his
+  pick**; most of his electric presets have the tremolo slower (2.4 to 2.95 a second) than the amp's circuit can go (3.1 at Speed 1), which the list
+  marks. `Gear names.txt` wants a line for `wavetrem`. The demo's data has not been topped up with the new effect and the amp's three settings.
 - **Tom's presets and songs onto the circuit gold overdrive and vibe** (30 Dec 2026, Tom's pick): `tools/pedals_to_circuit.py` is not yet run on the W1.
   Run it there (list first, then `--go`) with Tom's yes for that session, on a build that has `horseman` and `lampvibe` (862 or later), then load the song again.
   `--undo` puts the copies back. `docs/effects.md`, "The circuit gold overdrive and vibe in place of the first ones".

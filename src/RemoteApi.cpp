@@ -3188,6 +3188,7 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
 
             const bool known = (a.action >= 0 && a.action <= 9) || a.action == EffectsRack::actionPedalToe || a.action == EffectsRack::actionFree
                             || a.action == EffectsRack::actionNextDrive || a.action == EffectsRack::actionPreviousDrive || a.action == EffectsRack::actionPreviousAmp
+                            || a.action == EffectsRack::actionAmpVibrato
                             || (EffectsRack::isSlotAction (a.action) && a.action - 10 < (int) rack.chain (a.chain).model().slots.size());
             if (! known)
                 return "A switch cannot do that (action " + juce::String (a.action) + ").";

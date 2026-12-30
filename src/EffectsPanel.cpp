@@ -804,6 +804,7 @@ void EffectsPanel::fillPedalRow (EffectsRack& rack, int i, juce::ComboBox& sb, j
         ab.addItem ("Chain " + juce::String (c + 1) + " (" + r.name + "): on/off", c * 100 + 2);
         ab.addItem ("Chain " + juce::String (c + 1) + ": next amp sound", c * 100 + 8);
         ab.addItem ("Chain " + juce::String (c + 1) + ": previous amp sound", c * 100 + EffectsRack::actionPreviousAmp);
+        ab.addItem ("Chain " + juce::String (c + 1) + ": amp vibrato on/off", c * 100 + EffectsRack::actionAmpVibrato);
         ab.addItem ("Chain " + juce::String (c + 1) + ": next drive preset", c * 100 + EffectsRack::actionNextDrive);
         ab.addItem ("Chain " + juce::String (c + 1) + ": previous drive preset", c * 100 + EffectsRack::actionPreviousDrive);
         ab.addItem ("Chain " + juce::String (c + 1) + ": whammy bend while held", c * 100 + 4);
@@ -821,7 +822,7 @@ void EffectsPanel::fillPedalRow (EffectsRack& rack, int i, juce::ComboBox& sb, j
     const auto a = rack.pedalAssign (i);
     sb.setSelectedId (a.sw < 0 ? 1 : 10 + a.sw, juce::dontSendNotification);
     ab.setSelectedId (a.action == 2 ? 3 : a.action == 4 ? 5 : a.action == EffectsRack::actionPedalToe ? 99
-                        : a.action > EffectsRack::actionPedalToe ? a.chain * 100 + a.action        // 91 to 93: the code is the action
+                        : a.action > EffectsRack::actionPedalToe ? a.chain * 100 + a.action        // 91 to 96: the code is the action
                         : a.chain * 100 + (a.action == 0 ? 1 : a.action == 1 ? 2 : a.action == 3 ? 4 : a.action == 5 ? 6 : a.action == 6 ? 7 : a.action == 7 ? 8 : a.action == 8 ? 9 : a.action == 9 ? 10 : 11 + a.action - 10),
                       juce::dontSendNotification);
 }

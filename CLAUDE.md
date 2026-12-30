@@ -758,6 +758,18 @@ change a part, the checks' sums move with it). **The old `fuzz` is untouched and
 a rolled-back guitar is answered as soft picking (a "guitar volume" knob under the face is Tom's to ask for). No maker's name or model number in its
 files. Ids: never rename.
 
+**The amp's Vibrato and the tremolo pedal, from their circuits** (30 Dec 2026, Tom: the tremolo on the amp's face, called Vibrato as the amp calls
+it, and a pedal for the acoustic chain; `docs/effects.md`, "The amp's Vibrato, from the circuit" and the two sections after it; **not heard by Tom
+until he says so**): the amp effect has `vibrato` (a switch, off), `speed` and `intensity` (1 to 10, as the panel) after `presence`
+(`src/effects/amp/AmpVibrato.h`: the mid-1960s combo's oscillator ladder, neon lamp and light cell from the factory drawing's parts; the valve's figures
+and the cell's speed are ours and say so at its top). **Off, or Intensity at 1, is the amp as before, sample for sample** (a check). Applied after the
+whole capture (our assumption); saved with presets and songs, **not** kept per capture. Only the combo's face shows it (`VIB` in `remote/gear.js`: a
+new amp face must leave the three ids out). Switch job **Vibrato**: pedal action 96 (`EffectsRack::actionAmpVibrato`), song word `amp vibrato`: never
+rename or renumber. Effect `wavetrem` (`src/effects/wavetrem/`) is the three-knob tremolo pedal from its factory schematic: `rate`, `wave`, `depth`
+(0 to 10), `level` (ours, on the strip); the pedal's low cut and its small drop in level are kept. **`tremolo` is retired** (off the Add list, still
+loads, sound untouched). `tools/tremolo_to_vibrato.py` (list, `--go`, `--undo`) moves Tom's files and is **not run until Tom picks**. No maker's name
+or model number in their files. Ids: never rename, only add at the end.
+
 **The green overdrive's tone stage, from the circuit** (30 Dec 2026; `docs/effects.md`, the section of that name; **not heard by Tom until he says
 so**): `ts` has a switch `circuit` (on screen Circuit, on the strip), added after `low`: on, the tone stage is the pedal's own (1k and 0.22 uF, the
 20k Tone pot between the amplifier's inputs with 220 ohms and 0.22 uF on its wiper, 1 uF into the Level pot; one `circuit::Net` at the inner rate,

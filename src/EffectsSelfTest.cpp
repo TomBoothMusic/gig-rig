@@ -252,6 +252,37 @@ void runEffectsSelfTest (const Check& check)
         rack.setEnabled (true);
         rack.setPedalAssign (0, { -1, 0, 0 });
 
+        // The amp's Vibrato on a switch (30 Dec 2026): the amp's own footswitch. The amp stays on and only its Vibrato
+        // setting flips; a chain with no amp is left alone.
+        {
+            const auto before = rack.chain (0).model();
+            fx::ChainModel am;
+            am.slots.push_back ({ "boost", true, {}, {} });
+            am.slots.push_back ({ "amp", true, {}, {} });
+            rack.chain (0).setModel (am);
+            rack.setPedalAssign (0, { 5, 0, EffectsRack::actionAmpVibrato });
+            const auto slot = [&rack] { return rack.chain (0).model().slots[1]; };
+            const bool startsOff = rack.ampVibratoOn (0) == 0 && rack.pedalToggleState (rack.pedalAssign (0)) == 0;
+            // A press is the effects' and its work is posted to the message thread: the work itself is made here.
+            const bool taken = rack.takePedal (5, true) && rack.takePedal (5, false);
+            rack.doPedalAction (rack.pedalAssign (0));
+            const bool nowOn = rack.ampVibratoOn (0) == 1 && slot().param ("vibrato", 0.0f) == 1.0f && slot().on && rack.chain (0).model().slots[0].on
+                             && rack.pedalToggleState (rack.pedalAssign (0)) == 1 && rack.ampNote.contains ("Vibrato on");
+            rack.doPedalAction (rack.pedalAssign (0));
+            const bool offAgain = rack.ampVibratoOn (0) == 0 && rack.ampNote.contains ("Vibrato off") && slot().on && rack.pedalUse (5) == "chain 1 amp vibrato on/off";
+            fx::ChainModel none;
+            none.slots.push_back ({ "boost", true, {}, {} });
+            rack.chain (0).setModel (none);
+            rack.doPedalAction (rack.pedalAssign (0));
+            const bool noAmp = rack.ampVibratoOn (0) == -1 && rack.chain (0).model().slots.size() == 1 && rack.chain (0).model().slots[0].on
+                             && rack.pedalToggleState (rack.pedalAssign (0)) == -1;
+            check (startsOff && taken && nowOn && offAgain && noAmp,
+                   "effects: a switch given the amp's Vibrato flips that one setting of the chain's amp, as the amp's own footswitch does: the amp and the rest of the chain stay on, and a chain with no amp is left alone");
+            rack.setPedalAssign (0, { -1, 0, 0 });
+            rack.chain (0).setModel (before);
+            rack.ampNote.clear();
+        }
+
         // A held switch bends the whammy: toe on the press, heel on the release.
         {
             const auto before = rack.chain (0).model();

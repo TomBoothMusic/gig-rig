@@ -323,7 +323,7 @@ void runSongRandomSelfTest (const Check& check)
                 for (int n = d.upTo (6); n > 0; --n)
                 {
                     const int sw = d.upTo (17), c = d.upTo (numChains);
-                    static const int actions[] { 0, 1, 2, 5, 7, 9, 10, 11, 12, EffectsRack::actionNextDrive, EffectsRack::actionPreviousDrive, EffectsRack::actionPedalToe };
+                    static const int actions[] { 0, 1, 2, 5, 7, 9, 10, 11, 12, EffectsRack::actionNextDrive, EffectsRack::actionPreviousDrive, EffectsRack::actionPedalToe, EffectsRack::actionAmpVibrato };
                     const int action = actions[d.upTo ((int) std::size (actions))];
                     const auto words = switchActionWords (action, models[(size_t) c]);
                     if (used[(size_t) sw] || words.isEmpty() || (EffectsRack::isSlotAction (action) && models[(size_t) c].slots.empty()))
