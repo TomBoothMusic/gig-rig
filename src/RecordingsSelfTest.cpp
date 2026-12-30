@@ -1189,6 +1189,36 @@ static void runLoopBlocksSelfTest (const Check& check, const juce::File&)
                "loop blocks: a loop longer than the section plays the part that fits and starts again with it, and the turn has no step in it (furthest "
                    + juce::String (worstCut, 9) + ", at the turn " + juce::String (worstJoin, 5) + ")");
 
+        // A loop finished inside the section (Tom, 30 Dec 2026: no longer left out): each turn, silent while it was being
+        // played on the night (that is in the raw files), then where the looper had it once it was finished.
+        {
+            const auto partFrom = first.to - loopLength / 2, partLength = loopLength;
+            const auto partError = lb.start (folder, partFrom, partLength, { first }, {});
+            const auto w = playFor (lb, partLength * 3);
+            float worstBefore = 0.0f, worstAfter = 0.0f;
+            int before = 0, after = 0;
+
+            for (juce::int64 i = settle; i < (juce::int64) w.s5.size(); ++i)
+            {
+                const auto k = i % partLength, t = partFrom + k, index = (t - first.anchor) % loopLength;
+
+                if (k < loopLength / 2 - fade)
+                {
+                    worstBefore = juce::jmax (worstBefore, std::abs (w.s5[(size_t) i] - at (raw5, t)));
+                    ++before;
+                }
+                else if (k > loopLength / 2 + fade * 2 && k < partLength - fade && index < loopLength - fade)
+                {
+                    worstAfter = juce::jmax (worstAfter, std::abs (w.s5[(size_t) i] - at (raw5, t) - at (raw5, first.anchor + index)));
+                    ++after;
+                }
+            }
+
+            check (partError.isEmpty() && before > 1000 && after > 1000 && worstBefore < 1.0e-6f && worstAfter < 2.0e-6f,
+                   "loop blocks: a loop finished inside the section is heard from where it was finished on, each turn, and not while it was still being played (furthest before "
+                       + juce::String (worstBefore, 9) + ", after " + juce::String (worstAfter, 9) + ")");
+        }
+
         // The rig runs at 96 kHz and writes its recordings at 48 (MixRecorder.h): the same loops, at the same moments, brought
         // up to its rate. Every second sample is the file's own; the ones between are the sound between them.
         {
@@ -1462,12 +1492,15 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
         bool wholeRight = whole[0].size() == (size_t) len;
         for (size_t k = 0; wholeRight && k < whole[0].size(); ++k)
             wholeRight = whole[0][k] == read[0][k] && whole[1][k] == read[1][k];
+        const bool wholeNamed = ! mp.lastMaster().getFileName().contains (MasterPlayer::beingWritten);
         mp.startMaster (0);
         play (100);
+        const bool namedWhileWriting = mp.lastMaster().getFileName().contains (MasterPlayer::beingWritten);     // a crash now leaves it so
         mp.stopMaster();
-        const bool cut = mp.lastMaster().getFileName().contains ("(cut short)") && mp.lastMaster().existsAsFile() && MasterPlayer::mastersIn (folder).size() == 3;
+        const bool cut = wholeNamed && namedWhileWriting && ! mp.lastMaster().getFileName().contains (MasterPlayer::beingWritten)
+                           && mp.lastMaster().getFileName().contains ("(cut short)") && mp.lastMaster().existsAsFile() && MasterPlayer::mastersIn (folder).size() == 3;
         check (wholeRight && cut && stereoFile (MasterPlayer::preMasterIn (folder))[0] == read[0],
-               "master player: a master of the whole recording starts at its first sample, full; one stopped early is kept and named \"(cut short)\"; the recording's own file is never changed");
+               "master player: a master of the whole recording starts at its first sample, full; one stopped early is kept and named \"(cut short)\"; while one is written its name says \"(being written)\", so a crash never leaves one that looks finished; the recording's own file is never changed");
         mp.close();
     }
 

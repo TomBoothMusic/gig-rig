@@ -588,7 +588,8 @@ notes are kept in the recording's folder in `Loop blocks.txt`, lines `rate = N` 
 `loop = track 1, overdub, from N, to N, anchor N, length N, bass 0, bar N, sockets 7 8` (`first` in place of `overdub` for the loop
 itself; samples from the start of the recording), and since 30 Dec 2026 `moved = track 1, at N, before N, after N, length N` when the
 loops are stopped and started again (or a return mode puts a loop elsewhere): a loop under a section after it plays moved by
-`after - before` (`LoopBlocks::anchorAt`), as the looper had it. **On Tom's disk: never rename the file or its words, only add.** The switch
+`after - before` (`LoopBlocks::anchorAt`), as the looper had it. A ticked loop finished inside the section (even in part) is heard each turn from the place it was finished on, and not
+while it was still being played (that is in the raw files already); one finished after the section is not played under it. **On Tom's disk: never rename the file or its words, only add.** The switch
 presses, the pedal and the kicks of the section are made again every time round by `LoopReplay::setRegion`. Checks: the notes
 are right to the sample (part `looper`), a block loops sample for sample as the raw file, a loop under a section is where it was
 on the night, **and with nothing looping no sample changes** (part `recordings`), the orders (part `remote`).
@@ -617,7 +618,7 @@ The player bar turns amber and says MASTER:
 | **▶** / **❚❚** | Play, Pause. |
 | **Loop** | The section (or the whole file) round and round. |
 | **Clr** | Clears the section. |
-| **● Rec** | Writes a new master: the section, or the whole file. It starts two seconds early so the compressors have settled, and stops by itself. The file is `Master <time>.wav` in the recording's folder, at the recordings' own rate. |
+| **● Rec** | Writes a new master: the section, or the whole file. It starts two seconds early so the compressors have settled, and stops by itself. The file is `Master <time>.wav` in the recording's folder, at the recordings' own rate; while it is written its name ends `(being written)`, so one a crash cut short never looks finished. |
 | **✕** | Closes the player; Studio goes off. |
 
 When a master is written the screen asks **Keep or Discard**. While the player is open a new recording, a soundcheck, a copy

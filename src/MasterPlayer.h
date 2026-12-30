@@ -40,6 +40,7 @@ public:
     static constexpr const char* preMasterTrack = "Recording mix before mastering";
     /** The start of every master's file name. Never rename. */
     static constexpr const char* masterPrefix = "Master ";
+    static constexpr const char* beingWritten = " (being written)";     // a master not yet finished: never rename (Drive upload skips it)
 
     MasterPlayer();
     ~MasterPlayer() override;
@@ -136,7 +137,7 @@ private:
     double rate = 0.0, fileRate = 48000.0, lengthSecs = 0.0;
     int block = 0;
     juce::String current, words;
-    juce::File where, lastFile;
+    juce::File where, lastFile, finalFile;
     bool threads = true;
 
     juce::AudioFormatManager formats;

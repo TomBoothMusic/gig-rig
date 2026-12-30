@@ -21,7 +21,7 @@
 #   3. Never while the rig is busy: the app's "rig-busy.txt" must say "busy: none" and be under three minutes old whenever
 #      the app is running. While it records, plays a soundcheck or a master, tunes a vocal, makes a client copy or is in gig
 #      mode, nothing starts; and an upload going stops within ten seconds of any of them starting.
-#   4. Only finished masters ("Master <time>.wav", not "(cut short)", in a recording's own folder) and the client copies
+#   4. Only finished masters ("Master <time>.wav", not "(cut short)" or "(being written)", in a recording's own folder) and the client copies
 #      named in that folder's "Client copies.txt". Never a raw track, a stem or the recording mix. A file is sent only once
 #      its size has held still for a quarter of an hour.
 #   5. Nothing secret is in a file the app reads: Google's sign-in stays in rclone's own file (~/.config/rclone, only
@@ -126,7 +126,7 @@ list_wanted() {   # each line: <recording folder name>/<file name>, for files no
         {
             for f in "$dir"Master\ *.wav; do
                 [ -f "$f" ] || continue
-                case "$(basename "$f")" in *"(cut short)"*) continue ;; esac
+                case "$(basename "$f")" in *"(cut short)"*|*"(being written)"*) continue ;; esac     # a crash leaves "(being written)"
                 basename "$f"
             done
             if [ -f "$dir/Client copies.txt" ]; then
