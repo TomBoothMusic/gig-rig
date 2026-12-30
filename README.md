@@ -678,6 +678,26 @@ sliders. Park the Pedal half way to hear a "cocked wah". Save what you like as a
 **Copy effects results** button lists them), and anything that still feels wrong: the sweep
 bunching up at one end of the pedal, too thin toe down, too boomy heel down.
 
+### The wah worked out from its circuit (30 December 2026)
+
+A second wah, **Wah (circuit)** in the Add list, is the classic pedal built from its circuit, part by part: the coil,
+both transistors and the pot. The first wah above is untouched, so you can play one against the other and keep the one
+you like. It has a **Model** switch (**Classic**, the standard pedal, or **Sixties**, the first one), and under the face:
+
+| Knob | What it does |
+|---|---|
+| **Q** | The resistor across the coil. 33 is the pedal's own. Higher is a taller, sharper peak; lower is gentler. |
+| **Range** | The sweep capacitor. 10 is the pedal's own. Higher moves the whole sweep lower and growlier; lower moves it up. |
+| **Heel Stop**, **Toe Stop** | Where the rocker's two ends sit on the pot. Bring one in to stop the sweep short at that end. |
+| **Gear** | The rack moved along the pot's teeth, as you did on your own pedal: the same foot travel on another part of the pot. Plus is toward the bright end. |
+| **Taper** | How the pot spreads the sweep over the travel. 15 is the old kind of pot (most of the change near the toe); 50 spreads it evenly. |
+| **Glide**, **Level** | As on the first wah. At Level 0 it is louder than the guitar going in, as the real pedal is. |
+
+It works with the expression pedal, the toe switch and the "wah sweep while held" switch exactly as the first wah does.
+Where every part's value came from, and which are our own best guess, is in `docs/effects.md`, "The wah, from the
+circuit". **What to send Claude:** which Model you like, and your Q, Range, Gear and Taper once it feels right under
+the foot.
+
 ## The effects, fifth batch: acoustic, vocal and bass chains
 
 This build has every effect the acoustic, vocal and bass chains need, so that all three chains

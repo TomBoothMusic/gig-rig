@@ -776,6 +776,9 @@ p.knob(97, 52, 14, BLACK, 50)
 p.lamp(70, 22, 3.6)
 p.foot(70, 102, 14)
 
+rocker("circuitwah", "Wah (circuit): the same black rocker and ridged tread, a chrome strip at the toe", 0x1b1b1d, tread=0x242426)
+PICTURES[-1].rect(13, 19, 70, 5, 2, 0xb9bdc2)
+
 
 def main():
     ids = [p.id for p in PICTURES]

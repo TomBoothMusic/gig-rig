@@ -363,6 +363,22 @@ void runEffectsSelfTest (const Check& check)
                    "effects: a held switch puts the wah's pedal at the toe and letting go brings it back to the heel");
         }
 
+        // The same switch rocks the circuit wah (30 Dec 2026): it has the first wah's "pedal".
+        {
+            const auto before = rack.chain (0).model();
+            fx::ChainModel wm;
+            wm.slots.push_back ({ "boost", true, {}, {} });
+            wm.slots.push_back ({ "circuitwah", true, {}, {} });
+            rack.chain (0).setModel (wm);
+            const bool down = rack.sweepWah (0, true);
+            const float toe = rack.chain (0).model().slots[1].param ("pedal", -1.0f);
+            rack.sweepWah (0, false);
+            const float heel = rack.chain (0).model().slots[1].param ("pedal", -1.0f);
+            rack.chain (0).setModel (before);
+            check (down && toe > 99.9f && std::abs (heel) < 0.1f,
+                   "effects: a held switch rocks the circuit wah as it rocks the first wah (toe on the press, heel on letting go)");
+        }
+
         // A held switch works a delay throw: Catching on the press, Ready on the release.
         {
             const auto before = rack.chain (0).model();

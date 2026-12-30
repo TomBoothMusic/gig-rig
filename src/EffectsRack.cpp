@@ -526,11 +526,11 @@ void EffectsRack::moveChainVolumePedals (int c, float position)
 
 namespace
 {
-    /** The first wah or whammy in a row: the effect a toe switch engages. -1 if none. */
+    /** The first wah (either kind) or whammy in a row: the effect a toe switch engages. -1 if none. */
     int expressionSlot (const fx::ChainModel& m)
     {
         for (int k = 0; k < (int) m.slots.size(); ++k)
-            if (m.slots[(size_t) k].type == "wah" || m.slots[(size_t) k].type == "whammy")
+            if (m.slots[(size_t) k].type == "wah" || m.slots[(size_t) k].type == "circuitwah" || m.slots[(size_t) k].type == "whammy")
                 return k;
 
         return -1;
@@ -829,7 +829,15 @@ juce::String EffectsRack::bassText() const
 }
 
 bool EffectsRack::bendWhammy (int c, bool toeDown)    { return rockPedal (c, "whammy", toeDown); }
-bool EffectsRack::sweepWah (int c, bool toeDown)      { return rockPedal (c, "wah", toeDown); }
+// Either wah: the first one of the chain, whichever kind it is (the circuit wah, 30 Dec 2026, has the same "pedal" setting).
+bool EffectsRack::sweepWah (int c, bool toeDown)
+{
+    for (const auto& slot : chain (juce::jlimit (0, numChains - 1, c)).model().slots)
+        if (slot.type == "wah" || slot.type == "circuitwah")
+            return rockPedal (c, slot.type.c_str(), toeDown);
+
+    return false;
+}
 
 juce::StringArray EffectsRack::recipe (int c) const         { return chains[(size_t) juce::jlimit (0, numChains - 1, c)].recipe; }
 juce::StringArray EffectsRack::ampCycle (int c) const       { return chains[(size_t) juce::jlimit (0, numChains - 1, c)].ampCycle; }

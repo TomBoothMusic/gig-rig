@@ -1534,6 +1534,132 @@ unity sits; a guitar-sized note is nearly clean, an over-loud one is flattened u
 **To hear it against the old one**: thirteen short files over Tom's own electric guitar are in the project files,
 folder `vibe-listen` (never in the repository).
 
+## The wah, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026: the wah should be as close to the real thing as we can get, "really close to a high-end" one of the
+classic kind; he likes his own analog one but has tried no others, so it need not copy his; and the sweep must stay
+adjustable, because he set his real one up by moving the rack's teeth along the pot. Effect `circuitwah`
+(`src/effects/circuitwah/`, in the Add list as **Wah (circuit)**) is the classic inductor wah worked out from its
+circuit. **The first `wah` is untouched** and both are offered, so Tom can play one against the other and pick; his
+presets still load the first one. No maker's name or model number is in the new files; the real names come only from
+Tom's own `Gear names.txt`. **Not heard by Tom until he says so.**
+
+**The rule for which pedals are offered** (Tom: reliable circuit details are "the important piece of this puzzle"): a
+pedal is on the Model switch only when its part values can be backed up from published sources that agree with each
+other. Two passed. Two were left out, and why is at the end of this section.
+
+### The controls
+
+The real pedal has a rocker and nothing else. The rocker and the Model switch are on the face; the rest is on the strip
+under it, in two groups: the two parts players change inside the real pedal, and the feel under the foot.
+
+| Control | id | What it is |
+| --- | --- | --- |
+| **Model** | `model` | **Classic**: the standard pedal of the 1980s to today, with its input buffer. **Sixties**: the first pedal of the late 1960s (no buffer, a little less gain, a slightly higher sweep). Only ever add a choice at the end. |
+| **Toe** (the rocker) | `pedal` | 0% heel, 100% toe. The same id as the first wah's, so the expression pedal, the toe switch and the "wah sweep while held" switch job drive whichever wah a chain has. |
+| **Q** | `q` | The resistor across the coil, in kilohms, 10 to 150. It starts at 33, the classic pedal's part. Bigger is a taller, sharper peak (68 is the well-known change: about 3 dB more); smaller is flatter and wider. |
+| **Range** | `range` | The sweep capacitor, in nanofarads, 4.7 to 68. It starts at 10 (the classic 0.01 uF). Bigger moves the whole sweep down (22 takes the heel from 415 to 290 Hz), smaller moves it up. |
+| **Heel Stop** | `heelstop` | Where on the pot's track the rocker's heel end is, 0 to 45%. It starts at 0: the whole track, as measured in a real pedal. |
+| **Toe Stop** | `toestop` | Where the toe end is, 55 to 100%. It starts at 100. |
+| **Gear** | `gear` | The rack moved along the pot's pinion, as Tom did on his: the same travel on another part of the track, -40 to +40% of the track. Plus is toward the bright end. Moved far enough, the pot reaches its end before the rocker does, as on a real pedal. It starts at 0. |
+| **Taper** | `taper` | The pot's law: the share of its resistance reached at half travel, 5 to 50%. 15 (where it starts) is an audio pot, as the sixties pot was; 50 is a straight-line pot, which is what the modern stock pot is said to be. |
+| **Glide** | `glide` | How long the pedal takes heel to toe, as on the first wah. It starts at 30 ms (a foot is not instant). |
+| **Level** | `level` | -12 to +12 dB after the pedal. It starts at 0, which is the real pedal's own level: louder than the guitar going in (about 7 dB on Tom's test take). |
+
+### What it was built from, and how sure each part is
+
+**Classic: very well sourced.** Three independent sources agree part for part:
+
+1. An electronics site's stage-by-stage analysis of the standard pedal (electrosmash.com): every resistor and capacitor,
+   the 500 mH coil, the transistor type, the input buffer; its sums for the sweep (about 450 Hz to 1.6 kHz with a
+   straight-line pot track in use, up to 18 dB).
+2. A paper given at the 14th International Conference on Digital Audio Effects (DAFx-11, 2011) that models this very
+   pedal: the same part values in its table, the supply as measured (8.15 V), the transistor's figures (saturation
+   current 20.3 fA, forward gain 1430, reverse gain 4), and the pot **measured inside a pedal: the wiper travels from
+   0.008 to 0.999 of the track**. The authors compared their model with a measured pedal and found it close.
+3. The maker's own manual for the standard pedal: the peak at the heel between 350 and 450 Hz, at the toe between 1.5
+   and 2.5 kHz, the most gain 19.5 dB at the heel and 19 dB at the toe, the loudest input before it distorts -8 dBV.
+
+Ours comes out at 415 Hz at the heel and 1981 Hz at the toe, 19.6 and 18.9 dB: inside every one of the manual's
+figures. A well-known measured fit of a real pedal (a university course's digital wah: 450 Hz to 2.2 kHz, the peak
+four times as sharp at the heel as at the toe) agrees on the shape: ours is 3.1 sharp at the toe and 12.8 at the heel.
+
+**Sixties: fairly well sourced.** The same circuit with a few parts different, from a builder's page that examined
+original boards and lists their parts, a second builder's page that agrees, and the electronics site's analysis of the
+maker's reissue: the emitter resistor 470 ohms (390 in the Classic), the bias resistor 100k (82k), a 4 uF capacitor
+(4.7), no input buffer. Less sure: the transistor's figures are the middle of its data sheet (the originals varied),
+the supply is taken as a fresh 9 V battery, and the coil's loss is ours (below).
+
+### What is ours (assumptions)
+
+- **The coil's loss.** Its copper resistance has been measured at 15 to 18 ohms, but a real coil also loses in its core.
+  We use **40 ohms** for the Classic, the one value that makes the manual's two gain figures come out (17 ohms gives
+  21.8 dB at the heel, too tall), and 55 ohms for the Sixties (its older coil is said to measure higher). One number
+  each, at the top of `WahCircuit.h`.
+- **The pot's law.** No measured curve of a wah pot was found. Taper is therefore a setting; the stops come from the
+  paper's measured travel.
+- **Gear in percent of the track**, not in teeth: the tooth count of the pot's pinion was not found.
+- **What the pedal drives**: 1 megohm (an amp's input or the rig's next block).
+- **The Sixties has no buffer**, so on a real one the guitar's own pickups and lead are part of the circuit. The rig
+  cannot see them; the pedal is fed as if from a buffered source.
+- **The old coils' uneven saturation** (measured on originals, by the technology article at geofex.com, but with no
+  figures published) is not modelled. The transistors' own clipping is.
+- The input buffer of the Classic is modelled as its low cut only (16 Hz).
+
+### How it is built
+
+`circuitwah::Solver` (`WahCircuit.h`, plain sums) holds the whole circuit as a list of nodes: twelve resistors, the pot, five
+capacitors, the coil and both transistors, each transistor as its two junctions (the Ebers-Moll sums). Capacitors and
+coil are stepped by the trapezoid rule; the four junction voltages are solved together every sample by Newton's method,
+the feedback loop from the second transistor through the pot and the sweep capacitor included (that loop IS the wah:
+the first transistor's gain makes the small capacitor look up to thirty times bigger to the coil, and the pot sets how
+much). The pot's two halves are folded in each time the wiper moves, so a moving pedal costs little more than a still
+one. Everything is worked as its distance from the circuit's resting voltages, so silence in is silence out, to the
+last sample, and rocking the pedal in silence makes no sound. `circuitwah::response` is the true analog answer of the
+same parts, which the checks hold the sound to.
+
+No delay at the rig's 96 kHz. At 44.1 and 48 kHz it runs four times over (and reports the short delay that makes).
+It uses 2.3% of a block at 96 kHz and 64 samples.
+
+### The checks (`CircuitWahChecks.cpp`, 183 with the standard ones)
+
+- A quiet sound follows the circuit's true answer within 0.3 dB (worst found 0.09 dB) at 96 and 48 kHz, for each
+  model, at five pedal places and with Q and Range off their starting parts. **Change a part and this check's sums move
+  with it; change the solver and this check says whether it is still the circuit.**
+- The Classic against the manual: heel between 350 and 450 Hz, toe between 1.5 and 2.5 kHz, 19.5 and 19 dB within a
+  decibel, the peak more than twice as sharp at the heel, the first transistor resting between 3 and 5 V (the range
+  measured on real pedals).
+- The Sixties' own figures, what Q and Range do, the foot's road to the pot (stops, gear, taper).
+- A loud note is held as the real pedal holds it (it saturates softly near +6 dBV); a quiet one is clean.
+- Glide; Range jumped between its ends makes no click; rocking in silence is silent.
+
+### Against the first wah
+
+| | The first `wah` (at its starting knobs) | The circuit (Classic) |
+| --- | --- | --- |
+| Sweep | 400 Hz to 2.2 kHz, even steps along the travel | 415 Hz to 1981 Hz; where each note sits on the travel follows the pot (Taper) |
+| Peak height | The same everywhere (16 dB at Depth's start) | 19.6 dB at the heel, 18.9 at the toe |
+| Peak sharpness | The same everywhere (Q 6) | Four times sharper at the heel (12.8) than at the toe (3.1): the heel "honks", the toe opens out |
+| Under the peak | The plain guitar stays underneath | The bass is cut: 11 dB under the plain guitar at 100 Hz |
+| Loud playing | Never distorts | Saturates softly on its own peak, as the pedal does |
+| Level | The guitar's own | About 7 dB louder, as the pedal is |
+
+The biggest differences to the ear are the changing sharpness and the missing bass.
+
+### Left out, and why
+
+- **The adjustable high-end pedal** (a Q knob, a range switch, a boost). Only one drawing of its circuit was found,
+  traced by a hobbyist, and the forum that hosts it says it is unchecked. Its maker's manual gives the ranges of its
+  switch but no parts. Its two ideas are here all the same, as the circuit's own Q resistor and sweep capacitor.
+- **Tom's own pedal** (the standard pedal with the red coil). Its board is believed to be the Classic's with another
+  coil, but the only figures for that coil are one hobbyist's meter readings, which their author doubts; they would
+  move the sweep about 6%. If Tom ever measures his own coil, it is two numbers in `partsFor`.
+
+### To add a model
+
+A new set of parts in `circuitwah::partsFor` and a new choice **at the end** of `model`; the checks then need its
+published figures. A pedal with a different circuit (not just different parts) is a new effect.
+
 ## The gold overdrive, from the circuit (29 December 2026)
 
 Tom, 29 Dec 2026: he never liked the first copy (`klon`, "Klon style"), could not say why, and likes the same kind of

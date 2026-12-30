@@ -720,6 +720,19 @@ tungsten filament that heats fast and cools slowly, four cells each with its own
 `univibe` is untouched and both are offered until Tom picks.** The constants at the top of `LampVibe.h` say which are measured and which are ours;
 the checks hold the model to the measured ones. No maker's name or model number in its files. Ids: never rename.
 
+**The wah, from the circuit** (30 Dec 2026, Tom: as close to the real pedal as can be, the sweep still adjustable; `docs/effects.md`, "The wah,
+from the circuit"; **not heard by Tom until he says so**): effect `circuitwah` (`src/effects/circuitwah/`), the classic inductor wah: every
+resistor, capacitor, the coil and both transistors (Ebers-Moll junctions) solved together every sample (`circuitwah::Solver` in `WahCircuit.h`,
+Newton's method on the four junction voltages, the pot folded in as the wiper moves). **A model is offered only when its part values are backed
+by published sources that agree** (Tom's rule): `model` is Classic (three sources and the maker's manual figures) and Sixties (builders' pages
+from original boards); choices only add at the end. `pedal` is the first wah's id, so the expression pedal, the toe switch and the wah switch job
+drive whichever wah a chain has (`EffectsRack::expressionSlot`, `sweepWah`). `q` and `range` are the circuit's own Q resistor and sweep capacitor
+and start at the pedal's parts; `heelstop`, `toestop`, `gear` (Tom moved his real one's rack along the pot), `taper` are the foot's road to the
+pot; `glide`, `level`. **A quiet sound follows the circuit's true analog answer within 0.3 dB at 96 and 48 kHz, and the Classic's sweep and gains
+sit inside the manual's figures** (checks: change a part, the checks' sums move with it). The coil's loss (40 ohms) and the pot's law are ours and
+say so at the top of `WahCircuit.h`. **The old `wah` is untouched and both are offered until Tom picks.** No maker's name or model number in its
+files: real names come only from Tom's `Gear names.txt`. Ids: never rename.
+
 **The gold overdrive, from the circuit** (29 Dec 2026, Tom: the first copy never sounded right to him; `docs/effects.md`, "The gold overdrive,
 from the circuit"; **not heard by Tom until he says so**): effect `horseman` (`src/effects/horseman/`), the early-1990s transparent overdrive from
 the published schematic's part values: the gain stage, the two germanium diodes and both feed-forward roads as circuits (`circuit::Net`, the diode
