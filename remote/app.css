@@ -3101,3 +3101,71 @@ html.rail.has-bar .pane-eq .pane-head { gap: 4px 12px; }
 @media (min-width: 700px) { .lb-list { display: grid; grid-template-columns: 1fr 1fr; } .lb-list > .lb-row { min-width: 0; } .lb-list .lb-pick { min-width: 0; gap: 8px; padding: 6px 10px; } .lb-under { min-width: 64px; } }
 @media (max-height: 700px) and (min-width: 700px) { .lb-strip { margin-top: 4px; } .lb-sec { padding-top: 6px; } .lb-lens { margin-top: 4px; } }
 .lb-live { padding: 2px 8px; border-radius: 6px; background: #35c2b0; color: #04110f; font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+
+/* topboost: a British valve combo with the bright channel (30 Dec 2026), from a photo of the real top panel. No maker's name
+   or logo here: the name on the front comes from Tom's own file. A black panel with gold-ruled, round-cornered boxes and gold
+   capitals, black chicken-head knobs with a white line, chrome bat switches, then the front: black tolex, a black band with
+   the name in gold, a gold piping line, and the oxblood grille cloth with its pale diamond lattice. */
+.f-tb { --tolex: repeating-linear-gradient(45deg, #121212 0 2px, #1b1b1b 2px 4px); --gold: #c8a45a; --ink: #d9bf86; --ink2: #cdb37a; }
+.gf-topboost { max-width: 980px; margin: 0 auto; border-radius: 10px; padding: 10px 12px 6px; background: var(--tolex); box-shadow: inset 0 0 0 2px #000, 0 6px 14px #000a; }
+.gf-tbtop .gf-panel { display: block; padding: 10px 12px 12px; border-radius: 6px; background: linear-gradient(180deg, #1f1f1f, #161616); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 5px #1a1a1a, inset 0 0 0 6.5px var(--gold), 0 1px 0 #ffffff12; }
+.gf-tbtop .gf-row { flex-wrap: nowrap; align-items: stretch; justify-content: space-between; gap: 6px; }
+.f-tb .gl-tbsec { position: relative; display: flex; flex-direction: column; align-items: center; padding: 12px 5px 4px; min-width: 0; margin-top: 8px; border: 1.5px solid var(--gold); border-radius: 9px; flex: 0 1 auto; }
+.f-tb .gl-tbsec > .gl-row { gap: 2px 8px; flex-wrap: nowrap; }
+.f-tb .gx-tbt { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); padding: 0 5px; background: #1b1b1b; color: var(--ink); font: 700 10px/14px Helvetica, Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.f-tb .gx-tbt.tbbot { top: auto; bottom: -8px; }
+.f-tb .gl-tbsec.tbjacks { justify-content: center; gap: 12px; padding: 18px 10px 16px; min-width: 118px; flex: 0 0 auto; }
+.gx-tbjack { display: block; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle, #050505 0 26%, #9a9a9a 30%, #f2f2f2 44%, #8d8d8d 60%, #1d1d1d 64%, #0a0a0a); box-shadow: 0 1px 2px #000; }
+.f-tb .gk-cap { color: var(--ink); font: 700 10px/1.1 Helvetica, Arial, sans-serif; letter-spacing: .05em; text-transform: uppercase; }
+.f-tb .gk-val { color: var(--ink2); font-size: 11px; }
+.f-tb .gk-tick, .f-tb .gk-mark { display: none; }
+.f-tb .gk-size-S .gk-dial { --d: clamp(50px, 6.8cqi, 70px); }
+.gk-fixed .gk-dial { cursor: default; }
+.gk-fixed .gk-val { visibility: hidden; }
+/* the chicken-head knob: a round black skirt and a long tapering pointer with a white line down it */
+.gk-chicken { inset: 26%; background: radial-gradient(circle at 42% 34%, #3a3a3a, #0b0b0b 72%); box-shadow: 0 2px 4px #000c, 0 0 0 1px #000; overflow: visible; }
+.gk-chicken::before { inset: auto; left: 50%; top: -48%; width: 58%; height: 150%; margin-left: -29%; border-radius: 0;
+                      background: linear-gradient(90deg, #000, #3a3a3a 38%, #4a4a4a 50%, #1a1a1a 66%, #000); clip-path: polygon(42% 0, 58% 0, 100% 74%, 86% 92%, 50% 100%, 14% 92%, 0 74%);
+                      filter: drop-shadow(0 2px 2px #000); box-shadow: none; }
+.gk-chicken::after { top: -44%; height: 70%; width: 2px; margin-left: -1px; background: #f4f1e8; }
+/* the lamp, the bat switches and the line under them */
+.gx-tbpow { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-content: center; padding: 4px 6px 0; flex: 0 0 auto; }
+.gx-tbcol { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.gx-tbw { color: var(--ink); font: 700 10px Helvetica, Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.gx-tbrow { display: flex; align-items: center; gap: 10px; }
+.f-tb .gf-jewel-lamp { width: 16px; height: 16px; background: radial-gradient(circle at 40% 35%, #8a1a12, #3a0605); box-shadow: 0 0 0 2px #2a2a2a, 0 0 0 3px #000; }
+.f-tb .gf-jewel-lamp.lit { background: radial-gradient(circle at 45% 40%, #ffd2c8, #ff3b2f 40%, #c81d12); box-shadow: 0 0 0 2px #2a2a2a, 0 0 0 3px #000, 0 0 12px 3px #ff3b2f99; }
+.gx-tbtog { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; padding: 0; min-width: 44px; color: var(--ink); font: 700 9px Helvetica, Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.gx-tbtog i { position: relative; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffffff, #b9bcc0 45%, #6e7175 70%, #d9dcdf); box-shadow: 0 0 0 1.5px #000, 0 2px 3px #000a; }
+.gx-tbtog i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 17px; margin-left: -4px; border-radius: 4px; background: linear-gradient(90deg, #8d9094, #ffffff 45%, #9fa2a6); box-shadow: 0 0 0 1px #000a; transform-origin: 50% 0; transform: rotate(180deg); }
+.gx-tbtog.on i::after { transform: rotate(0deg); }
+div.gx-tbtog span:last-child { position: absolute; right: -16px; top: 13px; }
+div.gx-tbtog span:first-child { display: none; }
+.gx-tbprod { grid-column: 1 / -1; margin-top: 10px; color: var(--ink); font: 700 9px Helvetica, Arial, sans-serif; letter-spacing: .06em; white-space: nowrap; }
+.gx-tbprod b { font: 700 13px Georgia, "Times New Roman", serif; letter-spacing: .04em; text-transform: uppercase; }
+/* the front of the cabinet */
+.gf-tbfront { margin-top: 10px; border-radius: 6px; padding: 10px 12px 12px; background: var(--tolex); box-shadow: inset 0 0 0 1px #000; }
+.gf-tbband { display: flex; align-items: center; padding: 6px 18px 8px; min-height: 46px; border-radius: 8px 8px 0 0; background: linear-gradient(180deg, #181818, #0e0e0e);
+             box-shadow: inset 0 0 0 2px #e8e2cf, inset 0 0 0 3px #000; border-bottom: 3px solid var(--gold); }
+.gf-tblogo { font: 700 clamp(22px, 4cqi, 34px)/1 Georgia, "Times New Roman", serif; letter-spacing: .06em; text-transform: uppercase; color: #e9cf8c;
+             -webkit-text-stroke: 1px #6b5323; text-shadow: 0 1px 0 #fff3, 0 2px 3px #000; }
+.gf-tbgrille { height: clamp(90px, 18cqi, 170px); border-radius: 0 0 8px 8px; box-shadow: inset 0 0 0 2px #e8e2cf, inset 0 0 0 3px #000, inset 0 4px 10px #0008;
+               background: repeating-linear-gradient(60deg, #0000 0 12px, #e4d8b8b0 12px 13.2px), repeating-linear-gradient(-60deg, #0000 0 12px, #e4d8b8b0 12px 13.2px),
+                           radial-gradient(circle at 30% 30%, #ffffff0a 0 1px, #0000 1.5px) 0 0 / 3px 3px, #5a1d1c; }
+.gf-topboost.off .gf-tbtop .gf-panel { filter: brightness(.8); }
+.gf-topboost .gf-foot { padding: 0 6px; }
+@container (max-width: 1000px) {
+    .f-tb .gk-size-S .gk-dial { --d: clamp(44px, 5.6cqi, 60px); } .f-tb .gk-cap { font-size: 9px; letter-spacing: .02em; }
+    .f-tb .gl-tbsec > .gl-row { gap: 2px 3px; } .gf-tbtop .gf-row { gap: 4px; } .gf-tbtop .gf-panel { padding: 10px 8px 12px; }
+    .gx-tbtog i { width: 26px; height: 26px; } .gx-tbtog { min-width: 36px; } .gx-tbprod { font-size: 8px; } .gx-tbprod b { font-size: 11px; }
+}
+@container (max-width: 760px) { .f-tb .gl-tbsec.tbopt { display: none; } }
+@container (max-width: 460px) {
+    .gf-tbtop .gf-row { flex-wrap: wrap; justify-content: center; }
+    .gx-tbpow { flex: 1 1 100%; justify-content: center; } .f-tb .gl-tbsec.tbjacks { display: none; }
+}
+/* the small one on the pedalboard */
+.gm-amp.f-tb .gm-panel { background: linear-gradient(180deg, #1f1f1f, #141414); box-shadow: inset 0 0 0 1px #c8a45a; }
+.gm-amp.f-tb .gm-cloth { background: repeating-linear-gradient(60deg, #0000 0 5px, #d9cfb6aa 5px 5.6px), repeating-linear-gradient(-60deg, #0000 0 5px, #d9cfb6aa 5px 5.6px), #5a1d1c;
+                         box-shadow: inset 0 0 0 1px #e8e2cf; }
+.gm-amp.f-tb .gm-k .gk-turn { background: radial-gradient(circle at 42% 34%, #3a3a3a, #0b0b0b 72%); }

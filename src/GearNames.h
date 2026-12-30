@@ -27,7 +27,7 @@ namespace gigrig
 
         amp: Gain 3 = Name on the face | small line | maker's line | head
 
-    The looks (remote/gear.js, AMP_LOOKS): combo (the usual), head, di, fliptop. The longest words found in a
+    The looks (remote/gear.js, AMP_LOOKS): combo (the usual), head, di, fliptop, topboost. The longest words found in a
     capture's name win. The id goes into the state as "amp:<words>" with the look. */
 namespace gearnames
 {
@@ -97,7 +97,7 @@ namespace gearnames
           << "# The words to the right of each # only say which effect the line is for.\n"
           << "#\n"
           << "# An amp capture drawn like the gear it was captured from: amp, a colon, words in the capture's name,\n"
-          << "# then a fourth part, the look (combo, head, di or fliptop):\n"
+          << "# then a fourth part, the look (combo, head, di, fliptop or topboost):\n"
           << "#                        amp: Clean = My Amp | 1965 | Amp Co. | combo\n"
           << "#\n";
 

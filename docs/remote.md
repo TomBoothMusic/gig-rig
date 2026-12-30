@@ -1244,18 +1244,27 @@ controls (the chorus is a light blue pedal with Rate and Depth, the tape delay a
 Tom's ask (27 Dec 2026, the new Bass chain): every piece of gear drawn as close to the real thing as can be. The amp effect
 plays captures of different gear, so its face follows the capture it plays (`faceOf`, `ampCapture` in `remote/gear.js`):
 `amp.head` (a big valve bass head), `amp.di` (a bass preamp and DI box), `amp.fliptop` (a small head sitting on its tall cab),
-and the old combo face (`amp`) for anything else. Same two settings, same orders; only the words beside them change (Gain and
+`amp.topboost` (a British valve combo with the bright channel, 30 Dec 2026), and the old combo face (`amp`) for anything else. Same two settings, same orders; only the words beside them change (Gain and
 Master, Drive and Level, Volume and Master).
 
 Which look a capture has comes from Tom's names file, a line of its own per capture: `amp`, a colon, words found in the
-capture's file name, then the usual three parts and a fourth, the look (`combo`, `head`, `di`, `fliptop`):
+capture's file name, then the usual three parts and a fourth, the look (`combo`, `head`, `di`, `fliptop`, `topboost`):
 
     amp: Gain 3 = Name on the face | small line | maker's line | head
 
 The longest words found win. Without a line, a plain word in the capture's name chooses (`cab` or `flip top`: fliptop; `DI`: di;
-`head`: head). A capture drawn as other gear never takes the plain `amp =` line (the combo's name on a bass head would be wrong).
+`head`: head; `top boost`: topboost). A capture drawn as other gear never takes the plain `amp =` line (the combo's name on a bass head would be wrong).
 The state's `gearNames` carries these lines with ids `amp:<words>` and a `look`. Tom's ready-filled file in the project files
-has lines for his bass captures. Faces: `f-bhead`, `f-bddi`, `f-flip` at the end of `remote/app.css`, from photos.
+has lines for his bass captures. Faces: `f-bhead`, `f-bddi`, `f-flip`, `f-tb` at the end of `remote/app.css`, from photos.
+
+**The valve combo with the bright channel** (`amp.topboost`, `f-tb`; Tom, 30 Dec 2026: "make it look exactly like" the real amp, for his
+AC15 captures): drawn from a photo of the real top panel (project files `gear-faces/reference-photos/amp topboost (control panel).png`)
+and its front. The panel in the unit's own order and words: the red lamp, POWER (the amp's on switch) and STANDBY (only a picture,
+at HT), MASTER (Volume = our Master, Tone Cut), TREMOLO (Depth, Speed), REVERB (Level), TOP BOOST (Bass, Treble, Volume = how hard the
+capture is hit), NORMAL (Volume), the two inputs, and "A ... PRODUCT" with the maker's name from Tom's file. A capture has only the two
+settings, so the panel's other knobs are printed, fixed, so the panel looks like the real one (`X ('fixed')`: no value under them and
+they cannot be turned); the Tremolo, Reverb and Normal boxes are left off a screen under 760 points and the inputs under 460. The front
+is the black band with the maker's name in gold and the oxblood diamond grille. Knob style `chicken` (chicken-head pointer).
 
 **The split on the pedalboard.** A chain with Split ... Amp side ... Join (`docs/effects.md`, "Split and Join") is drawn as a panel
 across the whole board between the pedals before and after it (`splitRegions`, `splitPanel` in `remote/screens.js`): the fork

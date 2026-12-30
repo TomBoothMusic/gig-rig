@@ -30,6 +30,12 @@ has the pedal's own **Gain**, **Treble** and **Output**, 0 to 10 as its knobs ar
 has the unit's own **Volume** and **Intensity** (both 0 to 10, as its knobs are marked), its **Chorus / Vibrato** switch
 and **Speed** (the unit's foot pedal, shown in Hz, 0.5 to 7.6). Nothing of ours is on it.
 
+**The valve combo with the bright channel** (amp face `amp.topboost`, 30 Dec 2026; `docs/remote.md`, "Each amp capture drawn as its
+own gear") prints its panel's own words: **TOP BOOST Volume** is how hard the capture is hit (the amp's Input setting, in dB) and
+**MASTER Volume** its level after (the amp's Output). **Power** switches the amp on and off. Tone Cut, Depth, Speed, Level, Bass,
+Treble, the Normal channel's Volume and **Standby** are printed only, so the panel looks like the real one: a capture holds its tone
+controls where they were when it was made, and they turn nothing.
+
 **The two studio equalisers** (28 Dec 2026; `docs/effects.md`, "The two studio equalisers") keep their panels' own words:
 
 | On the face | Means |

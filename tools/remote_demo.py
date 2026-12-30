@@ -216,16 +216,18 @@ def top_up(base):
 
 
 def gear_names(path):
-    """Reads a "Gear names.txt" the way src/GearNames.h does: id = name | small line | maker's line."""
+    """Reads a "Gear names.txt" the way src/GearNames.h does: id = name | small line | maker's line | look (an amp capture's)."""
     names = {}
     for line in pathlib.Path(path).read_text(encoding="utf-8").splitlines():
         line = line.split("#")[0].strip()
         if "=" not in line:
             continue
         key, rest = line.split("=", 1)
-        parts = [p.strip()[:40] for p in rest.split("|")] + ["", "", ""]
+        parts = [p.strip()[:40] for p in rest.split("|")] + ["", "", "", ""]
         if key.strip() and parts[0]:
             names[key.strip()] = {"id": key.strip(), "name": parts[0], "sub": parts[1], "brand": parts[2]}
+            if parts[3]:
+                names[key.strip()]["look"] = parts[3].lower()[:20]
     return list(names.values())
 
 

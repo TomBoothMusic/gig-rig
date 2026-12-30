@@ -1158,6 +1158,19 @@ const FACES =
     // fliptop: a small valve head sitting on its own tall cab (blue-black check covering, silver grille, chrome corners).
     'amp.fliptop': { kind: 'fliptop', cls: 'f-flip', knob: 'chrome', title: 'BASS', sub: 'flip top', m: { k: 'fliptop', n: ['input', 'output'] },
                      lay: [[K ('input', 'M', 'Volume'), K ('output', 'M', 'Master')]] },
+    // topboost: a British valve combo with the bright channel (Tom, 30 Dec 2026), drawn from a photo of the real top panel:
+    // a black panel with gold-ruled boxes in the unit's order (power, Master, Tremolo, Reverb, Top Boost, Normal, the inputs),
+    // black chicken-head knobs, then the front: a black band with the maker's name from Tom's file and the diamond grille.
+    // A capture has only Volume (how hard the amp is hit) and Master; the panel's other knobs are printed, fixed, to look
+    // like the real one (X ('fixed')), and are left off a narrow screen.
+    'amp.topboost': { kind: 'topboost', cls: 'f-tb', knob: 'chicken', title: 'TOP BOOST', sub: 'valve combo', m: { k: 'amp', n: ['input', 'output'] },
+                      lay: [[PWR ('tbpower'),
+                             BOX ('tbsec', X ('tbt', 'Master'), ROW (K ('output', 'S', 'Volume'), X ('fixed', 'Tone Cut'))),
+                             BOX ('tbsec tbopt', X ('tbt', 'Tremolo'), ROW (X ('fixed', 'Depth'), X ('fixed', 'Speed'))),
+                             BOX ('tbsec tbopt', X ('tbt', 'Reverb'), ROW (X ('fixed', 'Level'))),
+                             BOX ('tbsec', X ('tbt', 'Top Boost'), ROW (X ('fixed', 'Bass'), X ('fixed', 'Treble'), K ('input', 'S', 'Volume'))),
+                             BOX ('tbsec tbopt', X ('tbt', 'Normal'), ROW (X ('fixed', 'Volume'))),
+                             BOX ('tbsec tbjacks', X ('tbt', 'Normal'), X ('tbjack'), X ('tbjack'), X ('tbt tbbot', 'Top Boost'))]] },
     marshall: { kind: 'amphead', cls: 'f-head', knob: 'gold', title: 'Amp in a box', m: { k: 'head', n: ['presence', 'bass', 'middle', 'treble', 'gain', 'level'] },
                 lay: [[K ('presence', 'M', 'Presence'), K ('bass', 'M', 'Bass'), K ('middle', 'M', 'Middle'), K ('treble', 'M', 'Treble'), K ('gain', 'M', 'Gain'), K ('level', 'M', 'Volume')]] },
 
@@ -1299,7 +1312,7 @@ GR.gearName = (type) => (window.GIGRIG_GEAR_NAMES || ((GR.state || {}).gearNames
 const allNames = () => window.GIGRIG_GEAR_NAMES || ((GR.state || {}).gearNames) || [];
 
 /** The amp capture a slot plays and Tom's line for it, if his file has one ("amp: Gain 3 = ... | head"): the longest words found in
-    the capture's name win. Returns { look, own }: look is combo, head, di or fliptop. */
+    the capture's name win. Returns { look, own }: look is combo, head, di, fliptop or topboost. */
 const ampCapture = (block) =>
 {
     const model = ((block.t || {}).model || '').toLowerCase();
@@ -1311,7 +1324,7 @@ const ampCapture = (block) =>
             const words = n.id.slice (4).trim().toLowerCase();
             if (words && model.indexOf (words) >= 0 && (! own || words.length > own.id.length - 4)) own = n;
         });
-    const plain = /\bcab\b|flip ?top/.test (model) ? 'fliptop' : /\bdi\b/.test (model) ? 'di' : /\bhead\b/.test (model) ? 'head' : 'combo';
+    const plain = /\bcab\b|flip ?top/.test (model) ? 'fliptop' : /\bdi\b/.test (model) ? 'di' : /\bhead\b/.test (model) ? 'head' : /top ?boost/.test (model) ? 'topboost' : 'combo';
     const look = own && FACES['amp.' + own.look] ? own.look : own && own.look === 'combo' ? 'combo' : plain;
     return { look, own };
 };
@@ -1547,6 +1560,14 @@ const buildFace = (key, block, o, type, f) =>
                 h ('button', { role: 'switch', 'aria-checked': on ? 'false' : 'true', 'aria-label': 'Bypass', onclick: setOn }));
         if (how === 'lit')         // a push button that lights
             return h ('div', { class: 'gb glit' }, h ('button', Object.assign ({ class: 'glit-btn big' + (on ? ' on' : '') }, sw), text || 'IN'));
+        if (how === 'tbpower')     // the valve combo's red lamp and its two bat switches (POWER is the amp's on switch; STANDBY only a picture, at HT)
+            return h ('div', { class: 'gx-tbpow' },
+                h ('div', { class: 'gx-tbcol' }, h ('span', { class: 'gx-tbw', text: 'Power' }),
+                    h ('div', { class: 'gx-tbrow' }, h ('i', { class: 'gf-jewel-lamp' + (on ? ' lit' : '') }),
+                        h ('button', Object.assign ({ class: 'gx-tbtog' + (on ? ' on' : '') }, sw), h ('span', { text: 'Off' }), h ('i'), h ('span', { text: 'On' })))),
+                h ('div', { class: 'gx-tbcol', 'aria-hidden': 'true' }, h ('span', { class: 'gx-tbw', text: 'Standby' }),
+                    h ('div', { class: 'gx-tbrow' }, h ('div', { class: 'gx-tbtog on' }, h ('span', { text: '' }), h ('i'), h ('span', { text: 'HT' })))),
+                W.brand ? h ('div', { class: 'gx-tbprod' }, 'A ', h ('b', { text: W.brand }), ' PRODUCT') : null);
         if (how === 'latch')       // the round metal button at the end of a console module
             return h ('button', Object.assign ({ class: 'gf-latch' + (on ? ' on' : '') }, sw), h ('i'));
         if (how === 'foot')        // a small footswitch under its lamp
@@ -1584,6 +1605,10 @@ const buildFace = (key, block, o, type, f) =>
         if (n.deco === 'dimpower')      // the power lamp and switch: only a picture (the rig is on)
             return h ('div', { class: 'gx-dimpower', 'aria-hidden': 'true' }, h ('i', { class: 'gx-dimlamp lit' }), h ('span', { class: 'gx', text: n.text || '' }),
                 h ('div', { class: 'gdim-push in' }, h ('b'), h ('div', { class: 'gdim-marks' }, h ('span', { text: 'ON' }), h ('span', { text: 'OFF' }))));
+        if (n.deco === 'fixed')        // a knob printed on the panel to look like the real one: it turns nothing, so it cannot be turned
+            return h ('div', { class: 'gk gk-size-S gk-fixed', 'aria-hidden': 'true' }, h ('div', { class: 'gk-cap', text: n.text || '' }),
+                h ('div', { class: 'gk-dial' }, h ('div', { class: 'gk-turn gk-' + f.knob, style: { transform: 'rotate(0deg)' } })), h ('div', { class: 'gk-val' }));
+        if (n.deco === 'tbjack') return h ('i', { class: 'gx-tbjack', 'aria-hidden': 'true' });
         if (n.deco === 'valve') return h ('div', { class: 'gf-valve' + (on ? ' lit' : '') }, h ('i'));
         if (n.deco === 'horseman') return h ('div', { class: 'gx gx-horseman', 'aria-hidden': 'true' }, horseman());
         if (n.deco === 'dlxover')      // the pedal's OverLoad lamp, lit by the effect's own meter
@@ -1642,6 +1667,14 @@ const buildFace = (key, block, o, type, f) =>
             h ('div', { class: 'gf-fhead' }, h ('div', { class: 'gf-panel' }, h ('div', { class: 'gf-rows' }, rowEls), words ('script', 'name'), jewel)),
             h ('div', { class: 'gf-fcab' }, h ('i', { class: 'gf-corner tl' }), h ('i', { class: 'gf-corner tr' }), h ('i', { class: 'gf-corner bl' }), h ('i', { class: 'gf-corner br' }),
                 h ('div', { class: 'gf-grille' }, h ('span', { class: 'gf-fplate' }, h ('b', { text: W.brand || W.title }), W.sub ? h ('small', { text: W.sub }) : null))),
+            foot);
+    }
+    else if (f.kind === 'topboost')
+    {
+        // The top panel as seen from above, then the front of the cabinet: the black band with the maker's name and the diamond grille.
+        face = h ('div', { class: 'gf gf-topboost ' + f.cls + state },
+            h ('div', { class: 'gf-tbtop' }, h ('div', { class: 'gf-panel' }, h ('div', { class: 'gf-rows' }, rowEls))),
+            h ('div', { class: 'gf-tbfront' }, h ('div', { class: 'gf-tbband' }, h ('span', { class: 'gf-tblogo', text: W.brand || W.title })), h ('div', { class: 'gf-tbgrille' })),
             foot);
     }
     else if (f.kind === 'rocker')
