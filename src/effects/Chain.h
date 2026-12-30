@@ -128,6 +128,7 @@ private:
     };
 
     Built* build (const ChainModel& m) const;
+    void mirrorKeptSettings (const Built& b);      // the model mirrors each effect's kept settings (ParamInfo::kept)
     void submit (Built* b);
     void runBuilt (Built& b, float* buffer, int numSamples, int from = 0, float* side = nullptr) noexcept;
     void processInner (float* buffer, int numSamples) noexcept;

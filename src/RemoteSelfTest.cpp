@@ -1373,8 +1373,12 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 const auto took = cmd ("{\"op\":\"fx.add\",\"chain\":0,\"type\":\"digitaldelay\",\"at\":0}");
                 const bool there = slotsOf().size() == before0.size() + 1 && slotsOf()[0].type == "digitaldelay";
                 cmd ("{\"op\":\"fx.remove\",\"chain\":0,\"slot\":0}");
-                check (retired == 2 && pedalIs && tapeIs && fine (took) && there && slotsOf().size() == before0.size(),
+                check (retired >= 2 && pedalIs && tapeIs && fine (took) && there && slotsOf().size() == before0.size(),
                        "remote: the old digital delay pedal and the old tape delay are marked retired, so the page no longer offers them, yet an order that names one still adds it (a chain or song saved with it loads)");
+                bool boxIs = false;     // the stack-in-a-box pedal, since the high gain amp captures (Tom, 30 Dec 2026)
+                for (int k = 0; k < st["fxCatalogue"].size(); ++k)
+                    boxIs = boxIs || (st["fxCatalogue"][k]["id"].toString() == "marshall" && (bool) st["fxCatalogue"][k].getProperty ("retired", false));
+                check (boxIs, "remote: the stack-in-a-box drive pedal is marked retired, so the page no longer offers it");
             }
 
             auto added = cmd ("{\"op\":\"fx.add\",\"chain\":0,\"type\":\"boost\",\"at\":0}");
@@ -2179,6 +2183,33 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    && second.gearNamesReport().contains ("1 of your own"),
                    "gear names: a name in the file reaches the page and the report");
             file.deleteFile();
+
+            // The makers' logos (30 Dec 2026): shapes only, from Tom's own folder. A made-up shape here, never a real logo.
+            const auto shape = gearnames::parseLogo ("Maker", "<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"\n viewBox=\"0 0 10 4\">"
+                                                              "<path fill=\"#fff\" d=\"M0 0h10v4H0z\"/><path d=\"M1 1c2 0 3 2 4 2\"/>"
+                                                              "<path d=\"javascript:alert(1)\"/><path onload=\"x()\" d=\"M2 2l1 1\"/></svg>");
+            check (shape.brand == "Maker" && shape.box == "0 0 10 4" && shape.paths.size() == 3 && shape.paths[0] == "M0 0h10v4H0z"
+                   && ! shape.paths.joinIntoString (" ").contains ("alert") && shape.fills.size() == 3 && shape.fills[0] == "#fff" && shape.fills[1].isEmpty(),
+                   "gear logos: a logo file gives the page its viewBox, the shapes of its paths and a path's plain colour, and a path holding anything but numbers and path letters is dropped");
+            check (gearnames::parseLogo ("Maker", "<svg viewBox=\"0 0 1 1\"><path fill=\"url(#x)\" d=\"M0 0h1\"/><path fill=\"#12345g\" d=\"M0 0h1\"/></svg>").fills.joinIntoString ("") .isEmpty(),
+                   "gear logos: a fill that is not a plain colour is left out, and the path takes the colour of the words around it");
+            check (gearnames::parseLogo ("Maker", "<svg viewBox=\"0 0 url(x) 4\"><path d=\"M0 0h1\"/></svg>").paths.isEmpty()
+                   && gearnames::parseLogo ("Maker", "<p>not a picture</p>").paths.isEmpty(),
+                   "gear logos: a picture whose viewBox is not four numbers, or a file that is no picture, gives no logo");
+
+            const auto logos = root.getChildFile (gearnames::logoFolder);
+            check (api.state()["gearLogos"].isArray() && api.state()["gearLogos"].size() == 0 && api.gearNamesReport().contains ("Gear logos: none"),
+                   "gear logos: with no folder the page gets no logos");
+            logos.createDirectory();
+            logos.getChildFile ("Maker.svg").replaceWithText ("<svg viewBox=\"0 0 10 4\"><path d=\"M1 1h8v2H1z\"/></svg>");
+            logos.getChildFile ("notes.txt").replaceWithText ("not a logo");
+            RemoteApi third (engine, pedal, book);
+            const auto withLogo = third.state()["gearLogos"];
+            check (withLogo.size() == 1 && withLogo[0]["brand"].toString() == "Maker" && withLogo[0]["box"].toString() == "0 0 10 4"
+                   && withLogo[0]["d"].size() == 1 && ! juce::JSON::toString (withLogo).contains (logos.getFullPathName())
+                   && third.gearNamesReport().contains ("Gear logos: 1"),
+                   "gear logos: a logo in the folder reaches the page by its maker's name, with no path from the disk");
+            logos.deleteRecursively();
         }
 
         // ---- the demo's copy of the state must have everything the real state has, or the demo page would break where the real one works ----

@@ -32,6 +32,8 @@ struct ParamInfo
     float smoothingMs = 80.0f;          // a knob swept end to end glides there over this long (0 = at once)
     std::string minText;                // if not empty, what the screen shows with the knob fully down ("Off")
     std::string (*say) (float) = nullptr;       // if set, how it words its own value (a ratio knob that ends on "∞ :1")
+    bool kept = false;                  // kept by the effect itself (the amp's tone knobs: per capture, 30 Dec 2026), never taken from
+                                        // a preset or song: a chain takes the effect's own value instead (Chain::build, setModelGently)
 
     /** "3.5 dB", "On", "Built-in": the value as the screen should show it. */
     std::string format (float value) const;
@@ -69,6 +71,8 @@ public:
     virtual std::string getText (const std::string& /*key*/) const { return {}; }
     /** A short line on how the text settings went ("loaded cab.wav, 1.2 s"), for the screen and report. */
     virtual std::string status() const                      { return {}; }
+    /** Message thread: a kept setting (ParamInfo::kept) was just set by hand through a chain (Chain::setParam): the effect keeps it. */
+    virtual void keepSetting (int /*index*/) {}
 
     /** Before audio starts, and again whenever the rate or block size changes. May allocate. */
     void prepare (double sampleRate, int maxBlockSize);

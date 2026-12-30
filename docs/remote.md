@@ -1265,6 +1265,29 @@ capture is hit), NORMAL (Volume), the two inputs, and "A ... PRODUCT" with the m
 settings, so the panel's other knobs are printed, fixed, so the panel looks like the real one (`X ('fixed')`: no value under them and
 they cannot be turned); the Tremolo, Reverb and Normal boxes are left off a screen under 760 points and the inputs under 460. The front
 is the black band with the maker's name in gold and the oxblood diamond grille. Knob style `chicken` (chicken-head pointer).
+Since 30 Dec 2026 its **Bass** and **Treble** turn (the amp's tone knobs, `docs/effects.md`, "The amp's tone knobs"), as do the
+blackface combo's **Treble** and **Bass** (between Volume and Master, as on the real panel).
+
+**The two big British heads** (`amp.dualreverb`, `amp.fourchannel` and `amp.fourchannel2`, `f-mh`; Tom, 30 Dec 2026, his high gain
+head captures; looks `dualreverb` and `fourchannel` in his file): drawn from photos of the real heads (project files
+`gear-faces/reference-photos/`, the two `amp ... (head)` and `(panel)` pictures): black cloth with white piping and the maker's script, the gold brushed
+panel along the bottom. Dual reverb head: POWER, STANDBY, the model's words, Foot Switch jack and Push On (Ch B), Master (Ch B) Volume and
+Reverb, Master (Ch A), Presence, Bass, Middle, Treble, Preamp (Ch B) Lead Gain, Preamp (Ch A) Gain, Input. Four-channel head: two rows, Master,
+Reverb, OD1 and OD2 (Volume Bass Middle Treble Gain, Mode), Clean/Crunch, Input; the OD1 row works, or the OD2 row for a capture whose
+name says OD2 (`fourchannel2`). Everything that is not one of the amp's settings is printed, fixed. Under 1000 points the Clean/Crunch
+column and the switches go, under 760 the Ch A sections, under 520 the model's words and jacks.
+
+#### The makers' logos (30 Dec 2026)
+
+Tom: the logos on the amp faces must be "indistinguishable" from the real ones. The repository holds no logo: they are SVG files in
+Tom's own folder `Documents/GigRig/Gear logos`, one per maker, named by the maker's line of his `Gear names.txt` (`<maker>.svg`). `gearnames::readLogos` (`src/GearNames.h`) takes only each file's viewBox, its paths' shapes (numbers and path letters,
+nothing else) and a path's plain colour (`#rgb` or `#rrggbb`), so a file can bring nothing else onto the page; the state's `gearLogos`
+(`brand`, `box`, `d`, `fill`; the report's line "Gear logos:"). `GR.gearLogo (brand)` draws one in place of the plain words on the
+combo's grille badge, the heads' cloth and the Top Boost's band; a path with no colour of its own takes the words' colour, and with no
+file the words are drawn as before. `tools/remote_demo.py build out.html "<folder>/Gear names.txt"` also draws a `Gear logos` folder
+beside the names file; `capture` leaves names and logos out of the repository's demo data. Tom's files: one script is the
+maker's own artwork; the combo's badge was traced from a photo of the real combo's grille badge (black plate, chrome in three tones,
+screws), checked over the photo in rounds; working copies in project files `gear-faces/logos/` (never in the repository).
 
 **The split on the pedalboard.** A chain with Split ... Amp side ... Join (`docs/effects.md`, "Split and Join") is drawn as a panel
 across the whole board between the pedals before and after it (`splitRegions`, `splitPanel` in `remote/screens.js`): the fork
