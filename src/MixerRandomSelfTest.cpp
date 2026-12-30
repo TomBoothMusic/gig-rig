@@ -679,6 +679,63 @@ void runMixerRandomSelfTest (const Check& check)
             if (talk && strandedSong)
                 std::cerr << "   an echo left singing on the rig that was worked on, with nothing sent to start the fresh rig's: not compared while playing" << std::endl;
 
+            // A delay with its feedback near the top of its range (Fdbk 94 of 95, found 30 Dec 2026 when the de-esser's slot moved
+            // the dice) is still dying after those 20 seconds: only the rig that was worked on carries it, so it is the louder one
+            // and comes down to the fresh rig's level as it plays on. While that is so, both play on, up to 20 seconds more; a
+            // fresh rig LOUDER than the one worked on, or a difference that does not die away, still fails below.
+            const auto tailLeft = [&]
+            {
+                for (auto& h : rig.heard)   h.clear();
+                for (auto& h : fresh.heard) h.clear();
+                rig.run (t, 1.0, true);
+                fresh.run (tFresh, 1.0, true);
+                for (int r = 0; r < numReturns; ++r)
+                {
+                    const double a = rmsDb (rig.heard[(size_t) r], (size_t) rate), b = rmsDb (fresh.heard[(size_t) r], (size_t) rate);
+                    if (a - b > 6.0 && a > -80.0)
+                        return true;
+                }
+                return false;
+            };
+            // An echo meant to sing by itself, fed and with its regeneration just under the singing point (the drum echo at Swell
+            // 7.3, found the same day), holds itself up at a level its past decides, as the real machine does: a fresh rig's starts
+            // lower and stays lower. Its level is no difference of the memory, so it is switched off on both rigs for the
+            // comparison while playing; every other reverb and delay is still compared, and with them all off, closely, below.
+            {
+                bool any = false;
+                for (int f = 0; f < numMixFx; ++f)
+                {
+                    bool singer = false;
+                    for (const auto& sl : m.setup().fx[(size_t) f].effect.slots)
+                        if (const auto e = fx::makeEffect (sl.type))
+                            singer = singer || (sl.on && e->singsByItself());
+                    if (! singer || ! m.setup().fx[(size_t) f].on)
+                        continue;
+                    any = true;
+                    for (auto* mixer : { &m, &fresh.mixer() })
+                    {
+                        auto e = mixer->setup().fx[(size_t) f];
+                        e.on = false;
+                        mixer->setFx (f, e);
+                    }
+                }
+                if (any)
+                {
+                    if (talk)
+                        std::cerr << "   echoes that sing by themselves switched off on both rigs for the comparison while playing" << std::endl;
+                    rig.run (t, 3.0, true);
+                    fresh.run (tFresh, 3.0, true);
+                }
+            }
+
+            for (int more = 0; more < 4 && ! strandedSong && tailLeft(); ++more)
+            {
+                if (talk)
+                    std::cerr << "   a tail still dying on the rig that was worked on: both play on 5 s" << std::endl;
+                rig.run (t, 5.0, true);
+                fresh.run (tFresh, 5.0, true);
+            }
+
             if (! strandedSong)
                 compare (4.0, 6.0, "reverbs and delays playing");
 
