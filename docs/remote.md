@@ -1080,9 +1080,28 @@ Looks only: no setting, order or sound changed. Two more typefaces ride in `remo
   in `remote/app.css`). `tools/face_shots.js` photographs it in a mixer slot as well as in a chain.
 - **The green overdrive's** name is tall and narrow (the `Desk` typeface); the acoustic body pedal, the clean boost and
   the noise snare use `Desk` too, in place of a narrow font most tablets do not have.
-- **The round fuzz from its circuit** (`facefuzz`, 30 Dec 2026) is the round fuzz's face with no strip under it: the original has two knobs.
-- **The gold overdrive** has a horseman on the left of its lid (`X ('horseman')`, `HORSEMAN` in `remote/gear.js`: our own
-  line drawing of a figure from the old stories, not a tracing of anyone's artwork), its switch and name on the right.
+- **The five pedals made from their circuits, drawn again (30 Dec 2026).** Tom: "an exact match" with the real pedals. Each face was
+  put beside a photo of the original at least twice and corrected, with the places of the parts measured from the photo:
+  - **The round fuzz from its circuit** (`facefuzz`) is now the 1966 look: duller hammered red, the raised hump at the top with In and Out,
+    Volume and Fuzz with their words bent round the knobs, the name rising across the middle, the wide black mouth round the switch and
+    the maker's plate along its smile (the plate's words come from Tom's file only). No strip: the original has two knobs.
+  - **The green overdrive** (`ts`) is the tall box of the original: Overdrive and Level at the top, Tone below between them, dots for
+    its scale, OUTPUT and INPUT written on the frame's sides, the jacks and the step. Low and Circuit stay on the strip.
+  - **The vibe console** (`lampvibe`) is the 1969 console: grey hammered box, black panel with a white line round it, Volume and
+    Intensity with their MIN. to MAX. scales, the red and white Chorus / Vibrato rocker between its two screws, the fuse holder, the
+    pilot lamp, the sockets (Instruments 1 and 2, Output, Foot Control) and Power Sw. Speed is on the strip: on the original it is
+    the foot pedal.
+  - **The wah from its circuit** (`circuitwah`) is drawn as the pedal the Model setting copies, from above as the foot sees it, toe at
+    the top (`faceOf` and `wahSixties` in `remote/gear.js`): **Classic** the black pedal of today, its plate on the toe end of the base
+    drawn folded up in front of the toe, ribs along the treadle; **Sixties** the 1967 pedal, brown crinkle base, chrome treadle frame,
+    brown ribbed rubber and the maker's word in pale letters along the middle. Change Model and the face changes. The treadle still
+    tilts under a finger. Model and the rest are on the strip; the on switch is a plain button under the pedal (on the real one it is
+    under the toe). Classic takes Tom's `wah` line for its name (the same pedal), Sixties the `circuitwah` line. The old `wah` is untouched.
+  - **The gold overdrive** (`horseman`) is the lid as it is: the three knobs across the top, the lamp, the figure on the left and the
+    switch with the name on the right. The figure is Tom's own picture when his `Gear logos` folder has a file named
+    `<the face's name> art.svg` (the name on his names line for `horseman`, then ` art.svg`; read the same way as a logo, below);
+    without one it is our own line drawing of a figure from the old stories (`HORSEMAN` in `remote/gear.js`), not a tracing of
+    anyone's artwork. The old `klon` face is unchanged.
 - **The vibe unit, the amp-in-a-box and the amp's own panel** write their names in `GearScript` (they asked for a brush
   script that no Android tablet or Linux screen has, and fell back to plain italics there).
 
@@ -1284,7 +1303,8 @@ Tom: the logos on the amp faces must be "indistinguishable" from the real ones. 
 Tom's own folder `Documents/GigRig/Gear logos`, one per maker, named by the maker's line of his `Gear names.txt` (`<maker>.svg`). `gearnames::readLogos` (`src/GearNames.h`) takes only each file's viewBox, its paths' shapes (numbers and path letters,
 nothing else) and a path's plain colour (`#rgb` or `#rrggbb`), so a file can bring nothing else onto the page; the state's `gearLogos`
 (`brand`, `box`, `d`, `fill`; the report's line "Gear logos:"). `GR.gearLogo (brand)` draws one in place of the plain words on the
-combo's grille badge, the heads' cloth and the Top Boost's band; a path with no colour of its own takes the words' colour, and with no
+combo's grille badge, the heads' cloth and the Top Boost's band (and, since 30 Dec 2026, the gold overdrive's lid figure from
+`<name> art.svg`, the classic wah's plate and the 1967 wah's word on the treadle when a file of that name is there); a path with no colour of its own takes the words' colour, and with no
 file the words are drawn as before. `tools/remote_demo.py build out.html "<folder>/Gear names.txt"` also draws a `Gear logos` folder
 beside the names file; `capture` leaves names and logos out of the repository's demo data. Tom's files: one script is the
 maker's own artwork; the combo's badge was traced from a photo of the real combo's grille badge (black plate, chrome in three tones,
