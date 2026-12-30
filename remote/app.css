@@ -3476,13 +3476,22 @@ div.gx-tbtog span:first-child { display: none; }
 .f-wah67 .gf-wbase { padding: 3% 5.5% 9%; border-radius: 11% / 4.5%; }
 .f-wah67 .gtr-top { border-radius: 10% / 4.2%; background: linear-gradient(90deg, #6f7276, #e9ebed 9%, #fbfcfd 14%, #9da0a4 30%, #c9cccf 50%, #9da0a4 70%, #f6f7f8 86%, #dfe1e3 91%, #6a6d71);
     box-shadow: 0 6px 12px #000c, inset 0 0 0 1px #3d3f42, inset 0 2px 0 #fff; }
-.f-wah67 .gtr-grip { left: 8%; right: 8%; top: 3.6%; bottom: 3.6%; border-radius: 5% / 2%;
-    background: repeating-linear-gradient(0deg, #2c2018 0 3px, #4a3828 3px 4px, #2c2018 4px 6px); box-shadow: inset 0 0 0 2px #120c08, inset 0 0 6px #000c; }
-.gtr-word { position: absolute; left: 22%; right: 22%; top: 24%; bottom: 24%; display: grid; place-items: center; overflow: hidden; border-radius: 3px;
-    background: linear-gradient(90deg, #2a1e16, #3a2b20 50%, #2a1e16); box-shadow: 0 0 0 2px #1a120c, 0 0 0 3px #5b4636, inset 0 1px 0 #ffffff14; pointer-events: none; }
-.gtr-word b { display: block; transform: rotate(90deg); white-space: nowrap; font: 900 19cqi/1 "Arial Black", "Helvetica Neue", Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase;
-    background: linear-gradient(180deg, #ffffff, #b9bcc0 45%, #f4f5f6 60%, #8e9196); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 1px 0 #000); }
-.gtr-word.has-logo svg { width: 150%; height: auto; transform: rotate(90deg); fill: #d9dbde; }
+/* Its rubber as it is from above (two photos straightened, 30 Dec 2026): about 22 ribs running toe to heel over the whole of it, a smooth
+   panel from a fifth of the way down to near three quarters with the word stacked in it, first letter at the toe and every letter upright
+   to the player, and the jacks' words stacked on two narrow strips beside the panel (AMPLIFIER on the left, INSTRUMENT on the right). */
+.f-wah67 .gtr-grip { left: 8%; right: 8%; top: 3.6%; bottom: 3.6%; border-radius: 5% / 2%; container-type: size;
+    background: repeating-linear-gradient(90deg, #2a1f17 0 2.7%, #4a3828 2.7% 3.4%, #2a1f17 3.4% 4.5%); box-shadow: inset 0 0 0 2px #120c08, inset 0 0 6px #000c; }
+.f-wah67 .gtr-word { position: absolute; left: 14%; right: 14%; top: 20%; bottom: 27.5%; border-radius: 2px; pointer-events: none;
+    background: radial-gradient(circle at 30% 30%, #ffffff0a 0 .6px, #0000 1.2px) 0 0 / 3px 3px, #31251b; box-shadow: 0 0 0 1px #160f0a, 0 0 0 2px #56412f, inset 0 1px 2px #0009; }
+.f-wah67 .gtr-word > svg, .f-wah67 .gtr-letters { position: absolute; left: 11.6%; top: 11.8%; width: 76.8%; height: 72.6%; }
+.f-wah67 .gtr-word > svg { fill: #ece8de; filter: drop-shadow(0 1px 0 #000c) drop-shadow(0 -.5px 0 #ffffff30); }
+.f-wah67 .gtr-letters { display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+.f-wah67 .gtr-letters b { display: block; font: 700 12cqh/.74 "Copperplate", "Copperplate Gothic Bold", "Copperplate Gothic", "Iowan Old Style", Georgia, "Times New Roman", serif;
+    transform: scaleX(1.85); color: #ece8de; text-shadow: 0 1px 0 #000c; text-transform: uppercase; }
+.f-wah67 .gtr-side { position: absolute; top: 26%; bottom: 43%; width: 8.5%; display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    padding: .8cqh 0; box-sizing: border-box; background: #2f231a; box-shadow: 0 0 0 1px #160f0a, 0 0 0 1.5px #4d3a2a; pointer-events: none; }
+.f-wah67 .gtr-side.l { left: 3.5%; } .f-wah67 .gtr-side.r { right: 3.5%; }
+.f-wah67 .gtr-side b { display: block; font: 400 2.8cqh/1 "Arial Narrow", Arial, sans-serif; color: #5f4a37; text-shadow: 0 1px 0 #0009; }
 .gf-wbase > .gf-row { flex: 1; display: flex; min-height: 0; padding: 0; margin: 0; }
 .gf-wbase > .gf-row > .gtr { flex: 1; display: flex; }
 .gf.gf-wahtop { width: min(100%, 240px); }
@@ -3491,26 +3500,13 @@ div.gx-tbtog span:first-child { display: none; }
 .gf-wbase > .gf-row > .gtr { align-self: stretch; }
 /* the treadle tilts less than the small rocker's (the long pedal would run off its base), the same way: toe down as it goes up */
 .gf-wbase .gtr-top { transform: perspective(1800px) rotateX(calc((9 - 18 * var(--f)) * 1deg)) !important; }
-.gtr-word { left: 21%; right: 21%; top: 17%; bottom: 17%; container-type: size; }
-.gtr-word b { font-size: min(25cqh, 78cqw); }
 .f-wahnow .gf-wtoe { container-type: inline-size; }
 .f-wahnow .gf-wplate { font-size: 17cqi; width: 58%; height: 62%; transform: none; line-height: .8; padding-bottom: .12em; }
 .f-wahnow .gf-wplate:not(.has-logo) { font-stretch: condensed; }
-/* second look against the photos: the 1967 word big and pale and its rubber ribbed only at toe and heel; today's ribs run along the pedal, its name taller */
-.f-wah67 .gtr-grip { background: linear-gradient(180deg, #0000 0 27%, #2f231a 27% 73%, #0000 73%), repeating-linear-gradient(0deg, #2c2018 0 3px, #4a3828 3px 4px, #2c2018 4px 6px); }
-.f-wah67 .gtr-grip::before, .f-wah67 .gtr-grip::after { content: ''; position: absolute; left: 0; right: 0; height: 1px; background: #5b4636; }
-.f-wah67 .gtr-grip::before { top: 27%; } .f-wah67 .gtr-grip::after { bottom: 27%; }
-.gtr-word { left: 26%; right: 26%; top: 27%; bottom: 27%; box-shadow: 0 0 0 1px #1a120c, 0 0 0 2px #5b4636, inset 0 1px 0 #ffffff14; background: #2f231a; overflow: visible; }
-.gtr-word b { font-size: 86cqw; letter-spacing: .02em; background: linear-gradient(180deg, #f4f1ea, #d6d2c8 50%, #f7f5ef); -webkit-background-clip: text; background-clip: text; }
+/* second look against the photos: today's ribs run along the pedal, its name taller */
 .f-wahnow .gtr-grip { background: repeating-linear-gradient(90deg, #0c0c0c 0 3px, #2b2b2c 3px 4px, #0c0c0c 4px 6px); }
 .f-wahnow .gf-wplate { width: 66%; height: 70%; font-size: 15cqi; transform: scaleY(1.3); }
-.gtr-word b { letter-spacing: .22em; margin-right: -.22em; font-size: 80cqw; }
 .f-wahnow .gf-wplate { font-weight: 700; font-size: 16.5cqi; }
-.gtr-word { left: 22%; right: 22%; }
-.gtr-word b { margin: 0; text-indent: .22em; transform: rotate(90deg) translateY(.1em); font-size: 72cqw; }
-.gtr-word b { width: max-content; transform: rotate(90deg); }
-.gtr-word b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); }
-.gtr-word b { font-size: 82cqw; letter-spacing: .16em; text-indent: .16em; }
 .f-uvibe > .gf-foot { left: 9%; right: auto; bottom: 5.5%; }
 @container (max-width: 520px) { .f-uvibe .gf-pbat > .gt-sw { transform: translate(-50%, -50%) scale(.75); } .f-uvibe .gf-pbat > .gk-cap { top: 83%; } }
 .f-uvibe .gf-words b { font-size: 11cqi !important; } .f-uvibe .gf-words { top: 13%; }

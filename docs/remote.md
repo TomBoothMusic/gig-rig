@@ -1094,7 +1094,14 @@ Looks only: no setting, order or sound changed. Two more typefaces ride in `remo
   - **The wah from its circuit** (`circuitwah`) is drawn as the pedal the Model setting copies, from above as the foot sees it, toe at
     the top (`faceOf` and `wahSixties` in `remote/gear.js`): **Classic** the black pedal of today, its plate on the toe end of the base
     drawn folded up in front of the toe, ribs along the treadle; **Sixties** the 1967 pedal, brown crinkle base, chrome treadle frame,
-    brown ribbed rubber and the maker's word in pale letters along the middle. Change Model and the face changes. The treadle still
+    brown ribbed rubber and the maker's word in the middle. Change Model and the face changes. **The Sixties treadle, second try**
+    (Tom, 30 Dec 2026: the word was sideways and in the wrong letters): two photos of the 1967 pedal and the reissue, straightened to
+    a top view, show the word **stacked down the treadle, each letter upright to the player, its first letter at the toe**, in a smooth
+    panel from a fifth of the way down to near three quarters; the ribs run toe to heel over the whole rubber, and two narrow strips
+    beside the panel carry the jacks' words stacked the same way (AMPLIFIER on the left, INSTRUMENT on the right). The word itself is
+    the maker's wordmark, so it is Tom's own file `Gear logos/<the circuitwah line's name> art.svg` (the gold overdrive's rule: the whole
+    stack of letters as it sits on the pedal, stretched to the box the letters fill on the 1967 photo); with no file the face stacks
+    the letters of the maker's name (or WAH) in a wide serif face. The treadle still
     tilts under a finger. Model and the rest are on the strip; the on switch is a plain button under the pedal (on the real one it is
     under the toe). Classic takes Tom's `wah` line for its name (the same pedal), Sixties the `circuitwah` line. The old `wah` is untouched.
   - **The gold overdrive** (`horseman`) is the lid as it is: the three knobs across the top, the lamp, the figure on the left and the
@@ -1304,7 +1311,7 @@ Tom's own folder `Documents/GigRig/Gear logos`, one per maker, named by the make
 nothing else) and a path's plain colour (`#rgb` or `#rrggbb`), so a file can bring nothing else onto the page; the state's `gearLogos`
 (`brand`, `box`, `d`, `fill`; the report's line "Gear logos:"). `GR.gearLogo (brand)` draws one in place of the plain words on the
 combo's grille badge, the heads' cloth and the Top Boost's band (and, since 30 Dec 2026, the gold overdrive's lid figure from
-`<name> art.svg`, the classic wah's plate and the 1967 wah's word on the treadle when a file of that name is there); a path with no colour of its own takes the words' colour, and with no
+`<name> art.svg`, the classic wah's plate when a file of that name is there, and the 1967 wah's stacked word on the treadle from `<name> art.svg`); a path with no colour of its own takes the words' colour, and with no
 file the words are drawn as before. `tools/remote_demo.py build out.html "<folder>/Gear names.txt"` also draws a `Gear logos` folder
 beside the names file; `capture` leaves names and logos out of the repository's demo data. Tom's files: one script is the
 maker's own artwork; the combo's badge was traced from a photo of the real combo's grille badge (black plate, chrome in three tones,

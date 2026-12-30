@@ -1833,8 +1833,17 @@ const buildFace = (key, block, o, type, f) =>
                 h ('button', { class: 'gf-toeswitch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on ? 'true' : 'false', onclick: setOn }, on ? 'On' : 'Off'), foot));
         if (f.treadWord)
         {
+            // The 1967 treadle as it is from above (two photos straightened to a top view, 30 Dec 2026): the word is not along the
+            // pedal but stacked down it, each letter upright to the player, the first letter at the toe; a smooth panel round it,
+            // the ribs running toe to heel, and the jacks' words stacked the same way on two strips beside it (the output's side
+            // on the left). The word is Tom's own picture when his Gear logos folder has "<name> art.svg" (as the gold overdrive's
+            // figure), else the letters in a wide serif face.
             const grip = face.querySelector ('.gtr-grip'), word = W.brand || W.title;
-            if (grip) grip.append (h ('span', { class: 'gtr-word' + (GR.gearLogo (word) ? ' has-logo' : '') }, GR.gearLogo (word) || h ('b', { text: word })));
+            const art = W.own && W.title ? GR.gearLogo (W.title + ' art', 'gtr-art') : null;
+            if (art) art.setAttribute ('preserveAspectRatio', 'none');     // the picture fills the letters' own box, measured on the 1967 photo
+            const stack = (text, cls) => h ('span', { class: cls }, Array.from (String (text).toUpperCase()).filter ((c) => c.trim()).map ((c) => h ('b', { text: c })));
+            if (grip) grip.append (stack ('Amplifier', 'gtr-side l'), stack ('Instrument', 'gtr-side r'),
+                                   h ('span', { class: 'gtr-word' + (art ? ' has-logo' : '') }, art || stack (word, 'gtr-letters')));
         }
     }
     else if (f.kind === 'compact')
