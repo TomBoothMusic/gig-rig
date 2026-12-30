@@ -1127,6 +1127,10 @@ Looks only: no setting, order or sound changed. Two more typefaces ride in `remo
     `<the face's name> art.svg` (the name on his names line for `horseman`, then ` art.svg`; read the same way as a logo, below);
     without one it is our own line drawing of a figure from the old stories (`HORSEMAN` in `remote/gear.js`), not a tracing of
     anyone's artwork. The old `klon` face is unchanged.
+- **The round fuzz from its circuit** (`facefuzz`, 30 Dec 2026) is the round fuzz's face with no strip under it: the original has two knobs.
+- **The blue overdrive from its circuit** (`bluescircuit`, 30 Dec 2026) is the first blue overdrive's face (class `f-bd`) with no strip under it: the original has three knobs.
+- **The gold overdrive** has a horseman on the left of its lid (`X ('horseman')`, `HORSEMAN` in `remote/gear.js`: our own
+  line drawing of a figure from the old stories, not a tracing of anyone's artwork), its switch and name on the right.
 - **The vibe unit, the amp-in-a-box and the amp's own panel** write their names in `GearScript` (they asked for a brush
   script that no Android tablet or Linux screen has, and fell back to plain italics there).
 

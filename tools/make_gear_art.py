@@ -780,6 +780,7 @@ rocker("circuitwah", "Wah (circuit): the same black rocker and ridged tread, a c
 PICTURES[-1].rect(13, 19, 70, 5, 2, 0xb9bdc2)
 
 compact("wavetrem", "Tremolo pedal (circuit): the same teal compact pedal, three cream knobs", 0x1f9e90, [-30, 0, 40], cap=0xe9dfbf, skirt=0x111111)
+compact("bluescircuit", "Blue overdrive (circuit): the same blue compact pedal, three cream knobs", 0x2f6fd0, [-75, 0, 0], cap=0xe9dfbf, skirt=0x111111)
 
 
 def main():

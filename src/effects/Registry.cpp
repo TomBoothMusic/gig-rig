@@ -53,6 +53,7 @@
 #include "gate/NoiseGate.h"
 #include "klon/Klon.h"
 #include "horseman/Horseman.h"
+#include "bluescircuit/BluesCircuit.h"
 #include "marshall/MarshallBox.h"
 #include "mixer/MixerBlocks.h"
 #include "tubescreamer/TubeScreamer.h"
@@ -70,6 +71,7 @@ namespace gigrig::fx
 void tubeScreamerChecks (const Check&);
 void driveChecks (const std::string& id, const Check&);
 void horsemanChecks (const Check&);
+void bluesCircuitChecks (const Check&);
 void bass9Checks (const Check&);
 void chordBassChecks (const Check&);
 void noiseSnareChecks (const Check&);
@@ -127,6 +129,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<TubeScreamer>(); }, tubeScreamerChecks },
         { "bd",       "Blues Driver style",  "Drive", "Open, amp-like overdrive that cleans up with the guitar's volume (BD-2).",
           [] { return std::make_unique<BluesDriver>(); }, [] (const Check& c) { driveChecks ("bd", c); } },
+        { "bluescircuit", "Blue overdrive (circuit)", "Drive", "The blue overdrive of 1995 worked out from its circuit: two three-transistor gain stages solved every sample, lows held back before the clipping, a lift near 125 Hz after it.",
+          [] { return std::make_unique<BluesCircuit>(); }, bluesCircuitChecks },
         { "klon",     "Klon style",          "Drive", "Clean plus driven blend: a fat boost at low gain, smooth drive higher up (Centaur).",
           [] { return std::make_unique<Klon>(); }, [] (const Check& c) { driveChecks ("klon", c); }, "", true },   // retired (Tom, 30 Dec 2026: the circuit one, horseman, is better "in every circumstance"); still loads
         { "horseman", "Gold overdrive (circuit)", "Drive", "The gold transparent overdrive worked out from its circuit: clean and germanium-clipped roads summed, the Gain knob two pots on one shaft.",

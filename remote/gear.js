@@ -1240,6 +1240,9 @@ const FACES =
     // the box prints them (Tone over its small knob), the name in the round lettering filling the body (roundName).
     bd: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, noon: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
           lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone', { cls: 'cap-top', marks: [] })), K ('gain', 'L', 'Gain')]] },
+    // The same pedal worked out from its circuit (30 Dec 2026): the same face, the pedal's own three knobs, nothing under it.
+    bluescircuit: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, noon: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
+          lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone', { cls: 'cap-top', marks: [] })), K ('gain', 'L', 'Gain')]] },
     klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
             lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')], [X ('horseman')]] },
     // The gold overdrive worked out from its circuit (29 Dec 2026), its lid laid out as the real one's (30 Dec 2026, measured from a

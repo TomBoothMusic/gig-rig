@@ -746,6 +746,7 @@ void driveChecks (const std::string& id, const Check& check)
     if (id == "bd")             driveCommonChecks (id, "gain", "level", check);
     else if (id == "klon")      driveCommonChecks (id, "gain", "output", check);
     else if (id == "horseman")  driveCommonChecks (id, "gain", "", check);
+    else if (id == "bluescircuit")  driveCommonChecks (id, "gain", "", check);
     else if (id == "marshall")  driveCommonChecks (id, "gain", "level", check);
     else if (id == "ts")        driveCommonChecks (id, "drive", "level", check);
     else if (id == "fuzz")      driveCommonChecks (id, "fuzz", "volume", check);

@@ -1992,8 +1992,36 @@ static const Shape shapes67[] = {
     { 0, 0, 255, 0x34363a, { 15.f, 72.f, 70.f, 3.f, 1.5f } },
     { 0, 0, 255, 0x0b0c0d, { 41.f, 140.f, 18.f, 6.f, 2.f } },
 };
+// 68: bluescircuit, Blue overdrive (circuit): the same blue compact pedal, three cream knobs
+static const Shape shapes68[] = {
+    { 0, 0, 255, 0x0b0c0d, { 0.f, 0.f, 100.f, 150.f, 9.f } },
+    { 0, 0, 255, 0x2f6fd0, { 2.5f, 2.5f, 95.f, 145.f, 7.f } },
+    { 1, 0, 255, 0x0b0c0d, { 22.67f, 27.f, 12.1f, 0.f, 0.f } },
+    { 1, 0, 255, 0x111111, { 22.67f, 27.f, 10.5f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 22.67f, 27.f, 6.93f, 0.f, 0.f } },
+    { 1, 0, 255, 0xe9dfbf, { 22.67f, 27.f, 6.51f, 0.f, 0.f } },
+    { 2, 0, 255, 0x111111, { 20.64f, 26.46f, 14.35f, 24.77f, 1.89f } },
+    { 1, 0, 255, 0x0b0c0d, { 50.f, 27.f, 12.1f, 0.f, 0.f } },
+    { 1, 0, 255, 0x111111, { 50.f, 27.f, 10.5f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 50.f, 27.f, 6.93f, 0.f, 0.f } },
+    { 1, 0, 255, 0xe9dfbf, { 50.f, 27.f, 6.51f, 0.f, 0.f } },
+    { 2, 0, 255, 0x111111, { 50.f, 24.9f, 50.f, 18.39f, 1.89f } },
+    { 1, 0, 255, 0x0b0c0d, { 77.33f, 27.f, 12.1f, 0.f, 0.f } },
+    { 1, 0, 255, 0x111111, { 77.33f, 27.f, 10.5f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 77.33f, 27.f, 6.93f, 0.f, 0.f } },
+    { 1, 0, 255, 0xe9dfbf, { 77.33f, 27.f, 6.51f, 0.f, 0.f } },
+    { 2, 0, 255, 0x111111, { 77.33f, 24.9f, 77.33f, 18.39f, 1.89f } },
+    { 1, 1, 70, 0xff3b30, { 50.f, 8.5f, 7.04f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 50.f, 8.5f, 4.f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 50.f, 8.5f, 3.2f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 50.f, 8.5f, 3.2f, 0.f, 0.f } },
+    { 0, 0, 255, 0x0b0c0d, { 7.f, 63.f, 86.f, 81.f, 7.f } },
+    { 0, 0, 255, 0x202124, { 10.f, 66.f, 80.f, 75.f, 5.f } },
+    { 0, 0, 255, 0x34363a, { 15.f, 72.f, 70.f, 3.f, 1.5f } },
+    { 0, 0, 255, 0x0b0c0d, { 41.f, 140.f, 18.f, 6.f, 2.f } },
+};
 
-constexpr int numPictures = 68;
+constexpr int numPictures = 69;
 static const Picture pictures[numPictures] = {
     { "ts", 110.f, 150.f, shapes0, 17 },
     { "bd", 100.f, 150.f, shapes1, 25 },
@@ -2063,6 +2091,7 @@ static const Picture pictures[numPictures] = {
     { "facefuzz", 140.f, 140.f, shapes65, 18 },
     { "circuitwah", 96.f, 150.f, shapes66, 18 },
     { "wavetrem", 100.f, 150.f, shapes67, 25 },
+    { "bluescircuit", 100.f, 150.f, shapes68, 25 },
 };
 
 } } } // namespace gigrig::tile::gear
