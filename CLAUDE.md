@@ -736,7 +736,7 @@ drive whichever wah a chain has (`EffectsRack::expressionSlot`, `sweepWah`). `q`
 and start at the pedal's parts; `heelstop`, `toestop`, `gear` (Tom moved his real one's rack along the pot), `taper` are the foot's road to the
 pot; `glide`, `level`. **A quiet sound follows the circuit's true analog answer within 0.3 dB at 96 and 48 kHz, and the Classic's sweep and gains
 sit inside the manual's figures** (checks: change a part, the checks' sums move with it). The coil's loss (40 ohms) and the pot's law are ours and
-say so at the top of `WahCircuit.h`. **The old `wah` is untouched and both are offered until Tom picks.** No maker's name or model number in its
+say so at the top of `WahCircuit.h`. **Tom picked Sixties (30 Dec 2026): it is where `model` starts, and Level 0 is as loud as the pedal switched off (`CircuitWah::evenDb`, measured per model on his take, the real pedal's +6 to +7 dB taken off; the checks that hold the circuit's volts set Level to minus it; a check on his take). `wah` is retired (off the Add list, still loads; the switch job "wah" drives either).** No maker's name or model number in its
 files: real names come only from Tom's `Gear names.txt`. Ids: never rename.
 
 **The gold overdrive, from the circuit** (29 Dec 2026, Tom: the first copy never sounded right to him; `docs/effects.md`, "The gold overdrive,
@@ -757,7 +757,7 @@ it suits his humbuckers and single coils; never put a coil back without his say-
 **The Fuzz knob's law is ours** (Tom the same day: 5 was still clean, 10 far too much): `FaceFuzz::fuzzTaper` spreads the plain pot so each number adds
 the same 3 dB of gain; **0 and 10 are the pot's own ends, exactly** (checks). **A quiet sound follows the
 circuit's true analog answer within 0.3 dB at 96 and 48 kHz, and the circuit rests where the published analysis says a good one does** (checks:
-change a part, the checks' sums move with it). **The old `fuzz` is untouched and both are offered.** The rig cannot see the guitar's volume knob, so
+change a part, the checks' sums move with it). **Tom picked it (30 Dec 2026): `fuzz` is retired, still loads.** The rig cannot see the guitar's volume knob, so
 a rolled-back guitar is answered as soft picking (a "guitar volume" knob under the face: Tom said no, he uses the guitar's own). No maker's name or model number in its
 files. Ids: never rename.
 
@@ -766,7 +766,11 @@ so**): `ts` has a switch `circuit` (on screen Circuit, on the strip), added afte
 20k Tone pot between the amplifier's inputs with 220 ohms and 0.22 uF on its wiper, 1 uF into the Level pot; one `circuit::Net` at the inner rate,
 held to its true analog answer by a check). **Off, how it starts and how every preset and song saved before it reads, is the tone stage of every
 build before, sample for sample** (a check against `asBefore` in `TubeScreamerChecks.cpp`, a kept copy of the old code: never change it). The
-circuit is darker at the same knob (Tone 9 is about where 6.6 was).
+circuit is darker at the same knob (Tone 9 is about where 6.6 was). **Tom picked the circuit (30 Dec 2026; Tone 9 too bright, he sets it by ear):
+the starter presets have `circuit=1` with their knobs kept; the switch still STARTS off in code so older files read as before.**
+**Moving Tom's files** to all of these: `tools/pedals_to_circuit.py` (also `fuzz` to `facefuzz`, Fuzz kept and Volume matched for loudness, Tone and
+Bias dropped; `wah` to `circuitwah` Sixties at its own settings; `ts` gets `circuit=1`; a song's `chain N / wah` at a line's end is the switch job and
+stays). Run on the W1 only with Tom's yes.
 
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 

@@ -41,6 +41,10 @@ public:
     // 19 dB read as a click. This effect's own checks hold a jumped Range to the peak held on a 220 Hz note.
     double checkToneHz() const noexcept override        { return 160.0; }
 
+    /** What Level 0 takes off the real pedal's output, in dB, so that the wah swept heel to toe is as loud as the pedal
+        switched off (Tom, 30 Dec 2026: no jump in level when it comes in). Measured, per model. The checks that hold the
+        sound to the circuit's own volts set Level to minus this. */
+    static double evenDb (int model) noexcept;
     /** The parts as the settings have them (model, Q in kilohms, Range in nanofarads). For the checks. */
     static circuitwah::Parts partsFor (int model, double qKilohms, double rangeNanofarads) noexcept;
 

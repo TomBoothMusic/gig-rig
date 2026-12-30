@@ -867,7 +867,7 @@ void runEffectsSelfTest (const Check& check)
             const bool rule = slotOn (load ("Blues Driver Baseline 1"), "bd", found) && ! slotOn (load ("Blues Driver Baseline 1"), "horseman", found)
                            && slotOn (load ("Tube Screamer Baseline 1"), "ts", found) && ! slotOn (load ("Tube Screamer Baseline 1"), "horseman", found)
                            && slotOn (load ("Marshall Baseline 1"), "marshall", found) && ! slotOn (load ("Marshall Baseline 1"), "ts", found)
-                           && slotOn (load ("Fuzz Baseline 1"), "fuzz", found) && ! slotOn (load ("Fuzz Baseline 1"), "horseman", found);
+                           && slotOn (load ("Fuzz Baseline 1"), "facefuzz", found) && ! slotOn (load ("Fuzz Baseline 1"), "horseman", found);
             const auto bd = load ("Blues Driver Baseline 1");
             const bool values = bd.slots.size() == 2 && std::abs (bd.slots[0].param ("gain", 0.0f) - 6.55f) < 0.001f
                              && std::abs (bd.slots[0].param ("tone", 0.0f) - 5.9f) < 0.001f

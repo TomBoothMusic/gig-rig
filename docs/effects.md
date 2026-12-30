@@ -2507,3 +2507,24 @@ Tom listened to both pairs and said the circuit ones "sound better in every circ
   unit's 0.5 to 7.6 Hz) and Level becomes the Volume knob, again matched for loudness. A quiet, subtle Chorus setting can need more than
   Volume 10 gives; the script then stops at 10, up to about 2 dB quieter than before. The loudness tables are at the top of the script,
   measured with each effect's own code.
+
+### Tom's next picks the same evening: the fuzz, the wah and the green overdrive's tone stage
+
+Tom listened to the second listening page (fuzz, green overdrive, wah) and picked:
+
+- **The circuit fuzz** (`facefuzz`), in the version without the pickup's coil, with its Fuzz knob spread out (see "The round fuzz,
+  from the circuit"). **`fuzz` is retired** (still loads). The script carries Fuzz over as the same number, sets Volume so the pedal is
+  as loud as before on Tom's take (the first fuzz's Volume was in dB), and drops Tone and Bias, which the real pedal never had. The
+  numbers on the new Fuzz knob mean more fuzz than the old ones did, so Tom sets it again by ear.
+- **The circuit wah, Sixties** (`circuitwah`, `model` 1). It now starts on Sixties, and **Level 0 is as loud as the wah switched off**
+  (Tom: no jump in level when it comes in, since the toe switch brings it in): `CircuitWah::evenDb` takes off the real pedal's own lift,
+  measured on his take with the foot sweeping heel to toe and back every four seconds (6.9 dB for Classic, 5.7 dB for Sixties). Level
+  still moves it up or down from there. **`wah` is retired** (still loads). The script makes every first wah a Sixties wah at its own
+  settings: the first wah's heel, toe, Q and depth do not mean the same things. A song's switch job `chain 2 / wah` (at the end of
+  its line) drives whichever wah the chain has and is left alone.
+- **The green overdrive's circuit tone stage**: the starter presets have `circuit=1` with every knob kept, and the script does the same to
+  Tom's. Tone 9 was too bright for him; he sets Tone by ear. The switch still starts off in code, so an older file without the line
+  reads exactly as before.
+
+The script's loudness tables for the fuzz are at its top, measured with each effect's own code on the same take.
+

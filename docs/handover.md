@@ -525,18 +525,19 @@ gear each needs. **New this week, none tried:** `board-look`, `fx-bank-2`, `rec-
 
 **Things on the W1 a later chat must know** (section 6b for the routine):
 
-- **Tom's presets and songs onto the circuit gold overdrive and vibe** (30 Dec 2026, Tom's pick): `tools/pedals_to_circuit.py` is not yet run on the W1.
-  Run it there (list first, then `--go`) with Tom's yes for that session, on a build that has `horseman` and `lampvibe` (862 or later), then load the song again.
+- **Tom's presets and songs onto the circuit gold overdrive, vibe, fuzz and Sixties wah, and the green overdrive's circuit tone stage** (30 Dec 2026, Tom's picks): `tools/pedals_to_circuit.py` is not yet run on the W1.
+  Run it there (list first, then `--go`) with Tom's yes for that session, on a build with the 30 Dec evening's pull request in it, then load the song again.
   `--undo` puts the copies back. `docs/effects.md`, "The circuit gold overdrive and vibe in place of the first ones".
-- **The circuit wah** (`circuitwah`, 30 Dec 2026, not heard by Tom): it needs a `circuitwah` line in `Gear names.txt` on the W1, and Tom is to
-  pick between it and the first `wah`, which is untouched (`docs/effects.md`, "The wah, from the circuit").
+- **The circuit wah** (`circuitwah`, 30 Dec 2026, heard by Tom on clips and picked, Sixties): it needs a `circuitwah` line in `Gear names.txt` on the W1.
+- **The gold overdrive's lid figure**: Tom's own copy of the real artwork is `Centaur art.svg` in the project files (`gear-faces/logos/`); it goes in
+  `~/Documents/GigRig/Gear logos/` on the W1 (docs/remote.md, the five pedals' faces).
 - **Tom's acts were changed for him on 28 Dec 2026, on his word:** every act's channel compressors moved to Auto
   (`tools/acts_to_auto.py --go`; old files in `Acts/Before Auto`, `--undo` puts them back) and the Program EQ on the
   acoustic channel of all seven acts (old files in `Acts/Before Program EQ`). Duo Nikayla was reloaded and lost an unsaved
   acoustic Trim of +18 dB (old values kept; Tom asked whether it was meant). **The act loaded now may hold unsaved changes
   of his: never reload or save it without asking.**
 - **`Gear names.txt` on the W1** carries the real names for the screens (never in the repository): each new effect needs
-  its line there (`classicverb`, `steelplate`, `programeq`, `consoleeq`, the six delays, `spatialchorus` were added; `lampvibe` and `horseman`, 29 Dec 2026, and `facefuzz`, 30 Dec 2026, still need their lines;
+  its line there (`classicverb`, `steelplate`, `programeq`, `consoleeq`, the six delays, `spatialchorus` were added; `lampvibe`, `horseman`, `facefuzz` and `circuitwah` still need their lines, copy them from the project files' `gear-names/Gear names.txt`;
   the old `plate` and `room` lines are emptied). Keep a copy of the file before changing it.
 - **The app now locks about 4.2 GB** (the looper's memory doubled for stereo loops; 9.3 GB of 15.3 free, no swap). A
   feature that wants much more memory must say so first.

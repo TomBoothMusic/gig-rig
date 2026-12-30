@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Moves Tom's effect presets and songs from the first gold overdrive and vibe to the ones built from their circuits.
+"""Moves Tom's effect presets and songs from the first gold overdrive, vibe, fuzz and wah to the ones built from their
+circuits, and switches the green overdrive's circuit tone stage on (Tom's picks, 30 Dec 2026).
+
+Fuzz: Fuzz kept, Volume matched for loudness on his take, Tone and Bias dropped (the pedal had neither). Wah: the Sixties
+wah at its own settings (the first wah's heel, toe, Q and depth mean other things); a song's switch job "wah" (`chain 2 /
+wah` at a line's end) drives either wah and is left alone. Green overdrive: `circuit=1`, every knob kept.
 
 Tom, 30 Dec 2026, after the listening page: the circuit ones "sound better in every circumstance". So every `klon`
 becomes `horseman` (Gold overdrive (circuit)) and every `univibe` becomes `lampvibe` (Photocell vibe (circuit)), each
@@ -29,7 +34,8 @@ never over a copy already there. --undo puts the copies back.
   python3 tools/pedals_to_circuit.py ~/Documents/GigRig --undo     (puts every kept copy back)
 
 The chains in use are in the app's memory: load the song again afterwards to hear them. Needs a build with both new
-effects (build 862 or later); an older build reports `horseman` and `lampvibe` as effects it does not know.
+effects (build 862 or later; the fuzz, wah and green overdrive's switch need the build after 30 Dec 2026's PR 338);
+an older build reports the new ids as effects it does not know.
 """
 import re
 import shutil
@@ -61,6 +67,19 @@ LAMP = [[-5.35, -2.47, -0.92, -1.04, -1.24], [2.15, 2.10, 2.00, 1.87, 1.80]]
 LVOL = [-200.0, -40.22, -33.43, -29.12, -25.81, -23.04, -20.60, -18.39, -16.34, -14.40, -12.56, -10.78, -9.06, -7.39,
         -5.74, -4.13, -2.54, -0.96, 0.59, 2.14, 3.67]
 LVOL_AT85 = LVOL[17]
+
+
+# --- the round fuzz (30 Dec 2026) ---------------------------------------------------------------------------------
+# The first fuzz's loudness at Volume 0 dB, by Fuzz 0, 2, 4, 6, 8, 10 (rows), Tone 0, 5, 10, at Bias 5 or more
+# (above 5 the bias hardly moves the level; Tom's 9.25 is there).
+OLDFUZZ = [[2.49, 3.74, 5.54], [9.83, 11.08, 12.88], [15.70, 16.96, 18.80], [19.35, 20.65, 22.72],
+           [21.07, 22.49, 24.92], [21.70, 23.23, 26.00]]
+# The same at Bias 0 (it starves the sound: down to nothing at Fuzz 0).
+OLDFUZZ_B0 = [[-40.0, -40.0, -40.0], [-15.07, -12.38, -8.02], [6.29, 8.04, 10.93], [15.67, 17.08, 19.33],
+              [19.82, 21.23, 23.57], [21.35, 22.87, 25.57]]
+# The circuit fuzz's loudness at Volume 10, by Fuzz 0..10 (its own knob law). Its Volume pot is after everything and
+# logarithmic: 20 log10 of FaceFuzz::volumeTaper.
+FACE = [16.39, 18.85, 20.88, 22.47, 23.66, 24.53, 25.14, 25.58, 25.89, 26.11, 26.25]
 
 
 def clamp(v, lo, hi):
@@ -105,6 +124,30 @@ def lamp_volume(mode, intensity, level_db):
     return round(clamp(knob_for(LVOL, LVOL_AT85 + want - have, 0.5), 0.0, 10.0), 2)
 
 
+def old_fuzz_loudness(fuzz, tone, bias):
+    def grid(t):
+        r = clamp(fuzz, 0, 10) / 2.0
+        i = min(int(r), 4)
+        c = clamp(tone, 0, 10) / 5.0
+        j = min(int(c), 1)
+        a = t[i][j] + (t[i][j + 1] - t[i][j]) * (c - j)
+        b = t[i + 1][j] + (t[i + 1][j + 1] - t[i + 1][j]) * (c - j)
+        return a + (b - a) * (r - i)
+    w = clamp(bias, 0, 5) / 5.0
+    return grid(OLDFUZZ_B0) + (grid(OLDFUZZ) - grid(OLDFUZZ_B0)) * w
+
+
+def face_volume(fuzz, tone, bias, volume_db):
+    import math
+    want = old_fuzz_loudness(fuzz, tone, bias) + volume_db
+    have = line_up(FACE, clamp(fuzz, 0, 10), 1.0)                  # at Volume 10
+    share = 10 ** ((want - have) / 20.0)                           # of the Volume pot's track
+    a = 4.3944
+    if share >= 1.0:
+        return 10.0
+    return round(clamp(math.log(1.0 + share * (math.exp(a) - 1.0)) / a * 10.0, 0.0, 10.0), 2)
+
+
 def number(text, default):
     try:
         return float(text)
@@ -123,7 +166,24 @@ def move_preset(text):
     while i < len(lines):
         line = lines[i]
         kind = line.strip()[5:] if line.strip().startswith('slot=') else None
-        if kind not in ('klon', 'univibe'):
+        if kind == 'ts':
+            # The green overdrive keeps every knob and takes the circuit tone stage (Tom, 30 Dec 2026).
+            out.append(line)
+            i += 1
+            j = i
+            while j < len(lines) and not lines[j].strip().startswith('slot='):
+                j += 1
+            if not any(lines[k].startswith('circuit=') for k in range(i, j)):
+                at = j
+                while at > i and (lines[at - 1].strip() == '' or lines[at - 1].startswith('#')):
+                    at -= 1
+                out += lines[i:at] + ['circuit=1'] + lines[at:j]
+                notes.append('green overdrive: circuit tone stage on, knobs kept')
+            else:
+                out += lines[i:j]
+            i = j
+            continue
+        if kind not in ('klon', 'univibe', 'fuzz', 'wah'):
             out.append(line)
             i += 1
             continue
@@ -138,7 +198,8 @@ def move_preset(text):
         keep = []          # on=, and any text lines (key:...) or lines this script does not know, kept as they are
         for b in block:
             k, _, val = b.partition('=')
-            if k in ('gain', 'treble', 'output', 'speed', 'intensity', 'mode', 'level'):
+            if k in ('gain', 'treble', 'output', 'speed', 'intensity', 'mode', 'level', 'fuzz', 'tone', 'bias', 'volume',
+                     'pedal', 'heel', 'toe', 'q', 'depth', 'glide'):
                 v[k] = val
             else:
                 keep.append(b)
@@ -150,6 +211,17 @@ def move_preset(text):
             out.append('slot=horseman')
             out += keep + ['gain=' + fmt(g), 'treble=5', 'output=' + fmt(new)]
             notes.append('gold overdrive: gain %s, treble %s -> 5, output %s dB -> %s' % (fmt(g), fmt(t), fmt(o), fmt(new)))
+        elif kind == 'fuzz':
+            fz = clamp(number(v.get('fuzz'), 5.0), 0, 10)
+            t, b, vd = number(v.get('tone'), 5.0), number(v.get('bias'), 10.0), number(v.get('volume'), 0.0)
+            vol = face_volume(fz, t, b, vd)
+            out.append('slot=facefuzz')
+            out += keep + ['fuzz=' + fmt(fz), 'volume=' + fmt(vol)]
+            notes.append('fuzz: fuzz %s kept, tone %s and bias %s gone, volume %s dB -> %s' % (fmt(fz), fmt(t), fmt(b), fmt(vd), fmt(vol)))
+        elif kind == 'wah':
+            out.append('slot=circuitwah')
+            out += keep + ['model=1']
+            notes.append('wah: the Sixties wah at its own settings (the first wah\'s heel, toe, Q and depth do not carry over)')
         else:
             s = clamp(number(v.get('speed'), 2.2), 0.5, 7.6)
             n = clamp(number(v.get('intensity'), 7.0), 0, 10)
@@ -167,13 +239,18 @@ def move_preset(text):
 # --- songs -----------------------------------------------------------------------------------------------------------
 KLON_WORDS = r'(?:klon|klon style)'
 VIBE_WORDS = r'(?:univibe|uni-vibe)'
+FUZZ_WORDS = r'(?:fuzz|fuzz face style)'
+# The wah: only as an effect (`/ wah / setting` or `/ wah on off`). `chain 2 / wah` at a line's end is the switch job
+# "wah", which drives whichever wah the chain has, and stays as it is.
+WAH_WORDS = r'(?:wah|wah pedal)'
 
 
 def move_song(text):
     lines = text.split('\n')
     # The song's own Gain (gold overdrive) and mode/intensity (vibe) per chain, for working out Output and Level.
     sets = {}
-    pat = re.compile(r'^\s*set\s*=\s*([^/]+?)\s*/\s*(' + KLON_WORDS + '|' + VIBE_WORDS + r')(\s*#\d+)?\s*/\s*([^=]+?)\s*=\s*(.+?)\s*$', re.I)
+    pat = re.compile(r'^\s*set\s*=\s*([^/]+?)\s*/\s*(' + KLON_WORDS + '|' + VIBE_WORDS + '|' + FUZZ_WORDS + '|' + WAH_WORDS
+                     + r')(\s*#\d+)?\s*/\s*([^=]+?)\s*=\s*(.+?)\s*$', re.I)
     for line in lines:
         m = pat.match(line)
         if m:
@@ -186,7 +263,22 @@ def move_song(text):
             chain, eff, nth, key, val = m.group(1), m.group(2).lower(), (m.group(3) or '').strip(), m.group(4).lower(), m.group(5)
             here = lambda k, d: number(sets.get((chain.lower(), eff, nth, k)), d)
             word = ' #' + nth.lstrip('#') if nth else ''
-            if eff.startswith('klon'):
+            if eff.startswith('fuzz'):
+                if key in ('tone', 'bias'):
+                    notes.append('%s  ->  (dropped: the circuit fuzz has no %s)' % (line.strip(), key))
+                    continue
+                if key == 'volume':
+                    f_ = here('fuzz', None)
+                    note = '' if f_ is not None else ' (the song sets no Fuzz: worked out at 5, check by ear)'
+                    val = fmt(face_volume(f_ if f_ is not None else 5.0, here('tone', 5.0), here('bias', 10.0), number(val, 0)))
+                    notes.append('song fuzz volume -> %s%s' % (val, note))
+                new = 'set = %s / facefuzz%s / %s = %s' % (chain, word, key, val)
+            elif eff.startswith('wah'):
+                if key != 'pedal':
+                    notes.append('%s  ->  (dropped: the Sixties wah keeps its own %s)' % (line.strip(), key))
+                    continue
+                new = 'set = %s / circuitwah%s / %s = %s' % (chain, word, key, val)
+            elif eff.startswith('klon'):
                 if key in ('treble',):
                     val = '5'
                 elif key == 'output':
@@ -205,6 +297,8 @@ def move_song(text):
         elif re.match(r'^\s*(set|switch)\b', line, re.I):
             new = re.sub(r'(/\s*)' + KLON_WORDS + r'(?=(\s*#\d+)?\s*(/|on off|$))', r'\1horseman', line, flags=re.I)
             new = re.sub(r'(/\s*)' + VIBE_WORDS + r'(?=(\s*#\d+)?\s*(/|on off|$))', r'\1lampvibe', new, flags=re.I)
+            new = re.sub(r'(/\s*)' + FUZZ_WORDS + r'(?=(\s*#\d+)?\s*(/|on off|$))', r'\1facefuzz', new, flags=re.I)
+            new = re.sub(r'(/\s*)' + WAH_WORDS + r'(?=(\s*#\d+)?\s*(/|on off))', r'\1circuitwah', new, flags=re.I)
         if new != line:
             notes.append('%s  ->  %s' % (line.strip(), new.strip()))
         out.append(new)
