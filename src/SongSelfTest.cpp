@@ -516,6 +516,14 @@ void runSongSelfTest (const Check& check)
 
         check (order.joinIntoString (" ") == "comp eq gate ts klon amp spring tremolo",
                "songs: a song's presets stack in the order written, a drive preset landing in front of the amp (" + order.joinIntoString (" > ") + ")");
+        {
+            // The boost a drive swap keeps is the gold overdrive: the circuit one (horseman, Tom's pick of 30 Dec 2026) or, in an older preset, the first (klon);
+            // with the Marshall box in the chain it is the Tube Screamer (Tom, 30 Nov 2026).
+            const std::vector<fx::SlotModel> circuit { { "ts", true, {}, {} }, { "horseman", false, {}, {} } }, first { { "klon", false, {}, {} } },
+                                             marshall { { "marshall", true, {}, {} }, { "horseman", false, {}, {} }, { "ts", false, {}, {} } };
+            check (boostSlot (circuit) == 1 && boostSlot (first) == 0 && boostSlot (marshall) == 2,
+                   "songs: the boost kept across a drive swap is the circuit gold overdrive or the first one, and the Tube Screamer beside the Marshall box");
+        }
         check (r.problems.isEmpty(), "songs: a song that names real presets, effects and settings has no problems (" + r.problems.joinIntoString (" | ") + ")");
         check (r.from[0] == 1 && r.from[1] == 2 && r.from[2] == 2 && r.from[3] == 0 && ! r.has[3] && r.recipe[0].size() == 3,
                "songs: a chain the song names is its own, one it does not name takes the default sounds, one neither names is left alone");

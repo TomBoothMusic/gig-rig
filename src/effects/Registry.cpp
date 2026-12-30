@@ -121,7 +121,7 @@ const std::vector<EffectType>& effectTypes()
         { "bd",       "Blues Driver style",  "Drive", "Open, amp-like overdrive that cleans up with the guitar's volume (BD-2).",
           [] { return std::make_unique<BluesDriver>(); }, [] (const Check& c) { driveChecks ("bd", c); } },
         { "klon",     "Klon style",          "Drive", "Clean plus driven blend: a fat boost at low gain, smooth drive higher up (Centaur).",
-          [] { return std::make_unique<Klon>(); }, [] (const Check& c) { driveChecks ("klon", c); } },
+          [] { return std::make_unique<Klon>(); }, [] (const Check& c) { driveChecks ("klon", c); }, "", true },   // retired (Tom, 30 Dec 2026: the circuit one, horseman, is better "in every circumstance"); still loads
         { "horseman", "Gold overdrive (circuit)", "Drive", "The gold transparent overdrive worked out from its circuit: clean and germanium-clipped roads summed, the Gain knob two pots on one shaft.",
           [] { return std::make_unique<Horseman>(); }, horsemanChecks },
         { "marshall", "Marshall in a box",   "Drive", "Cranked Plexi / JCM800-style preamp with bass, middle, treble and presence.",
@@ -155,7 +155,7 @@ const std::vector<EffectType>& effectTypes()
         { "flanger",      "Flanger",               "Modulation", "Jet-plane sweep (BF-2 style): a very short swept copy fed back on itself. For the vocal in Come As You Are, or a guitar.",
           [] { return std::make_unique<Flanger>(); }, [] (const Check& c) { sweepChecks ("flanger", c); } },
         { "univibe",      "Uni-Vibe",              "Modulation", "The swirling, throbbing phase sound of a Uni-Vibe (rotary-speaker style), with its lopsided lamp pulse. Chorus or Vibrato.",
-          [] { return std::make_unique<UniVibe>(); }, [] (const Check& c) { sweepChecks ("univibe", c); } },
+          [] { return std::make_unique<UniVibe>(); }, [] (const Check& c) { sweepChecks ("univibe", c); }, "", true },   // retired (Tom, 30 Dec 2026: lampvibe is better "in every circumstance"); still loads
         { "lampvibe",     "Photocell vibe (circuit)", "Modulation", "The 1969 photocell vibe built from its circuit: a lamp that heats fast and cools slowly, four light cells that each move differently, and the unit's own Volume, Intensity, Chorus or Vibrato and foot pedal Speed.",
           [] { return std::make_unique<LampVibe>(); }, lampVibeChecks },
         { "peq",          "Channel EQ",            "Utility", "Mixer-style EQ: low cut, high cut, low and high shelves and two sweepable mid bands. For the acoustic's boost-and-EQ sounds and the voice.",

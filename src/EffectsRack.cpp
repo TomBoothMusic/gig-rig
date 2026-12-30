@@ -92,7 +92,7 @@ EffectsRack::EffectsRack()
     fx::ChainModel m;
     m.slots.push_back ({ "ts", true, {}, {} });
     m.slots.push_back ({ "bd", false, {}, {} });
-    m.slots.push_back ({ "klon", false, {}, {} });
+    m.slots.push_back ({ "horseman", false, {}, {} });     // the circuit gold overdrive (Tom's pick, 30 Dec 2026; was "klon")
     m.slots.push_back ({ "marshall", false, {}, {} });
     chains[0].chain.setModel (m);
 

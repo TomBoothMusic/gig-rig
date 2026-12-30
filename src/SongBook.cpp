@@ -1225,10 +1225,9 @@ ChainEdit stackPreset (const fx::ChainModel& now, const fx::ChainModel& baseline
 int boostSlot (const std::vector<fx::SlotModel>& slots)
 {
     const bool marshall = std::any_of (slots.begin(), slots.end(), [] (const auto& s) { return s.type == "marshall"; });
-    const std::string boost = marshall ? "ts" : "klon";
-
+    // The gold overdrive is the boost (Tom, 30 Nov 2026): the circuit one (horseman) since 30 Dec 2026, the first one (klon) in older presets.
     for (size_t k = 0; k < slots.size(); ++k)
-        if (slots[k].type == boost)
+        if (marshall ? slots[k].type == "ts" : (slots[k].type == "horseman" || slots[k].type == "klon"))
             return (int) k;
 
     return -1;

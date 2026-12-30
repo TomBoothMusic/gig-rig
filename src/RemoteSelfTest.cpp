@@ -1362,19 +1362,21 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 // An effect that was retired (the old digital delay pedal and the old tape delay, Tom, 28 Dec 2026) is marked so the page's Add list leaves it out,
                 // but it is still on the list and still added by an order that names it, so what was saved with it loads as it did.
                 int retired = 0;
-                bool pedalIs = false, tapeIs = false;
+                bool pedalIs = false, tapeIs = false, klonIs = false, vibeIs = false;
                 for (int k = 0; k < st["fxCatalogue"].size(); ++k)
                     if ((bool) st["fxCatalogue"][k].getProperty ("retired", false))
                     {
                         ++retired;
                         pedalIs = pedalIs || st["fxCatalogue"][k]["id"].toString() == "digitaldelay";
                         tapeIs = tapeIs || st["fxCatalogue"][k]["id"].toString() == "tapedelay";
+                        klonIs = klonIs || st["fxCatalogue"][k]["id"].toString() == "klon";       // the first gold overdrive and vibe (Tom, 30 Dec 2026)
+                        vibeIs = vibeIs || st["fxCatalogue"][k]["id"].toString() == "univibe";
                     }
                 const auto took = cmd ("{\"op\":\"fx.add\",\"chain\":0,\"type\":\"digitaldelay\",\"at\":0}");
                 const bool there = slotsOf().size() == before0.size() + 1 && slotsOf()[0].type == "digitaldelay";
                 cmd ("{\"op\":\"fx.remove\",\"chain\":0,\"slot\":0}");
-                check (retired == 2 && pedalIs && tapeIs && fine (took) && there && slotsOf().size() == before0.size(),
-                       "remote: the old digital delay pedal and the old tape delay are marked retired, so the page no longer offers them, yet an order that names one still adds it (a chain or song saved with it loads)");
+                check (retired >= 4 && pedalIs && tapeIs && klonIs && vibeIs && fine (took) && there && slotsOf().size() == before0.size(),
+                       "remote: the old digital delay pedal, the old tape delay, the first gold overdrive and the first vibe are marked retired, so the page no longer offers them, yet an order that names one still adds it (a chain or song saved with it loads)");
             }
 
             auto added = cmd ("{\"op\":\"fx.add\",\"chain\":0,\"type\":\"boost\",\"at\":0}");
