@@ -1922,8 +1922,29 @@ static const Shape shapes64[] = {
     { 1, 0, 255, 0xc3c9cf, { 65.f, 87.4f, 10.66f, 0.f, 0.f } },
     { 1, 0, 200, 0xe9edf0, { 62.4f, 84.36f, 4.42f, 0.f, 0.f } },
 };
+// 65: facefuzz, Round fuzz (circuit): the same round red pedal, two black knobs, metal switch
+static const Shape shapes65[] = {
+    { 1, 0, 255, 0x0b0c0d, { 70.f, 70.f, 69.f, 0.f, 0.f } },
+    { 1, 0, 255, 0xc0362c, { 70.f, 70.f, 66.f, 0.f, 0.f } },
+    { 1, 0, 18, 0xffffff, { 70.f, 70.f, 66.f, 0.f, 0.f } },
+    { 1, 0, 255, 0xb23a2e, { 70.f, 74.f, 60.f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 43.f, 52.f, 15.6f, 0.f, 0.f } },
+    { 1, 0, 255, 0x141416, { 43.f, 52.f, 14.f, 0.f, 0.f } },
+    { 2, 0, 255, 0xf4f4f1, { 42.04f, 49.37f, 39.07f, 41.21f, 2.52f } },
+    { 1, 0, 255, 0x0b0c0d, { 97.f, 52.f, 15.6f, 0.f, 0.f } },
+    { 1, 0, 255, 0x141416, { 97.f, 52.f, 14.f, 0.f, 0.f } },
+    { 2, 0, 255, 0xf4f4f1, { 99.14f, 50.2f, 105.79f, 44.62f, 2.52f } },
+    { 1, 1, 70, 0xff3b30, { 70.f, 22.f, 7.92f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 70.f, 22.f, 4.4f, 0.f, 0.f } },
+    { 1, 1, 255, 0xff3b30, { 70.f, 22.f, 3.6f, 0.f, 0.f } },
+    { 1, 2, 255, 0x47110d, { 70.f, 22.f, 3.6f, 0.f, 0.f } },
+    { 1, 0, 255, 0x0b0c0d, { 70.f, 102.f, 16.2f, 0.f, 0.f } },
+    { 1, 0, 255, 0x7c838a, { 70.f, 102.f, 14.f, 0.f, 0.f } },
+    { 1, 0, 255, 0xc3c9cf, { 70.f, 101.4f, 11.48f, 0.f, 0.f } },
+    { 1, 0, 200, 0xe9edf0, { 67.2f, 98.08f, 4.76f, 0.f, 0.f } },
+};
 
-constexpr int numPictures = 65;
+constexpr int numPictures = 66;
 static const Picture pictures[numPictures] = {
     { "ts", 110.f, 150.f, shapes0, 17 },
     { "bd", 100.f, 150.f, shapes1, 25 },
@@ -1990,6 +2011,7 @@ static const Picture pictures[numPictures] = {
     { "steelplate", 200.f, 76.f, shapes62, 22 },
     { "lampvibe", 130.f, 118.f, shapes63, 20 },
     { "horseman", 130.f, 120.f, shapes64, 20 },
+    { "facefuzz", 140.f, 140.f, shapes65, 18 },
 };
 
 } } } // namespace gigrig::tile::gear

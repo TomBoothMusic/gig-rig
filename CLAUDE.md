@@ -728,6 +728,24 @@ node by Newton's method), the summing amplifier on its uneven 27 V rails, the tr
 a part, change the check's sums with it). **The old `klon` is untouched and both are offered until Tom picks.** No maker's name or model number in
 its files. Ids: never rename.
 
+**The round fuzz, from the circuit** (30 Dec 2026, Tom: everything as close to the originals as it can be; `docs/effects.md`, "The round fuzz,
+from the circuit"; **not heard by Tom until he says so**): effect `facefuzz` (`src/effects/facefuzz/`), the round two-transistor fuzz of 1966: all
+eleven parts of the published schematic, both germanium transistors as Ebers-Moll junctions (junction figures measured in a conference paper; the
+saturation current and gains ours, as a builder picks a pair), the feedback and every capacitor solved together every sample (Newton's method on
+the four junction voltages; its own small solver, because the transistors sit inside the loop), **and the guitar's pickup as part of the circuit**
+(6k and 2.5 H, our assumption, at the top of `FaceFuzz.h`). Controls are the pedal's own: `fuzz`, `volume` (0 to 10). **A quiet sound follows the
+circuit's true analog answer within 0.3 dB at 96 and 48 kHz, and the circuit rests where the published analysis says a good one does** (checks:
+change a part, the checks' sums move with it). **The old `fuzz` is untouched and both are offered.** The rig cannot see the guitar's volume knob, so
+a rolled-back guitar is answered as soft picking (a "guitar volume" knob under the face is Tom's to ask for). No maker's name or model number in its
+files. Ids: never rename.
+
+**The green overdrive's tone stage, from the circuit** (30 Dec 2026; `docs/effects.md`, the section of that name; **not heard by Tom until he says
+so**): `ts` has a switch `circuit` (on screen Circuit, on the strip), added after `low`: on, the tone stage is the pedal's own (1k and 0.22 uF, the
+20k Tone pot between the amplifier's inputs with 220 ohms and 0.22 uF on its wiper, 1 uF into the Level pot; one `circuit::Net` at the inner rate,
+held to its true analog answer by a check). **Off, how it starts and how every preset and song saved before it reads, is the tone stage of every
+build before, sample for sample** (a check against `asBefore` in `TubeScreamerChecks.cpp`, a kept copy of the old code: never change it). The
+circuit is darker at the same knob (Tone 9 is about where 6.6 was).
+
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 
 - No crash and no NaN or infinity on silence, full-scale noise, a sine sweep,

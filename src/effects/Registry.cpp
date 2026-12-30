@@ -47,6 +47,7 @@
 #include "comp/Comp1176.h"
 #include "eq/GraphicEq.h"
 #include "fuzz/Fuzz.h"
+#include "facefuzz/FaceFuzz.h"
 #include "gate/NoiseGate.h"
 #include "klon/Klon.h"
 #include "horseman/Horseman.h"
@@ -76,6 +77,7 @@ void steelPlateChecks (const Check&);
 void dynDelayChecks (const Check&);
 void studioDelayChecks (const Check&);
 void fuzzChecks (const Check&);
+void faceFuzzChecks (const Check&);
 void ampChecks (const Check&);
 void gateChecks (const Check&);
 void compChecks (const Check&);
@@ -128,6 +130,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<MarshallBox>(); }, [] (const Check& c) { driveChecks ("marshall", c); } },
         { "fuzz",     "Fuzz Face style",     "Drive", "Round, woolly two-transistor fuzz, with a bias knob for the sputtery dying-battery sound.",
           [] { return std::make_unique<Fuzz>(); }, fuzzChecks },
+        { "facefuzz", "Round fuzz (circuit)", "Drive", "The round two-transistor fuzz of 1966 worked out from its circuit: two germanium transistors in a feedback loop, the guitar's pickup part of it. Fuzz and Volume, as on the pedal.",
+          [] { return std::make_unique<FaceFuzz>(); }, faceFuzzChecks },
         { "boost",    "Clean boost",         "Drive", "Louder with a little colour, to push a drive or the amp.",
           [] { return std::make_unique<CleanBoost>(); }, {} },
         { "comp",     "1176 style compressor", "Utility", "Studio FET compressor (1176 Rev E blackface): Input pushes it harder, attack and release 1 to 7 (7 fastest), ratio 4 to All.",
