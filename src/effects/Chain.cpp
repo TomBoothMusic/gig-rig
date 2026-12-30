@@ -496,6 +496,9 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
         const bool second = carry && (rule == Effect::SideRule::rides || rule == Effect::SideRule::follows);
         const bool ending = carry && rule == Effect::SideRule::ends;
 
+        if (s.mix == 0.0f && target == 1.0f)
+            s.fx->switchedOn();                         // the first block of its fade in (the vibrato's Rise Time starts here)
+
         // An effect that is off keeps running unheard, so switching it on never starts it from
         // cold (a cold start can thump) and the processor load is the same either way.
         if (s.mix == 1.0f && target == 1.0f)

@@ -151,6 +151,15 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
   `smoothingMs` 0 because they handle it themselves.
 - Ids: `analogdelay`, `digitaldelay`, `tapedelay`, `spring`, `tremolo`, `vibrato`, `chorus`.
   Vibrato reports its shortest delay (0.5 ms) and only ever wobbles later than that.
+- **The vibrato's Rise Time** (`rise`, 30 Dec 2026, from the original's panel and specification: 150 ms to 5 s; ours 0 to
+  5 s, 0 to start): after the pedal is switched on the wobble grows from nothing to its full depth in that time, in a
+  straight line (the shape of the rise is our assumption). **0 is the vibrato of every build before, sample for sample**, and a
+  rise once grown is the vibrato without it (checks in `modulationChecks`, `EffectChecks.cpp`). The chain tells an effect it was
+  switched on through `Effect::switchedOn` (at the start of the fade-in, never at a fresh build or a song load); only the vibrato
+  uses it. The original's Mode switch (Unlatch, Bypass, Latch: how its foot switch behaves) is not copied. Its speed range stays
+  ours (0.5 to 10 Hz; the original 2 to 15).
+- **The noise gate's Mode** (Reduction or Mute on the original) is not copied: in Mute mode the original's "off" still reduces,
+  which the rig's on and off switch cannot do. Its Depth (ours) is on the strip under the face.
 - Switching a slot off fades it out in 10 ms, so its delay or reverb tail stops.
 - When the whole chain changes (a song or preset loads), tails ring out instead (25 Nov 2026,
   `docs/songs.md`, "Tails ring out"). **A new delay or reverb must add

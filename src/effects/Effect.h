@@ -119,6 +119,10 @@ public:
         reverb's tail. When the chain is changed (another song, another preset) the chain lets
         such an effect ring out instead of cutting it off. See Chain::process. */
     virtual bool hasTail() const noexcept                   { return false; }
+    /** Audio thread: the chain tells an effect the moment its slot is switched on (the start of its fade in; never at a
+        fresh build of the chain). Only an effect whose sound grows in after a press needs it: the vibrato's Rise Time
+        (30 Dec 2026). Does nothing by itself, so no other effect hears a difference. */
+    virtual void switchedOn() noexcept {}
 
     /** Split and Join (27 Dec 2026, Tom's DI and amp blend; docs/effects.md, "Split and Join"). Three blocks mark two
         sides inside a chain: `split` starts the DI side, `splitamp` starts the amp side (fed what reached the split),
