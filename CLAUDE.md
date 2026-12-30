@@ -748,14 +748,17 @@ a part, change the check's sums with it). **Tom picked it over the old `klon` (3
 its files. Ids: never rename.
 
 **The round fuzz, from the circuit** (30 Dec 2026, Tom: everything as close to the originals as it can be; `docs/effects.md`, "The round fuzz,
-from the circuit"; **not heard by Tom until he says so**): effect `facefuzz` (`src/effects/facefuzz/`), the round two-transistor fuzz of 1966: all
+from the circuit"; heard by Tom on clips of his take, not yet played on the rig): effect `facefuzz` (`src/effects/facefuzz/`), the round two-transistor fuzz of 1966: all
 eleven parts of the published schematic, both germanium transistors as Ebers-Moll junctions (junction figures measured in a conference paper; the
 saturation current and gains ours, as a builder picks a pair), the feedback and every capacitor solved together every sample (Newton's method on
-the four junction voltages; its own small solver, because the transistors sit inside the loop), **and the guitar's pickup as part of the circuit**
-(6k and 2.5 H, our assumption, at the top of `FaceFuzz.h`). Controls are the pedal's own: `fuzz`, `volume` (0 to 10). **A quiet sound follows the
+the four junction voltages; its own small solver, because the transistors sit inside the loop), **and the guitar as part of the circuit: a pickup's
+resistance (6k) and no coil** (our assumption; the first build had a 2.5 H coil too, and Tom picked the brighter sound without it by ear, 30 Dec 2026:
+it suits his humbuckers and single coils; never put a coil back without his say-so). Controls are the pedal's own: `fuzz`, `volume` (0 to 10).
+**The Fuzz knob's law is ours** (Tom the same day: 5 was still clean, 10 far too much): `FaceFuzz::fuzzTaper` spreads the plain pot so each number adds
+the same 3 dB of gain; **0 and 10 are the pot's own ends, exactly** (checks). **A quiet sound follows the
 circuit's true analog answer within 0.3 dB at 96 and 48 kHz, and the circuit rests where the published analysis says a good one does** (checks:
 change a part, the checks' sums move with it). **The old `fuzz` is untouched and both are offered.** The rig cannot see the guitar's volume knob, so
-a rolled-back guitar is answered as soft picking (a "guitar volume" knob under the face is Tom's to ask for). No maker's name or model number in its
+a rolled-back guitar is answered as soft picking (a "guitar volume" knob under the face: Tom said no, he uses the guitar's own). No maker's name or model number in its
 files. Ids: never rename.
 
 **The green overdrive's tone stage, from the circuit** (30 Dec 2026; `docs/effects.md`, the section of that name; **not heard by Tom until he says

@@ -27,7 +27,8 @@ squeezed onto the copy's panel. It sits as a plain knob on a dark strip under th
 has the pedal's own **Gain**, **Treble** and **Output**, 0 to 10 as its knobs are marked. Nothing of ours is on it.
 
 **The round fuzz from its circuit** (`facefuzz`, 30 Dec 2026; `docs/effects.md`, "The round fuzz, from the circuit")
-has the pedal's own two knobs, **Fuzz** and **Volume**, 0 to 10. Nothing of ours is on it.
+has the pedal's own two knobs, **Fuzz** and **Volume**, 0 to 10. Nothing of ours is on it; only how the Fuzz knob is
+spread over its turn is ours (the same 3 dB of gain for each number; 0 and 10 are the pedal's own).
 
 **Circuit** on the green overdrive's strip (`ts`, 30 Dec 2026; `docs/effects.md`, "The green overdrive's tone stage,
 from the circuit"): a switch. On, the Tone knob works the pedal's own tone circuit; off, the tone stage of the first

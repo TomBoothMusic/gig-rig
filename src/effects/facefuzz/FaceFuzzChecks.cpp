@@ -1,11 +1,12 @@
 #include "FaceFuzz.h"
 #include "../EffectChecks.h"
 
+#include <array>
 #include <cmath>
 #include <complex>
 
 // The round fuzz's own checks (30 Dec 2026): a quiet sound against the circuit's true analog answer at both sample
-// rates and across the Fuzz knob, where the circuit rests and what the guitar sees looking into it against the
+// rates and across the Fuzz knob, the Fuzz knob's own law (ours: even steps of gain), where the circuit rests and what the guitar sees looking into it against the
 // published figures, the gain at full Fuzz, a soft note against a hard one (the way the pedal cleans up), which side
 // of the wave bends at which level, the squared-off note at full, and what a drive must do (more Fuzz, more drive;
 // about as loud as the guitar went in at its starting settings).
@@ -60,7 +61,7 @@ void faceFuzzChecks (const Check& check)
             f.prepare (sampleRate, 64);
             for (double hz : { 40.0, 100.0, 300.0, 1000.0, 3000.0, 6000.0 })
             {
-                const double want = 20.0 * std::log10 (std::abs (FaceFuzz::analogResponse (hz, fz, 1.0)));
+                const double want = 20.0 * std::log10 (std::abs (FaceFuzz::analogResponse (hz, FaceFuzz::fuzzTaper (fz), 1.0)));
                 const double d = std::abs (measuredDb (f, hz, sampleRate) - want);
                 if (d > worst) { worst = d; where = "Fuzz " + num (fz * 10.0) + ", " + num (hz, 0) + " Hz"; }
             }
@@ -90,21 +91,59 @@ void faceFuzzChecks (const Check& check)
         const double played = 20.0 * std::log10 (std::abs (FaceFuzz::analogResponse (1000.0, 1.0, 1.0)));
         check (socket > 44.0 && socket < 52.0 && played < socket - 3.0,
                "facefuzz: at full Fuzz and Volume a small sound at the input socket comes out " + num (socket) + " dB up (published, measured: about 48 dB); "
-               "from the pickup itself " + num (played) + " dB, because the pedal's low input loads the pickup");
+               "from the guitar itself " + num (played) + " dB, because the pedal's low input loads the guitar");
 
         const double down = 20.0 * std::log10 (std::abs (FaceFuzz::analogResponse (1000.0, 0.0, 1.0)));
-        check (down < played - 20.0, "facefuzz: with Fuzz down the same sound from the pickup comes out " + num (down) + " dB up: the Fuzz knob is the gain");
+        check (down < played - 20.0, "facefuzz: with Fuzz down the same sound from the guitar comes out " + num (down) + " dB up: the Fuzz knob is the gain");
 
         check (std::abs (FaceFuzz::volumeTaper (0.5) - 0.1) < 0.005 && std::abs (FaceFuzz::volumeTaper (1.0) - 1.0) < 1.0e-12 && std::abs (FaceFuzz::volumeTaper (0.0)) < 1.0e-12,
                "facefuzz: the Volume pot is logarithmic (a tenth of its track at half way: " + num (FaceFuzz::volumeTaper (0.5), 3) + ")");
     }
 
+    // The Fuzz knob's law, which is ours: its ends are the pot's ends, it only ever goes up, and each number on the
+    // knob raises the gain by about the same amount (on a plain pot the first half of the turn is 6 dB and the
+    // second 24, most of it in the last tenth). Then the same on a played note at a guitar's level: the middle of
+    // the knob is a middling fuzz.
+    {
+        const auto gainDb = [] (double k) { return 20.0 * std::log10 (std::abs (FaceFuzz::analogResponse (1000.0, FaceFuzz::fuzzTaper (k), 1.0))); };
+        const double bottom = gainDb (0.0), top = gainDb (1.0), even = (top - bottom) / 10.0;
+        bool rises = true;
+        double smallest = 1.0e9, biggest = 0.0, before = FaceFuzz::fuzzTaper (0.0);
+        for (int k = 1; k <= 100; ++k)
+        {
+            const double now = FaceFuzz::fuzzTaper (k / 100.0);
+            rises = rises && now > before;
+            before = now;
+        }
+        for (int k = 1; k <= 10; ++k)
+        {
+            const double step = gainDb (k / 10.0) - gainDb ((k - 1) / 10.0);
+            smallest = std::min (smallest, step);
+            biggest = std::max (biggest, step);
+        }
+        check (FaceFuzz::fuzzTaper (0.0) == 0.0 && FaceFuzz::fuzzTaper (1.0) == 1.0 && rises,
+               "facefuzz: the Fuzz knob's law leaves Fuzz 0 and Fuzz 10 the pot's two ends, exactly, and only ever goes up between them");
+        check (smallest > 0.8 * even && biggest < 1.2 * even && std::abs (20.0 * std::log10 (FaceFuzz::fuzzSpread) - (top - bottom)) < 0.5,
+               "facefuzz: each number on the Fuzz knob raises the gain by about the same (" + num (bottom) + " dB at 0, " + num (top) + " dB at 10; steps of "
+               + num (smallest, 2) + " to " + num (biggest, 2) + " dB, even would be " + num (even, 2) + "; at 5 " + num (gainDb (0.5)) + " dB, where a plain pot gives "
+               + num (20.0 * std::log10 (std::abs (FaceFuzz::analogResponse (1000.0, 0.5, 1.0)))) + ")");
+
+        // A note where Tom's take of his electric sits.
+        std::array<double, 5> bent {};
+        for (int k = 0; k < 5; ++k) bent[(size_t) k] = harmonics ((float) (2.5 * k), 0.007).all;
+        const double span = bent[4] - bent[0];
+        check (bent[1] > bent[0] && bent[2] > bent[1] && bent[3] > bent[2] && bent[4] > bent[3]
+               && bent[2] - bent[0] > 0.3 * span && bent[2] - bent[0] < 0.7 * span,
+               "facefuzz: a note at a guitar's own level has " + num (bent[0] * 100.0) + "%, " + num (bent[1] * 100.0) + "%, " + num (bent[2] * 100.0) + "%, "
+               + num (bent[3] * 100.0) + "% and " + num (bent[4] * 100.0) + "% harmonics at Fuzz 0, 2.5, 5, 7.5 and 10: the middle of the knob is a middling fuzz");
+    }
+
     // How it cleans up: the same note played softer, as with the guitar's volume turned back.
     {
-        const auto hard = harmonics (5.0f, 0.1), soft = harmonics (5.0f, 0.01), softer = harmonics (5.0f, 0.003);
+        const auto hard = harmonics (5.0f, 0.1), soft = harmonics (5.0f, 0.003), softer = harmonics (5.0f, 0.001);
         check (hard.all > 0.3 && soft.all < hard.all * 0.25 && softer.all < 0.01,
-               "facefuzz: at Fuzz 5 a full note has " + num (hard.all * 100.0) + "% harmonics, the same note 20 dB softer " + num (soft.all * 100.0, 2)
-               + "% and 30 dB softer " + num (softer.all * 100.0, 2) + "%: it cleans up as the guitar is turned back");
+               "facefuzz: at Fuzz 5 a full note has " + num (hard.all * 100.0) + "% harmonics, the same note 30 dB softer " + num (soft.all * 100.0, 2)
+               + "% and 40 dB softer " + num (softer.all * 100.0, 2) + "%: it cleans up as the guitar is turned back");
 
         const auto fullHard = harmonics (10.0f, 0.1), fullSoft = harmonics (10.0f, 0.0003);
         check (fullHard.all > 0.3 && fullSoft.all < 0.1,
