@@ -716,8 +716,7 @@ or model's name in the repository, not even in a match**: the words to match liv
 from the circuit"; **not heard by Tom until he says so**): effect `lampvibe` (`src/effects/lampvibe/`), the 1969 unit from a conference paper's
 measurements of an original and the well-known technology article: four stages that are not all-pass (measured gains, the blocking capacitor), a
 tungsten filament that heats fast and cools slowly, four cells each with its own measured resistances, quick to fall and slow to recover
-(`lampvibe::Works`, plain sums the checks work by themselves). Controls are the unit's own: `volume`, `intensity`, `mode`, `speed`. **The old
-`univibe` is untouched and both are offered until Tom picks.** The constants at the top of `LampVibe.h` say which are measured and which are ours;
+(`lampvibe::Works`, plain sums the checks work by themselves). Controls are the unit's own: `volume`, `intensity`, `mode`, `speed`. **Tom picked it (30 Dec 2026): `univibe` is retired, still loads; the same move script carries Level over as Volume, matched for loudness.** The constants at the top of `LampVibe.h` say which are measured and which are ours;
 the checks hold the model to the measured ones. No maker's name or model number in its files. Ids: never rename.
 
 **The wah, from the circuit** (30 Dec 2026, Tom: as close to the real pedal as can be, the sweep still adjustable; `docs/effects.md`, "The wah,
@@ -738,7 +737,7 @@ from the circuit"; **not heard by Tom until he says so**): effect `horseman` (`s
 the published schematic's part values: the gain stage, the two germanium diodes and both feed-forward roads as circuits (`circuit::Net`, the diode
 node by Newton's method), the summing amplifier on its uneven 27 V rails, the treble control and the Output pot. Controls are the pedal's own:
 `gain`, `treble`, `output` (0 to 10). **A quiet sound follows the circuit's true analog answer within 0.3 dB at 96 and 48 kHz** (a check: change
-a part, change the check's sums with it). **The old `klon` is untouched and both are offered until Tom picks.** No maker's name or model number in
+a part, change the check's sums with it). **Tom picked it over the old `klon` (30 Dec 2026: "better in every circumstance"): `klon` is retired (off the Add list, still loads); `tools/pedals_to_circuit.py` moves his presets and songs (list, `--go`, `--undo`; Output matched for loudness on his take, Treble at noon).** No maker's name or model number in
 its files. Ids: never rename.
 
 **The round fuzz, from the circuit** (30 Dec 2026, Tom: everything as close to the originals as it can be; `docs/effects.md`, "The round fuzz,

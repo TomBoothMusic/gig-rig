@@ -711,9 +711,9 @@ New effects, each its own box that can go anywhere in any chain:
 | **Acoustic body** | Makes a pickup sound more like the guitar's wooden body and less like a quack, in the spirit of the BodyRez. This is Claude's own voicing, not a measured copy of your pedal. | Body, Flip phase (for feedback), Level |
 | **Response file** | The measured copy: plays back the tone of a tone-only pedal captured on the Amp capture tab (your BodyRez at your setting). A straight wire until you choose a file. | Response file, Mix, Level |
 | **Channel EQ** | Mixer-style EQ: low cut, high cut, low and high shelves, two sweepable mids. For the finger-style boost and EQ, and for the voice. | Low cut, High cut, Low, High, Low-mid at, Low-mid, High-mid at, High-mid, Mid width, Level |
-| **Uni-Vibe** | The swirling, throbbing sound for Lightning Crashes. | Speed, Intensity, Mode (Chorus or Vibrato), Level |
-| **Photocell vibe (circuit)** | The same 1969 unit built from its circuit: the lamp, the four light cells and the stages as measured. Play it against the Uni-Vibe above and pick. | Volume, Intensity, Chorus or Vibrato, Speed |
-| **Gold overdrive (circuit)** | The gold transparent overdrive built from its circuit, part by part. Play it against the Klon style drive of the first batch and pick. | Gain, Treble, Output |
+| **Uni-Vibe** | The swirling, throbbing sound for Lightning Crashes. Since 30 December 2026 no longer on the Add list (the circuit one below took its place); presets with it still play. | Speed, Intensity, Mode (Chorus or Vibrato), Level |
+| **Photocell vibe (circuit)** | The same 1969 unit built from its circuit: the lamp, the four light cells and the stages as measured. Your pick since 30 December 2026: the one the Add list offers. | Volume, Intensity, Chorus or Vibrato, Speed |
+| **Gold overdrive (circuit)** | The gold transparent overdrive built from its circuit, part by part. Your pick since 30 December 2026, in place of the first batch's Klon style drive (no longer on the Add list; presets with it still play). | Gain, Treble, Output |
 | **Round fuzz (circuit)** | The round two-transistor fuzz of 1966 built from its circuit: both germanium transistors, the feedback between them and the guitar's pickup, solved together. Play it against the first batch's fuzz (the one with Tone and Bias) and pick. Softer playing comes out cleaner, as on the pedal. | Fuzz, Volume |
 | **Flanger** | Jet-plane sweep (BF-2 style), for the vocal in Come As You Are. | Speed, Depth, Manual, Resonance, Mix |
 | **Vocal harmony** | Sings a second voice with yours, in the song's key. Your own voice passes through untouched. First version: see Part D. | Key, Voice, Harmony level |
@@ -783,7 +783,7 @@ Good to know:
    0 (nothing) and 10. Say what you would change: more low end, less top, more or less of the
    squeeze on hard strums (the line "Turning down by" shows it working).
 2. Tick the others on one at a time: **Channel EQ** (set up as a finger-style boost: change it
-   to taste), **Tremolo**, **Vibrato**, **Uni-Vibe**, and **Room reverb** as a
+   to taste), **Tremolo**, **Vibrato**, **Photocell vibe (circuit)**, and **Room reverb** as a
    stand-in for the mixer's reverb. The **Analog delay** is on with your electric settings.
 3. Save what you like as your own preset.
 

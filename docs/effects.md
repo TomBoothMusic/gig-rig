@@ -2425,3 +2425,27 @@ figure under each knob, the amber glow of a key that is in, and the round button
 is the block's on / off.
 
 Every id above is saved in acts, presets and songs: never rename, only add at the end.
+
+## The circuit gold overdrive and vibe in place of the first ones (30 December 2026)
+
+Tom listened to both pairs and said the circuit ones "sound better in every circumstance". So:
+
+- **`klon` and `univibe` are retired**: they are off the Add list, but every preset, song and chain that names one still loads
+  and sounds as it did. Their lines in `src/effects/Registry.cpp` stay for good.
+- The starter presets (`resources/presets/`) and the app's first "Drive test" chain use `horseman` and `lampvibe`, and the boost that a
+  drive swap keeps (`boostSlot` in `src/SongBook.cpp`) is `horseman` or, in an older preset, `klon`.
+- **`tools/pedals_to_circuit.py`** moves Tom's own files in `Documents/GigRig` (the `Effect presets` and `Songs` folders):
+
+  1. On the rig, run `python3 ~/gig-rig-code/tools/pedals_to_circuit.py ~/Documents/GigRig`. It lists every file it would change and
+     the settings it would write, and changes nothing.
+  2. Run it again with `--go` at the end to make the changes. A copy of each file goes first into the folder **Before circuit pedals**
+     beside it.
+  3. Load the song again to hear it. `--undo` puts every copy back.
+
+  How the settings are matched: Gain stays the same number (both are the pedal's own Gain knob). Treble goes to noon, because the first
+  copy was far brighter than the real circuit and Tom's low Treble settings were there to tame it; noon is what he heard on the
+  listening page. The old Output (in dB) becomes the circuit's Output pot, set so that the pedal is exactly as loud as before on Tom's
+  own take, so it pushes the amp just as hard. For the vibe, Speed, Intensity and Chorus or Vibrato carry over (Speed is held to the
+  unit's 0.5 to 7.6 Hz) and Level becomes the Volume knob, again matched for loudness. A quiet, subtle Chorus setting can need more than
+  Volume 10 gives; the script then stops at 10, up to about 2 dB quieter than before. The loudness tables are at the top of the script,
+  measured with each effect's own code.
