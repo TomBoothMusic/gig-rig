@@ -1,0 +1,108 @@
+#pragma once
+
+#include "../Effect.h"
+#include "../Oversampler.h"
+
+#include <array>
+#include <complex>
+
+namespace gigrig::fx
+{
+
+/** "facefuzz": the round two-transistor fuzz of 1966, worked out from its circuit (30 Dec 2026, Tom: every pedal as
+    close to the original as it can be; docs/effects.md, "The round fuzz, from the circuit"). The first copy, `fuzz`,
+    is a shaped curve with a Tone and a Bias knob the pedal never had; it is untouched and both are offered.
+
+    The circuit is eleven parts, and all of them are here with the values of the published schematic:
+      - C1, 2.2 uF, from the guitar to the first transistor's base;
+      - Q1, emitter to ground, its collector fed through R1 (33k) and wired straight to Q2's base;
+      - Q2, its collector fed through R3 (8.2k) and R2 (470 ohms) in a row, the output taken between them through C3
+        (10 nF) to the Volume pot (500k, logarithmic);
+      - the Fuzz pot (1k) from Q2's emitter to ground, its wiper to ground through C2 (20 uF): turned up, the
+        capacitor shorts the emitter for sound and the stage has all its gain;
+      - R4 (100k) from Q2's emitter back to Q1's base: the feedback that sets where both transistors rest and
+        makes the pedal's input a very low impedance.
+
+    That low input is why the pedal answers the guitar as it does, so the guitar is part of the circuit here: its
+    pickup is a coil with its resistance, in a row before C1 (`pickupOhms`, `pickupHenries`: one single-coil pickup,
+    our assumption; the rig only ever sees the voltage the guitar gave an input that does not load it).
+
+    The transistors are germanium, each two junctions that work on each other (the Ebers-Moll equations), with the
+    junction figures measured on a real part of the pedal's type in a published paper and the current gains builders
+    pick for the two places. Nothing here is a curve chosen to sound like a fuzz: the two transistors, the feedback
+    and every capacitor are solved together, exactly, every sample (Newton's method on the four junction voltages; the
+    rest of the circuit is worked down beforehand to a small table, as circuit::Net does, which that class cannot do
+    here because the transistors sit inside the feedback loop). It runs at twice the rate (four times at 44.1 or
+    48 kHz). The original is a PNP circuit on a positive ground; this is its mirror image with the sound turned over
+    going in and coming out, which is the same thing. Volts: 0.5 of full scale is a volt at the guitar, as every
+    drive here.
+
+    Settings, the pedal's own two: Fuzz and Volume, 0 to 10. Ids: never rename. */
+class FaceFuzz final : public Effect
+{
+public:
+    FaceFuzz();
+    std::string typeId() const override             { return "facefuzz"; }
+    int latencySamples() const noexcept override    { return os.latencySamples(); }
+
+    // The parts (reference designators of the published schematic).
+    static constexpr double supply = 9.0;
+    static constexpr double c1 = 2.2e-6, c2 = 20.0e-6, c3 = 10.0e-9;
+    static constexpr double r1 = 33.0e3, r2 = 470.0, r3 = 8.2e3, r4 = 100.0e3, fuzzPot = 1.0e3, volumePot = 500.0e3;
+    // The guitar: one single-coil pickup with its volume full up. Our assumption.
+    static constexpr double pickupOhms = 6.0e3, pickupHenries = 2.5;
+    // The germanium junctions. MEASURED on a part of the pedal's type (the paper named in the guide, its Ebers-Moll
+    // column): the forward and reverse emission coefficients, the reverse current gain and the thermal voltage.
+    static constexpr double nForward = 1.168, nReverse = 1.171, betaReverse = 4.568, thermal = 0.0255;
+    // OURS, as a builder picks a pair: the saturation current (the measured part's 23.75 uA is a leaky one: with it,
+    // or with its forward gain of 45, the circuit rests with Q2 all but shut, a pedal a builder rejects; a fifth of
+    // it leaks about 80 uA from collector to emitter with the base open, inside the builders' rule of 100) and the
+    // forward current gains of the two places, chosen so that the circuit rests where the published analysis says a
+    // good one does: Q2's collector at half the battery. A check holds the resting voltages.
+    static constexpr double satCurrent = 1.2e-6;
+    static constexpr double beta1 = 70.0, beta2 = 120.0;
+
+    /** For the checks, never the sound thread. Where the circuit rests with no sound: Q1's base and collector, Q2's
+        collector and emitter, in the original's volts (so all negative). */
+    struct Rest { double base1 = 0.0, collector1 = 0.0, collector2 = 0.0, emitter2 = 0.0; };
+    static Rest restingVolts();
+    /** The true analog answer of the whole pedal to a sound too small to bend: what comes out of the Volume pot for
+        one volt from the pickup, at one frequency (fuzz and volume 0 to 1). */
+    static std::complex<double> analogResponse (double hz, double fuzz, double volume);
+    /** The same from the pedal's own input socket, with the guitar left out of it (what a bench test measures). */
+    static std::complex<double> socketResponse (double hz, double fuzz, double volume);
+    /** What the guitar sees looking into the pedal at one frequency, in ohms. */
+    static double inputOhms (double hz, double fuzz);
+    /** How far the Volume pot's wiper is up its track's resistance (0 to 1) with the knob at 0 to 1. */
+    static double volumeTaper (double knob) noexcept;
+
+private:
+    void onPrepare (double rate, int maxBlock) override;
+    void onReset() noexcept override;
+    void processChunk (float* const* ch, int numCh, int n) noexcept override;
+    void update();
+
+    static constexpr int nodes = 9, states = 4, ports = 4;
+
+    int pFuzz, pVolume;
+    Oversampler os;
+
+    // The linear circuit worked down (update()): the junction voltages, each state's voltage and the output, from
+    // what the states hold, the guitar, the supply and the transistors' currents.
+    using Row = std::array<double, ports>;
+    std::array<Row, ports> portFromState {}, portFromCurrent {};
+    Row portFromIn {}, portFromSupply {};
+    std::array<Row, states> stateFromState {}, stateFromCurrent {};
+    std::array<double, states> stateFromIn {}, stateFromSupply {}, g {}, sign {};
+    Row outFromState {}, outFromCurrent {};
+    double outFromIn = 0.0, outFromSupply = 0.0;
+    double volume = 0.0;
+
+    // Where it rests (worked out once), and what each channel holds.
+    Row restPorts {};
+    double restBase = 0.0, restEmitter = 0.0, restTap = 0.0;
+    struct Held { std::array<double, states> z {}; Row v {}, before {}; };
+    std::array<Held, 2> held {};
+};
+
+} // namespace gigrig::fx

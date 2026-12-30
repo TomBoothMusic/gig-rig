@@ -1567,9 +1567,12 @@ void fuzzChecks (const Check& check)
     }
 }
 
+void tubeScreamerCircuitChecks (const Check& check);
+
 void tubeScreamerChecks (const Check& check)
 {
     driveChecks ("ts", check);
+    tubeScreamerCircuitChecks (check);
 
     constexpr double rate = 96000.0;
     const size_t from = (size_t) (0.3 * rate);

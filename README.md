@@ -694,6 +694,7 @@ New effects, each its own box that can go anywhere in any chain:
 | **Uni-Vibe** | The swirling, throbbing sound for Lightning Crashes. | Speed, Intensity, Mode (Chorus or Vibrato), Level |
 | **Photocell vibe (circuit)** | The same 1969 unit built from its circuit: the lamp, the four light cells and the stages as measured. Play it against the Uni-Vibe above and pick. | Volume, Intensity, Chorus or Vibrato, Speed |
 | **Gold overdrive (circuit)** | The gold transparent overdrive built from its circuit, part by part. Play it against the Klon style drive of the first batch and pick. | Gain, Treble, Output |
+| **Round fuzz (circuit)** | The round two-transistor fuzz of 1966 built from its circuit: both germanium transistors, the feedback between them and the guitar's pickup, solved together. Play it against the first batch's fuzz (the one with Tone and Bias) and pick. Softer playing comes out cleaner, as on the pedal. | Fuzz, Volume |
 | **Flanger** | Jet-plane sweep (BF-2 style), for the vocal in Come As You Are. | Speed, Depth, Manual, Resonance, Mix |
 | **Vocal harmony** | Sings a second voice with yours, in the song's key. Your own voice passes through untouched. First version: see Part D. | Key, Voice, Harmony level |
 | **Plate reverb** | Bright, smooth studio plate for the voice. | Reverb, Decay, Pre-delay, Tone, Low cut |

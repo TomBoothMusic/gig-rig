@@ -1585,6 +1585,131 @@ diodes' quarter volt; clean at Gain 0 and driven at 10 on a guitar-level note; a
 
 Ids `gain`, `treble`, `output`: never rename, only add at the end.
 
+## The round fuzz, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026, after the gold overdrive and the photocell vibe: make everything as close to the originals as it can
+be, the fuzz too ("probably the most nostalgic version, so it kind of feels nice to have it in the app"; if he later
+needs another kind of fuzz, that is another effect). Effect `facefuzz` (`src/effects/facefuzz/`, in the Add list as
+**Round fuzz (circuit)**) is the round two-transistor fuzz of 1966 worked out from its circuit. **The old `fuzz` is
+untouched** and both are offered; his presets still load the old one. No maker's name or model number is in the new
+files. **Not heard by Tom until he says so.**
+
+**Sources.** The pedal's widely published schematic and parts list, read through an electronics site's stage-by-stage
+analysis (the part values, where a good one rests, its input impedance, its gain, how it clips); a 2017 conference
+paper that measured real germanium transistors of the pedal's type and of one other and gave their Ebers-Moll
+figures, with this pedal as one of its two worked examples; and a builder's page that turned the same paper's figures
+into simulator models and ran this circuit with them.
+
+**What is modelled: the whole circuit, all eleven parts** (designators of the schematic):
+- **C1** (2.2 uF) from the guitar to **Q1**'s base; Q1's emitter to ground, its collector fed by **R1** (33k) and wired
+  straight to **Q2**'s base.
+- Q2's collector fed through **R3** (8.2k) and **R2** (470 ohms) in a row; the output is taken between the two, so it is
+  about a twentieth of what Q2's collector swings, through **C3** (10 nF) to the **Volume** pot (500k, logarithmic: a
+  tenth of its track at half way).
+- The **Fuzz** pot (1k) from Q2's emitter to ground, its wiper to ground through **C2** (20 uF). Fully up, the
+  capacitor shorts the emitter for sound and the stage has all its gain; fully down, the whole 1k is in the emitter's
+  leg and the feedback is at its strongest.
+- **R4** (100k) from Q2's emitter back to Q1's base: the feedback that sets where both transistors rest and makes the
+  pedal's input a very low impedance.
+- **The guitar itself.** The pedal's input is so low (about 6k at full Fuzz, a few hundred ohms with Fuzz down) that
+  the pickup is part of the circuit: its coil and its resistance sit in a row before C1. That is why the real pedal
+  sounds woolly with Fuzz turned down (the coil into a near-short loses its top) and why it must be first after the
+  guitar.
+- **The transistors**: germanium, each as two junctions that work on each other (the Ebers-Moll equations): both
+  junctions of both transistors, so Q1 running out of room, Q2 shutting off and Q2 bottoming are all in it, and the
+  leakage germanium is known for comes with the equations.
+
+Nothing in it is a curve picked to sound like a fuzz. The two transistors, the feedback and every capacitor are solved
+together, exactly, every sample: Newton's method on the four junction voltages, with the rest of the circuit worked
+down beforehand to a small table (what `circuit::Net` does for the equalisers; that class cannot be used here because
+the transistors sit inside the feedback loop, so `FaceFuzz.cpp` has its own). It runs at twice the rig's rate (four
+times at 44.1 or 48 kHz). The original is a PNP circuit on a positive ground; ours is its mirror image with the sound
+turned over going in and coming out, which is the same thing. A sample is about 2.8% of a block at 96 kHz / 64 (the
+solver starts each sample where the junctions are heading, so most samples take one step).
+
+**Measured, and ours** (the constants at the top of `FaceFuzz.h` say which is which):
+- *Measured* (the paper, on a real part of the pedal's type): the junctions' emission coefficients (1.168 forward,
+  1.171 reverse), the reverse current gain (4.568), the thermal voltage (25.5 mV).
+- *Ours, as a builder picks a pair*: the saturation current (1.2 uA) and the forward gains (70 for Q1, 120 for Q2).
+  The measured part's own 23.75 uA and gain of 45 are a leaky reject: with them the circuit rests with Q2 all but shut
+  (its collector at -8.3 V), a pedal that sputters. The published analysis gives the gains builders choose (70 to 80
+  and 110 to 130) and where a good pedal rests (Q1's collector at -0.5 to -0.7 V, Q2's at -4.5 V, half the battery);
+  with 1.2 uA and 70 / 120 ours rests at -0.66 and -4.79 V. A check holds it there.
+- *Ours*: **the guitar is one single-coil pickup with its volume full up, 6k and 2.5 henries.** The rig only ever sees
+  the voltage the guitar gave an input that does not load it, so the pickup's own impedance has to be assumed, and it
+  matters more than any other figure here. Two numbers at the top of the header (`pickupOhms`, `pickupHenries`).
+- *Ours*: the battery is a fresh 9 V with no resistance of its own; the Volume pot's wiper feeds something that does
+  not load it. Volts as every drive here: 0.5 of full scale is a volt at the guitar.
+- Left out: the transistors' small capacitances (the paper found them to matter least, and to soften the very top a
+  little), and how they change with heat.
+
+**How it cleans up, honestly.** A softer note comes out cleaner, as on the pedal: at Fuzz 5 a note 20 dB softer has a
+tenth of the harmonics. But the real pedal's famous clean-up is more than that. Turning the guitar's own volume down
+puts tens of kilohms of the volume pot in a row with the pickup, and into this pedal's low input that takes far more
+signal away than it takes from an amp (about 24 dB for a turn that would cost an amp 11), and brightens the sound as
+it does. **The rig cannot see where the guitar's volume knob is**, only that the signal got smaller, so our pedal
+answers a rolled-back guitar as it answers soft picking: cleaner, but at full Fuzz not clean. The listening clips of
+30 Dec 2026 have both, side by side. If Tom wants the real thing, the honest way is a third knob under the face that
+puts the guitar's volume pot into the circuit (he would leave the real knob up and turn ours, or give it to the
+expression pedal). Not built: his decision.
+
+**Checks** (`FaceFuzzChecks.cpp`): a quiet sound against the circuit's true analog answer (the transistors' slopes at
+rest, the whole network with the pickup, 40 Hz to 6 kHz, Fuzz at its ends and middle, both rates, within 0.3 dB; it
+comes within 0.03); where the circuit rests against the published figures; what the guitar sees looking in (6.5k at
+full Fuzz, published 5.2k to 8.4k); the gain at the input socket at full Fuzz (51.7 dB, published about 48); the Fuzz
+knob as the gain; the Volume pot's taper; a soft note against a hard one; which side of the wave bends at which
+level (the first bend on one side only, a middling note squared evenly, a hard one lopsided); the most it can put
+out; and what every drive must do. The standard checks run on it too: full-scale noise, jumped knobs, silence out of
+silence (every capacitor starts as it rests, so there is no thump at a start), the processor time.
+
+Starting knobs: Fuzz 10 (as most players leave it) and Volume 6, about as loud as the guitar at the level of Tom's
+takes. Ids `fuzz`, `volume`: never rename, only add at the end.
+
+## The green overdrive's tone stage, from the circuit (30 December 2026)
+
+The same day. The first-batch overdrive `ts` already followed the pedal's circuit in its clipping stage (the 4.7k and
+0.047 uF that keep the lows out of the clipping, the diodes, the 51 pF, the clean signal underneath). Its tone stage
+did not: it was a fixed roll-off near 2.9 kHz and a shelf, picked by ear. **A switch, `circuit` (on screen
+**Circuit**, on the strip under the face beside Low), puts the pedal's own tone stage in its place.**
+
+**Tom's sounds do not change until he throws the switch.** It starts off, a preset or song saved before it has no
+line for it and so reads as off, and **off is the tone stage of every build before, sample for sample**: a check
+holds it against a copy of the old code kept in `TubeScreamerChecks.cpp` (`asBefore`, never to be changed), over
+half a million samples at both rates, at the starting knobs, at Tom's saved sound and at the knobs' ends. Nothing in
+`conform`-style loading was needed: a missing setting keeps its starting value (`SlotModel`).
+
+**What the switch puts in, part by part** (the published schematic's values, one `circuit::Net`):
+- 1k from the clipping stage to the second amplifier's + input, 0.22 uF from there to ground: the pedal's main
+  roll-off, "723 Hz" in every write-up. The 10k that biases that input sits beside the 1k, which the write-ups leave
+  out of their sums: with it the corner is 796 Hz and everything is 0.83 dB lower.
+- The 20k **Tone** pot strung between the amplifier's two inputs, its wiper to ground through 220 ohms and 0.22 uF;
+  1k from the output back to the - input. Tone down, the wiper's network is one more roll-off across the + input.
+  Tone up, it is in the feedback and lifts the top back, level to about 2 kHz, falling again above 3.3 kHz.
+- 1 uF into the 100k **Level** pot. Level stays in dB, as the setting always was; **+11.4 dB is where the real knob
+  is full up**.
+
+It runs at the inner rate, straight after the clipping (it bends nothing, so it may sit before the way back down),
+where it needs no correction to match the real circuit. Throwing the switch dips the sound for 4 ms each way, so it
+never clicks.
+
+**Ours:** the Tone pot's taper. The real pot's track is slow near both ends and quick through the middle, and the
+circuit needs that (the wiper's network only works within a kilohm or two of either end); its exact curve is not
+published, so ours is a logarithmic track from each end (`toneTaper`). The amplifier is taken as perfect; the output
+buffer is left out.
+
+**What it does differently** (measured on Tom's electric take, at his saved knobs: Drive 6.65, Tone 6.6, Low 3): the
+real tone stage is darker than the first copy's at the same knob. It has about 5 dB less above 2 kHz; **Tone at about
+9 on the circuit is where 6.6 was on the old one.** The real pedal at noon is 14 dB down at 4 kHz: that is the
+smooth, middly sound it is known for.
+
+**Checks** (`TubeScreamerChecks.cpp`): off against the kept copy, to the sample; the switch last in the list, off to
+start, and absent from an old preset; on, a quiet sound against the tone circuit's true analog answer (100 Hz to
+10 kHz, five places of the knob, both rates, within 0.3 dB; it comes within 0.08); the lows 0.83 dB down whatever the
+knob; the first roll-off alone at half way; Tone up and Tone down as described above; the pot's taper; the switch
+thrown while playing; the mid hump still there with it on.
+
+Ids: `circuit` was added after `low`. Never rename, only add at the end.
+
 ## Stereo from a chain (28 December 2026)
 
 Tom, 28 Dec 2026, after hearing the rack chorus: he wanted it on a footswitch like any pedal, and still in stereo in
