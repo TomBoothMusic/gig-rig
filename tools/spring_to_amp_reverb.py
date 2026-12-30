@@ -5,13 +5,14 @@ Tom, 30 Dec 2026: "the spring reverb could live on the amp face as well ... buil
 effect now has the combo's own Reverb knob (1 to 10, the amp's send, tank and return from its drawing). This script
 moves a `spring` in a saved chain into it when all of these hold:
 
-  - the slot straight before the spring is an `amp` (a `tremolo` may sit between them: in the amp the pulse comes after
-    the reverb anyway), and
+  - an `amp` comes before the spring in the chain (the nearest one is used; Tom, 31 Dec 2026: "This spring should
+    definitely move to the AMP, and we'll get rid of the spring reverb out of the chain", so effects between them no
+    longer stop it: the reverb then comes before them, and the list says which), and
   - that amp's capture is drawn as the combo (Tom's `amp:` lines in Gear names.txt, the page's own rule).
 
 Then the spring's slot is taken out and the amp gains `reverb=`. Every other spring stays exactly as it is: one in a
 chain with no amp, one after an amp capture drawn as other gear (those amps are not this amp: tools cannot give them
-its tank), one with other effects between it and the amp (moving it would put those effects after the reverb).
+its tank).
 
 How the setting is matched: by how loud the reverb is against the dry amp, measured with the effects' own code on
 Tom's own dry electric take through his edge-of-break-up capture (the RMS of what the reverb adds over the RMS of the
@@ -118,13 +119,14 @@ def move_preset(text, looks):
         v = values_of(block)
         s = settings_of(v)
         on = v.get('on', '1') != '0'
-        # the amp straight before it (a tremolo may sit between)
-        behind = [b for b in out if b[0].strip() != 'slot=tremolo']
-        amp = behind[-1] if behind and behind[-1][0].strip() == 'slot=amp' else None
-        any_amp = any(b[0].strip() == 'slot=amp' for b in out)
+        # the nearest amp before it, whatever sits between (Tom, 31 Dec 2026: move it anyway)
+        amps = [b for b in out if b[0].strip() == 'slot=amp']
+        amp = amps[-1] if amps else None
+        at = max(i for i, b in enumerate(out) if b is amp) if amp is not None else len(out)
+        between = [b[0].strip()[5:] for b in out[at + 1:]]
+        between = [k for k in between if k != 'tremolo']
         if amp is None or not is_combo(values_of(amp).get('text.model', ''), looks):
-            why = ('no amp before it' if not any_amp else
-                   'other effects sit between the amp and it' if amp is None else 'the amp\'s capture is not the combo')
+            why = 'no amp before it' if amp is None else 'the amp\'s capture is not the combo'
             notes.append('spring STAYS as it is (%s): %s' % (why, words_for(s)))
             ways.append(('stays', s, on))
             out.append(block)
@@ -140,8 +142,9 @@ def move_preset(text, looks):
         amp += ['reverb=' + fmt(knob)] + tail
         if trailing:
             out[-1] += trailing
-        notes.append('spring -> the amp\'s Reverb %s: %s%s; decay, tone and dwell let go'
-                     % (fmt(knob), words_for(s), '' if on else '; it was switched OFF, so Reverb 1 (on it would be %s)' % fmt(amp_knob(old_level_db(s)))))
+        notes.append('spring -> the amp\'s Reverb %s: %s%s; decay, tone and dwell let go%s'
+                     % (fmt(knob), words_for(s), '' if on else '; it was switched OFF, so Reverb 1 (on it would be %s)' % fmt(amp_knob(old_level_db(s))),
+                        '' if not between else '; the reverb now comes BEFORE ' + ', '.join(between)))
         ways.append(('amp', s, on))
     return '\n'.join(head + [b for block in out for b in block]), notes, ways
 
