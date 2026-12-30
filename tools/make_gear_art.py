@@ -766,6 +766,19 @@ for i, ang in enumerate((-40, 0, 40)):
 p.lamp(112, 14, 3.6)
 p.foot(65, 88, 13)
 
+p = picture("facefuzz", 140, 140, "Round fuzz (circuit): the same round red pedal, two black knobs, metal switch")
+p.circle(70, 70, 69, OUTLINE)
+p.circle(70, 70, 66, 0xc0362c)
+p.circle(70, 70, 66, 0xffffff, a=18)
+p.circle(70, 74, 60, 0xb23a2e)
+p.knob(43, 52, 14, BLACK, -20)
+p.knob(97, 52, 14, BLACK, 50)
+p.lamp(70, 22, 3.6)
+p.foot(70, 102, 14)
+
+rocker("circuitwah", "Wah (circuit): the same black rocker and ridged tread, a chrome strip at the toe", 0x1b1b1d, tread=0x242426)
+PICTURES[-1].rect(13, 19, 70, 5, 2, 0xb9bdc2)
+
 
 def main():
     ids = [p.id for p in PICTURES]

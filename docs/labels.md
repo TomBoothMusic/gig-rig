@@ -26,9 +26,24 @@ squeezed onto the copy's panel. It sits as a plain knob on a dark strip under th
 **The gold overdrive from its circuit** (`horseman`, 29 Dec 2026; `docs/effects.md`, "The gold overdrive, from the circuit")
 has the pedal's own **Gain**, **Treble** and **Output**, 0 to 10 as its knobs are marked. Nothing of ours is on it.
 
+**The round fuzz from its circuit** (`facefuzz`, 30 Dec 2026; `docs/effects.md`, "The round fuzz, from the circuit")
+has the pedal's own two knobs, **Fuzz** and **Volume**, 0 to 10. Nothing of ours is on it.
+
+**Circuit** on the green overdrive's strip (`ts`, 30 Dec 2026; `docs/effects.md`, "The green overdrive's tone stage,
+from the circuit"): a switch. On, the Tone knob works the pedal's own tone circuit; off, the tone stage of the first
+copy, which is how every saved sound has it.
+
 **The photocell vibe from its circuit** (`lampvibe`, 29 Dec 2026; `docs/effects.md`, "The photocell vibe, from the circuit")
 has the unit's own **Volume** and **Intensity** (both 0 to 10, as its knobs are marked), its **Chorus / Vibrato** switch
 and **Speed** (the unit's foot pedal, shown in Hz, 0.5 to 7.6). Nothing of ours is on it.
+
+**The wah from its circuit** (`circuitwah`, 30 Dec 2026; `docs/effects.md`, "The wah, from the circuit"). The real pedal
+has a rocker and no knobs, so the face has the rocker (**Toe**) and a **Model** switch (**Classic**, **Sixties**: which
+pedal it is), and everything else is ours, on the strip: **Q** (the resistor across the coil, in kilohms: bigger is a
+sharper peak; 33 is the pedal's own), **Range** (the sweep capacitor, in nanofarads: bigger is a lower sweep; 10 is the
+pedal's own), **Heel Stop** and **Toe Stop** (where on the pot's track the rocker's two ends are), **Gear** (the rack
+moved along the pot, plus toward the bright end), **Taper** (the pot's law: 15 an audio pot, 50 a straight-line one),
+**Glide** and **Level**.
 
 **The valve combo with the bright channel** (amp face `amp.topboost`, 30 Dec 2026; `docs/remote.md`, "Each amp capture drawn as its
 own gear") prints its panel's own words: **TOP BOOST Volume** is how hard the capture is hit (the amp's Input setting, in dB) and

@@ -1534,6 +1534,132 @@ unity sits; a guitar-sized note is nearly clean, an over-loud one is flattened u
 **To hear it against the old one**: thirteen short files over Tom's own electric guitar are in the project files,
 folder `vibe-listen` (never in the repository).
 
+## The wah, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026: the wah should be as close to the real thing as we can get, "really close to a high-end" one of the
+classic kind; he likes his own analog one but has tried no others, so it need not copy his; and the sweep must stay
+adjustable, because he set his real one up by moving the rack's teeth along the pot. Effect `circuitwah`
+(`src/effects/circuitwah/`, in the Add list as **Wah (circuit)**) is the classic inductor wah worked out from its
+circuit. **The first `wah` is untouched** and both are offered, so Tom can play one against the other and pick; his
+presets still load the first one. No maker's name or model number is in the new files; the real names come only from
+Tom's own `Gear names.txt`. **Not heard by Tom until he says so.**
+
+**The rule for which pedals are offered** (Tom: reliable circuit details are "the important piece of this puzzle"): a
+pedal is on the Model switch only when its part values can be backed up from published sources that agree with each
+other. Two passed. Two were left out, and why is at the end of this section.
+
+### The controls
+
+The real pedal has a rocker and nothing else. The rocker and the Model switch are on the face; the rest is on the strip
+under it, in two groups: the two parts players change inside the real pedal, and the feel under the foot.
+
+| Control | id | What it is |
+| --- | --- | --- |
+| **Model** | `model` | **Classic**: the standard pedal of the 1980s to today, with its input buffer. **Sixties**: the first pedal of the late 1960s (no buffer, a little less gain, a slightly higher sweep). Only ever add a choice at the end. |
+| **Toe** (the rocker) | `pedal` | 0% heel, 100% toe. The same id as the first wah's, so the expression pedal, the toe switch and the "wah sweep while held" switch job drive whichever wah a chain has. |
+| **Q** | `q` | The resistor across the coil, in kilohms, 10 to 150. It starts at 33, the classic pedal's part. Bigger is a taller, sharper peak (68 is the well-known change: about 3 dB more); smaller is flatter and wider. |
+| **Range** | `range` | The sweep capacitor, in nanofarads, 4.7 to 68. It starts at 10 (the classic 0.01 uF). Bigger moves the whole sweep down (22 takes the heel from 415 to 290 Hz), smaller moves it up. |
+| **Heel Stop** | `heelstop` | Where on the pot's track the rocker's heel end is, 0 to 45%. It starts at 0: the whole track, as measured in a real pedal. |
+| **Toe Stop** | `toestop` | Where the toe end is, 55 to 100%. It starts at 100. |
+| **Gear** | `gear` | The rack moved along the pot's pinion, as Tom did on his: the same travel on another part of the track, -40 to +40% of the track. Plus is toward the bright end. Moved far enough, the pot reaches its end before the rocker does, as on a real pedal. It starts at 0. |
+| **Taper** | `taper` | The pot's law: the share of its resistance reached at half travel, 5 to 50%. 15 (where it starts) is an audio pot, as the sixties pot was; 50 is a straight-line pot, which is what the modern stock pot is said to be. |
+| **Glide** | `glide` | How long the pedal takes heel to toe, as on the first wah. It starts at 30 ms (a foot is not instant). |
+| **Level** | `level` | -12 to +12 dB after the pedal. It starts at 0, which is the real pedal's own level: louder than the guitar going in (about 7 dB on Tom's test take). |
+
+### What it was built from, and how sure each part is
+
+**Classic: very well sourced.** Three independent sources agree part for part:
+
+1. An electronics site's stage-by-stage analysis of the standard pedal (electrosmash.com): every resistor and capacitor,
+   the 500 mH coil, the transistor type, the input buffer; its sums for the sweep (about 450 Hz to 1.6 kHz with a
+   straight-line pot track in use, up to 18 dB).
+2. A paper given at the 14th International Conference on Digital Audio Effects (DAFx-11, 2011) that models this very
+   pedal: the same part values in its table, the supply as measured (8.15 V), the transistor's figures (saturation
+   current 20.3 fA, forward gain 1430, reverse gain 4), and the pot **measured inside a pedal: the wiper travels from
+   0.008 to 0.999 of the track**. The authors compared their model with a measured pedal and found it close.
+3. The maker's own manual for the standard pedal: the peak at the heel between 350 and 450 Hz, at the toe between 1.5
+   and 2.5 kHz, the most gain 19.5 dB at the heel and 19 dB at the toe, the loudest input before it distorts -8 dBV.
+
+Ours comes out at 415 Hz at the heel and 1981 Hz at the toe, 19.6 and 18.9 dB: inside every one of the manual's
+figures. A well-known measured fit of a real pedal (a university course's digital wah: 450 Hz to 2.2 kHz, the peak
+four times as sharp at the heel as at the toe) agrees on the shape: ours is 3.1 sharp at the toe and 12.8 at the heel.
+
+**Sixties: fairly well sourced.** The same circuit with a few parts different, from a builder's page that examined
+original boards and lists their parts, a second builder's page that agrees, and the electronics site's analysis of the
+maker's reissue: the emitter resistor 470 ohms (390 in the Classic), the bias resistor 100k (82k), a 4 uF capacitor
+(4.7), no input buffer. Less sure: the transistor's figures are the middle of its data sheet (the originals varied),
+the supply is taken as a fresh 9 V battery, and the coil's loss is ours (below).
+
+### What is ours (assumptions)
+
+- **The coil's loss.** Its copper resistance has been measured at 15 to 18 ohms, but a real coil also loses in its core.
+  We use **40 ohms** for the Classic, the one value that makes the manual's two gain figures come out (17 ohms gives
+  21.8 dB at the heel, too tall), and 55 ohms for the Sixties (its older coil is said to measure higher). One number
+  each, at the top of `WahCircuit.h`.
+- **The pot's law.** No measured curve of a wah pot was found. Taper is therefore a setting; the stops come from the
+  paper's measured travel.
+- **Gear in percent of the track**, not in teeth: the tooth count of the pot's pinion was not found.
+- **What the pedal drives**: 1 megohm (an amp's input or the rig's next block).
+- **The Sixties has no buffer**, so on a real one the guitar's own pickups and lead are part of the circuit. The rig
+  cannot see them; the pedal is fed as if from a buffered source.
+- **The old coils' uneven saturation** (measured on originals, by the technology article at geofex.com, but with no
+  figures published) is not modelled. The transistors' own clipping is.
+- The input buffer of the Classic is modelled as its low cut only (16 Hz).
+
+### How it is built
+
+`circuitwah::Solver` (`WahCircuit.h`, plain sums) holds the whole circuit as a list of nodes: twelve resistors, the pot, five
+capacitors, the coil and both transistors, each transistor as its two junctions (the Ebers-Moll sums). Capacitors and
+coil are stepped by the trapezoid rule; the four junction voltages are solved together every sample by Newton's method,
+the feedback loop from the second transistor through the pot and the sweep capacitor included (that loop IS the wah:
+the first transistor's gain makes the small capacitor look up to thirty times bigger to the coil, and the pot sets how
+much). The pot's two halves are folded in each time the wiper moves, so a moving pedal costs little more than a still
+one. Everything is worked as its distance from the circuit's resting voltages, so silence in is silence out, to the
+last sample, and rocking the pedal in silence makes no sound. `circuitwah::response` is the true analog answer of the
+same parts, which the checks hold the sound to.
+
+No delay at the rig's 96 kHz. At 44.1 and 48 kHz it runs four times over (and reports the short delay that makes).
+It uses 2.3% of a block at 96 kHz and 64 samples.
+
+### The checks (`CircuitWahChecks.cpp`, 183 with the standard ones)
+
+- A quiet sound follows the circuit's true answer within 0.3 dB (worst found 0.09 dB) at 96 and 48 kHz, for each
+  model, at five pedal places and with Q and Range off their starting parts. **Change a part and this check's sums move
+  with it; change the solver and this check says whether it is still the circuit.**
+- The Classic against the manual: heel between 350 and 450 Hz, toe between 1.5 and 2.5 kHz, 19.5 and 19 dB within a
+  decibel, the peak more than twice as sharp at the heel, the first transistor resting between 3 and 5 V (the range
+  measured on real pedals).
+- The Sixties' own figures, what Q and Range do, the foot's road to the pot (stops, gear, taper).
+- A loud note is held as the real pedal holds it (it saturates softly near +6 dBV); a quiet one is clean.
+- Glide; Range jumped between its ends makes no click; rocking in silence is silent.
+
+### Against the first wah
+
+| | The first `wah` (at its starting knobs) | The circuit (Classic) |
+| --- | --- | --- |
+| Sweep | 400 Hz to 2.2 kHz, even steps along the travel | 415 Hz to 1981 Hz; where each note sits on the travel follows the pot (Taper) |
+| Peak height | The same everywhere (16 dB at Depth's start) | 19.6 dB at the heel, 18.9 at the toe |
+| Peak sharpness | The same everywhere (Q 6) | Four times sharper at the heel (12.8) than at the toe (3.1): the heel "honks", the toe opens out |
+| Under the peak | The plain guitar stays underneath | The bass is cut: 11 dB under the plain guitar at 100 Hz |
+| Loud playing | Never distorts | Saturates softly on its own peak, as the pedal does |
+| Level | The guitar's own | About 7 dB louder, as the pedal is |
+
+The biggest differences to the ear are the changing sharpness and the missing bass.
+
+### Left out, and why
+
+- **The adjustable high-end pedal** (a Q knob, a range switch, a boost). Only one drawing of its circuit was found,
+  traced by a hobbyist, and the forum that hosts it says it is unchecked. Its maker's manual gives the ranges of its
+  switch but no parts. Its two ideas are here all the same, as the circuit's own Q resistor and sweep capacitor.
+- **Tom's own pedal** (the standard pedal with the red coil). Its board is believed to be the Classic's with another
+  coil, but the only figures for that coil are one hobbyist's meter readings, which their author doubts; they would
+  move the sweep about 6%. If Tom ever measures his own coil, it is two numbers in `partsFor`.
+
+### To add a model
+
+A new set of parts in `circuitwah::partsFor` and a new choice **at the end** of `model`; the checks then need its
+published figures. A pedal with a different circuit (not just different parts) is a new effect.
+
 ## The gold overdrive, from the circuit (29 December 2026)
 
 Tom, 29 Dec 2026: he never liked the first copy (`klon`, "Klon style"), could not say why, and likes the same kind of
@@ -1584,6 +1710,131 @@ darker than the first copy at Tom's setting of 0.2.
 diodes' quarter volt; clean at Gain 0 and driven at 10 on a guitar-level note; and the standard drive checks.
 
 Ids `gain`, `treble`, `output`: never rename, only add at the end.
+
+## The round fuzz, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026, after the gold overdrive and the photocell vibe: make everything as close to the originals as it can
+be, the fuzz too ("probably the most nostalgic version, so it kind of feels nice to have it in the app"; if he later
+needs another kind of fuzz, that is another effect). Effect `facefuzz` (`src/effects/facefuzz/`, in the Add list as
+**Round fuzz (circuit)**) is the round two-transistor fuzz of 1966 worked out from its circuit. **The old `fuzz` is
+untouched** and both are offered; his presets still load the old one. No maker's name or model number is in the new
+files. **Not heard by Tom until he says so.**
+
+**Sources.** The pedal's widely published schematic and parts list, read through an electronics site's stage-by-stage
+analysis (the part values, where a good one rests, its input impedance, its gain, how it clips); a 2017 conference
+paper that measured real germanium transistors of the pedal's type and of one other and gave their Ebers-Moll
+figures, with this pedal as one of its two worked examples; and a builder's page that turned the same paper's figures
+into simulator models and ran this circuit with them.
+
+**What is modelled: the whole circuit, all eleven parts** (designators of the schematic):
+- **C1** (2.2 uF) from the guitar to **Q1**'s base; Q1's emitter to ground, its collector fed by **R1** (33k) and wired
+  straight to **Q2**'s base.
+- Q2's collector fed through **R3** (8.2k) and **R2** (470 ohms) in a row; the output is taken between the two, so it is
+  about a twentieth of what Q2's collector swings, through **C3** (10 nF) to the **Volume** pot (500k, logarithmic: a
+  tenth of its track at half way).
+- The **Fuzz** pot (1k) from Q2's emitter to ground, its wiper to ground through **C2** (20 uF). Fully up, the
+  capacitor shorts the emitter for sound and the stage has all its gain; fully down, the whole 1k is in the emitter's
+  leg and the feedback is at its strongest.
+- **R4** (100k) from Q2's emitter back to Q1's base: the feedback that sets where both transistors rest and makes the
+  pedal's input a very low impedance.
+- **The guitar itself.** The pedal's input is so low (about 6k at full Fuzz, a few hundred ohms with Fuzz down) that
+  the pickup is part of the circuit: its coil and its resistance sit in a row before C1. That is why the real pedal
+  sounds woolly with Fuzz turned down (the coil into a near-short loses its top) and why it must be first after the
+  guitar.
+- **The transistors**: germanium, each as two junctions that work on each other (the Ebers-Moll equations): both
+  junctions of both transistors, so Q1 running out of room, Q2 shutting off and Q2 bottoming are all in it, and the
+  leakage germanium is known for comes with the equations.
+
+Nothing in it is a curve picked to sound like a fuzz. The two transistors, the feedback and every capacitor are solved
+together, exactly, every sample: Newton's method on the four junction voltages, with the rest of the circuit worked
+down beforehand to a small table (what `circuit::Net` does for the equalisers; that class cannot be used here because
+the transistors sit inside the feedback loop, so `FaceFuzz.cpp` has its own). It runs at twice the rig's rate (four
+times at 44.1 or 48 kHz). The original is a PNP circuit on a positive ground; ours is its mirror image with the sound
+turned over going in and coming out, which is the same thing. A sample is about 2.8% of a block at 96 kHz / 64 (the
+solver starts each sample where the junctions are heading, so most samples take one step).
+
+**Measured, and ours** (the constants at the top of `FaceFuzz.h` say which is which):
+- *Measured* (the paper, on a real part of the pedal's type): the junctions' emission coefficients (1.168 forward,
+  1.171 reverse), the reverse current gain (4.568), the thermal voltage (25.5 mV).
+- *Ours, as a builder picks a pair*: the saturation current (1.2 uA) and the forward gains (70 for Q1, 120 for Q2).
+  The measured part's own 23.75 uA and gain of 45 are a leaky reject: with them the circuit rests with Q2 all but shut
+  (its collector at -8.3 V), a pedal that sputters. The published analysis gives the gains builders choose (70 to 80
+  and 110 to 130) and where a good pedal rests (Q1's collector at -0.5 to -0.7 V, Q2's at -4.5 V, half the battery);
+  with 1.2 uA and 70 / 120 ours rests at -0.66 and -4.79 V. A check holds it there.
+- *Ours*: **the guitar is one single-coil pickup with its volume full up, 6k and 2.5 henries.** The rig only ever sees
+  the voltage the guitar gave an input that does not load it, so the pickup's own impedance has to be assumed, and it
+  matters more than any other figure here. Two numbers at the top of the header (`pickupOhms`, `pickupHenries`).
+- *Ours*: the battery is a fresh 9 V with no resistance of its own; the Volume pot's wiper feeds something that does
+  not load it. Volts as every drive here: 0.5 of full scale is a volt at the guitar.
+- Left out: the transistors' small capacitances (the paper found them to matter least, and to soften the very top a
+  little), and how they change with heat.
+
+**How it cleans up, honestly.** A softer note comes out cleaner, as on the pedal: at Fuzz 5 a note 20 dB softer has a
+tenth of the harmonics. But the real pedal's famous clean-up is more than that. Turning the guitar's own volume down
+puts tens of kilohms of the volume pot in a row with the pickup, and into this pedal's low input that takes far more
+signal away than it takes from an amp (about 24 dB for a turn that would cost an amp 11), and brightens the sound as
+it does. **The rig cannot see where the guitar's volume knob is**, only that the signal got smaller, so our pedal
+answers a rolled-back guitar as it answers soft picking: cleaner, but at full Fuzz not clean. The listening clips of
+30 Dec 2026 have both, side by side. If Tom wants the real thing, the honest way is a third knob under the face that
+puts the guitar's volume pot into the circuit (he would leave the real knob up and turn ours, or give it to the
+expression pedal). Not built: his decision.
+
+**Checks** (`FaceFuzzChecks.cpp`): a quiet sound against the circuit's true analog answer (the transistors' slopes at
+rest, the whole network with the pickup, 40 Hz to 6 kHz, Fuzz at its ends and middle, both rates, within 0.3 dB; it
+comes within 0.03); where the circuit rests against the published figures; what the guitar sees looking in (6.5k at
+full Fuzz, published 5.2k to 8.4k); the gain at the input socket at full Fuzz (51.7 dB, published about 48); the Fuzz
+knob as the gain; the Volume pot's taper; a soft note against a hard one; which side of the wave bends at which
+level (the first bend on one side only, a middling note squared evenly, a hard one lopsided); the most it can put
+out; and what every drive must do. The standard checks run on it too: full-scale noise, jumped knobs, silence out of
+silence (every capacitor starts as it rests, so there is no thump at a start), the processor time.
+
+Starting knobs: Fuzz 10 (as most players leave it) and Volume 6, about as loud as the guitar at the level of Tom's
+takes. Ids `fuzz`, `volume`: never rename, only add at the end.
+
+## The green overdrive's tone stage, from the circuit (30 December 2026)
+
+The same day. The first-batch overdrive `ts` already followed the pedal's circuit in its clipping stage (the 4.7k and
+0.047 uF that keep the lows out of the clipping, the diodes, the 51 pF, the clean signal underneath). Its tone stage
+did not: it was a fixed roll-off near 2.9 kHz and a shelf, picked by ear. **A switch, `circuit` (on screen
+**Circuit**, on the strip under the face beside Low), puts the pedal's own tone stage in its place.**
+
+**Tom's sounds do not change until he throws the switch.** It starts off, a preset or song saved before it has no
+line for it and so reads as off, and **off is the tone stage of every build before, sample for sample**: a check
+holds it against a copy of the old code kept in `TubeScreamerChecks.cpp` (`asBefore`, never to be changed), over
+half a million samples at both rates, at the starting knobs, at Tom's saved sound and at the knobs' ends. Nothing in
+`conform`-style loading was needed: a missing setting keeps its starting value (`SlotModel`).
+
+**What the switch puts in, part by part** (the published schematic's values, one `circuit::Net`):
+- 1k from the clipping stage to the second amplifier's + input, 0.22 uF from there to ground: the pedal's main
+  roll-off, "723 Hz" in every write-up. The 10k that biases that input sits beside the 1k, which the write-ups leave
+  out of their sums: with it the corner is 796 Hz and everything is 0.83 dB lower.
+- The 20k **Tone** pot strung between the amplifier's two inputs, its wiper to ground through 220 ohms and 0.22 uF;
+  1k from the output back to the - input. Tone down, the wiper's network is one more roll-off across the + input.
+  Tone up, it is in the feedback and lifts the top back, level to about 2 kHz, falling again above 3.3 kHz.
+- 1 uF into the 100k **Level** pot. Level stays in dB, as the setting always was; **+11.4 dB is where the real knob
+  is full up**.
+
+It runs at the inner rate, straight after the clipping (it bends nothing, so it may sit before the way back down),
+where it needs no correction to match the real circuit. Throwing the switch dips the sound for 4 ms each way, so it
+never clicks.
+
+**Ours:** the Tone pot's taper. The real pot's track is slow near both ends and quick through the middle, and the
+circuit needs that (the wiper's network only works within a kilohm or two of either end); its exact curve is not
+published, so ours is a logarithmic track from each end (`toneTaper`). The amplifier is taken as perfect; the output
+buffer is left out.
+
+**What it does differently** (measured on Tom's electric take, at his saved knobs: Drive 6.65, Tone 6.6, Low 3): the
+real tone stage is darker than the first copy's at the same knob. It has about 5 dB less above 2 kHz; **Tone at about
+9 on the circuit is where 6.6 was on the old one.** The real pedal at noon is 14 dB down at 4 kHz: that is the
+smooth, middly sound it is known for.
+
+**Checks** (`TubeScreamerChecks.cpp`): off against the kept copy, to the sample; the switch last in the list, off to
+start, and absent from an old preset; on, a quiet sound against the tone circuit's true analog answer (100 Hz to
+10 kHz, five places of the knob, both rates, within 0.3 dB; it comes within 0.08); the lows 0.83 dB down whatever the
+knob; the first roll-off alone at half way; Tone up and Tone down as described above; the pot's taper; the switch
+thrown while playing; the mid hump still there with it on.
+
+Ids: `circuit` was added after `low`. Never rename, only add at the end.
 
 ## Stereo from a chain (28 December 2026)
 
@@ -2192,3 +2443,27 @@ figure under each knob, the amber glow of a key that is in, and the round button
 is the block's on / off.
 
 Every id above is saved in acts, presets and songs: never rename, only add at the end.
+
+## The circuit gold overdrive and vibe in place of the first ones (30 December 2026)
+
+Tom listened to both pairs and said the circuit ones "sound better in every circumstance". So:
+
+- **`klon` and `univibe` are retired**: they are off the Add list, but every preset, song and chain that names one still loads
+  and sounds as it did. Their lines in `src/effects/Registry.cpp` stay for good.
+- The starter presets (`resources/presets/`) and the app's first "Drive test" chain use `horseman` and `lampvibe`, and the boost that a
+  drive swap keeps (`boostSlot` in `src/SongBook.cpp`) is `horseman` or, in an older preset, `klon`.
+- **`tools/pedals_to_circuit.py`** moves Tom's own files in `Documents/GigRig` (the `Effect presets` and `Songs` folders):
+
+  1. On the rig, run `python3 ~/gig-rig-code/tools/pedals_to_circuit.py ~/Documents/GigRig`. It lists every file it would change and
+     the settings it would write, and changes nothing.
+  2. Run it again with `--go` at the end to make the changes. A copy of each file goes first into the folder **Before circuit pedals**
+     beside it.
+  3. Load the song again to hear it. `--undo` puts every copy back.
+
+  How the settings are matched: Gain stays the same number (both are the pedal's own Gain knob). Treble goes to noon, because the first
+  copy was far brighter than the real circuit and Tom's low Treble settings were there to tame it; noon is what he heard on the
+  listening page. The old Output (in dB) becomes the circuit's Output pot, set so that the pedal is exactly as loud as before on Tom's
+  own take, so it pushes the amp just as hard. For the vibe, Speed, Intensity and Chorus or Vibrato carry over (Speed is held to the
+  unit's 0.5 to 7.6 Hz) and Level becomes the Volume knob, again matched for loudness. A quiet, subtle Chorus setting can need more than
+  Volume 10 gives; the script then stops at 10, up to about 2 dB quieter than before. The loudness tables are at the top of the script,
+  measured with each effect's own code.

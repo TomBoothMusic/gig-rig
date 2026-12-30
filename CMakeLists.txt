@@ -242,12 +242,15 @@ target_sources(GigRig PRIVATE
     src/effects/Registry.cpp
     src/effects/EffectChecks.cpp
     src/effects/tubescreamer/TubeScreamer.cpp
+    src/effects/tubescreamer/TubeScreamerChecks.cpp
     src/effects/bluesdriver/BluesDriver.cpp
     src/effects/klon/Klon.cpp
     src/effects/horseman/Horseman.cpp
     src/effects/horseman/HorsemanChecks.cpp
     src/effects/marshall/MarshallBox.cpp
     src/effects/fuzz/Fuzz.cpp
+    src/effects/facefuzz/FaceFuzz.cpp
+    src/effects/facefuzz/FaceFuzzChecks.cpp
     src/effects/boost/CleanBoost.cpp
     src/effects/gate/NoiseGate.cpp
     src/effects/comp/Comp1176.cpp
@@ -300,6 +303,8 @@ target_sources(GigRig PRIVATE
     src/effects/harmony/HarmonyChecks.cpp
     src/effects/whammy/Whammy.cpp
     src/effects/wah/Wah.cpp
+    src/effects/circuitwah/CircuitWah.cpp
+    src/effects/circuitwah/CircuitWahChecks.cpp
     src/effects/volume/VolumePedal.cpp
     src/effects/split/SplitBlocks.cpp
     src/effects/split/SplitChecks.cpp

@@ -1080,6 +1080,7 @@ Looks only: no setting, order or sound changed. Two more typefaces ride in `remo
   in `remote/app.css`). `tools/face_shots.js` photographs it in a mixer slot as well as in a chain.
 - **The green overdrive's** name is tall and narrow (the `Desk` typeface); the acoustic body pedal, the clean boost and
   the noise snare use `Desk` too, in place of a narrow font most tablets do not have.
+- **The round fuzz from its circuit** (`facefuzz`, 30 Dec 2026) is the round fuzz's face with no strip under it: the original has two knobs.
 - **The gold overdrive** has a horseman on the left of its lid (`X ('horseman')`, `HORSEMAN` in `remote/gear.js`: our own
   line drawing of a figure from the old stories, not a tracing of anyone's artwork), its switch and name on the right.
 - **The vibe unit, the amp-in-a-box and the amp's own panel** write their names in `GearScript` (they asked for a brush
@@ -1107,7 +1108,7 @@ to the list later) with `old` (choices drawn only while a saved mix still uses o
 while another setting makes it do nothing (the channel compressor's Attack and Release while Auto is on). The channel
 compressor's meter is the unit's own decibel meter (`VU ('db')`). On a phone the bus compressor's six knobs sit two across
 and three down, as the module itself has them. Looks only: the same settings and orders.
-Since 28 Dec 2026 the pedals use the strip too: the green overdrive's Low, the round fuzz's Tone and Bias, the chorus's
+Since 28 Dec 2026 the pedals use the strip too: the green overdrive's Low (and, since 30 Dec 2026, its Circuit switch), the round fuzz's Tone and Bias, the chorus's
 E.Level (and a Width, when it gains one: a setting the face leaves out lands on the strip by itself), the flanger's Mix, the
 acoustic body pedal's Level and Phase, and the spring reverb's Decay. Their faces now carry only the original's own knobs.
 

@@ -363,6 +363,22 @@ void runEffectsSelfTest (const Check& check)
                    "effects: a held switch puts the wah's pedal at the toe and letting go brings it back to the heel");
         }
 
+        // The same switch rocks the circuit wah (30 Dec 2026): it has the first wah's "pedal".
+        {
+            const auto before = rack.chain (0).model();
+            fx::ChainModel wm;
+            wm.slots.push_back ({ "boost", true, {}, {} });
+            wm.slots.push_back ({ "circuitwah", true, {}, {} });
+            rack.chain (0).setModel (wm);
+            const bool down = rack.sweepWah (0, true);
+            const float toe = rack.chain (0).model().slots[1].param ("pedal", -1.0f);
+            rack.sweepWah (0, false);
+            const float heel = rack.chain (0).model().slots[1].param ("pedal", -1.0f);
+            rack.chain (0).setModel (before);
+            check (down && toe > 99.9f && std::abs (heel) < 0.1f,
+                   "effects: a held switch rocks the circuit wah as it rocks the first wah (toe on the press, heel on letting go)");
+        }
+
         // A held switch works a delay throw: Catching on the press, Ready on the release.
         {
             const auto before = rack.chain (0).model();
@@ -848,17 +864,17 @@ void runEffectsSelfTest (const Check& check)
                 return false;
             };
             int found = 0;
-            const bool rule = slotOn (load ("Blues Driver Baseline 1"), "bd", found) && ! slotOn (load ("Blues Driver Baseline 1"), "klon", found)
-                           && slotOn (load ("Tube Screamer Baseline 1"), "ts", found) && ! slotOn (load ("Tube Screamer Baseline 1"), "klon", found)
+            const bool rule = slotOn (load ("Blues Driver Baseline 1"), "bd", found) && ! slotOn (load ("Blues Driver Baseline 1"), "horseman", found)
+                           && slotOn (load ("Tube Screamer Baseline 1"), "ts", found) && ! slotOn (load ("Tube Screamer Baseline 1"), "horseman", found)
                            && slotOn (load ("Marshall Baseline 1"), "marshall", found) && ! slotOn (load ("Marshall Baseline 1"), "ts", found)
-                           && slotOn (load ("Fuzz Baseline 1"), "fuzz", found) && ! slotOn (load ("Fuzz Baseline 1"), "klon", found);
+                           && slotOn (load ("Fuzz Baseline 1"), "fuzz", found) && ! slotOn (load ("Fuzz Baseline 1"), "horseman", found);
             const auto bd = load ("Blues Driver Baseline 1");
             const bool values = bd.slots.size() == 2 && std::abs (bd.slots[0].param ("gain", 0.0f) - 6.55f) < 0.001f
                              && std::abs (bd.slots[0].param ("tone", 0.0f) - 5.9f) < 0.001f
                              && std::abs (bd.slots[0].param ("level", 0.0f) + 11.3f) < 0.001f
                              && std::abs (bd.slots[1].param ("gain", 0.0f) - 8.35f) < 0.001f
-                             && std::abs (bd.slots[1].param ("treble", 0.0f) - 1.3f) < 0.001f
-                             && std::abs (bd.slots[1].param ("output", 0.0f) + 17.5f) < 0.001f;
+                             && std::abs (bd.slots[1].param ("treble", 0.0f) - 5.0f) < 0.001f        // the circuit gold overdrive since 30 Dec 2026 (tools/pedals_to_circuit.py:
+                             && std::abs (bd.slots[1].param ("output", 0.0f) - 0.66f) < 0.001f;      // treble at noon, Output as loud as the first copy's -17.5 dB)
             check (found == 8 && rule && values, "starter presets: in every drive preset the boost (the Klon; the Tube Screamer in the Marshall one) starts off and the main drive on, at Tom's Blues Driver values");
 
             auto chain = load ("Electric Base 1");
@@ -867,7 +883,7 @@ void runEffectsSelfTest (const Check& check)
             for (const auto& sl : chain.slots)
                 order.add (sl.type);
             int f2 = 0;
-            check (order.joinIntoString (" ").contains ("gate bd klon amp") && slotOn (chain, "bd", f2) && ! slotOn (chain, "klon", f2),
+            check (order.joinIntoString (" ").contains ("gate bd horseman amp") && slotOn (chain, "bd", f2) && ! slotOn (chain, "horseman", f2),
                    "starter presets: Electric Base 1 with Blues Driver Baseline 1 stacked in front of the amp is Tom's electric (" + order.joinIntoString (" > ") + ")");
 
             const auto songs = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GigRig self-test songs");

@@ -723,17 +723,47 @@ or model's name in the repository, not even in a match**: the words to match liv
 from the circuit"; **not heard by Tom until he says so**): effect `lampvibe` (`src/effects/lampvibe/`), the 1969 unit from a conference paper's
 measurements of an original and the well-known technology article: four stages that are not all-pass (measured gains, the blocking capacitor), a
 tungsten filament that heats fast and cools slowly, four cells each with its own measured resistances, quick to fall and slow to recover
-(`lampvibe::Works`, plain sums the checks work by themselves). Controls are the unit's own: `volume`, `intensity`, `mode`, `speed`. **The old
-`univibe` is untouched and both are offered until Tom picks.** The constants at the top of `LampVibe.h` say which are measured and which are ours;
+(`lampvibe::Works`, plain sums the checks work by themselves). Controls are the unit's own: `volume`, `intensity`, `mode`, `speed`. **Tom picked it (30 Dec 2026): `univibe` is retired, still loads; the same move script carries Level over as Volume, matched for loudness.** The constants at the top of `LampVibe.h` say which are measured and which are ours;
 the checks hold the model to the measured ones. No maker's name or model number in its files. Ids: never rename.
+
+**The wah, from the circuit** (30 Dec 2026, Tom: as close to the real pedal as can be, the sweep still adjustable; `docs/effects.md`, "The wah,
+from the circuit"; **not heard by Tom until he says so**): effect `circuitwah` (`src/effects/circuitwah/`), the classic inductor wah: every
+resistor, capacitor, the coil and both transistors (Ebers-Moll junctions) solved together every sample (`circuitwah::Solver` in `WahCircuit.h`,
+Newton's method on the four junction voltages, the pot folded in as the wiper moves). **A model is offered only when its part values are backed
+by published sources that agree** (Tom's rule): `model` is Classic (three sources and the maker's manual figures) and Sixties (builders' pages
+from original boards); choices only add at the end. `pedal` is the first wah's id, so the expression pedal, the toe switch and the wah switch job
+drive whichever wah a chain has (`EffectsRack::expressionSlot`, `sweepWah`). `q` and `range` are the circuit's own Q resistor and sweep capacitor
+and start at the pedal's parts; `heelstop`, `toestop`, `gear` (Tom moved his real one's rack along the pot), `taper` are the foot's road to the
+pot; `glide`, `level`. **A quiet sound follows the circuit's true analog answer within 0.3 dB at 96 and 48 kHz, and the Classic's sweep and gains
+sit inside the manual's figures** (checks: change a part, the checks' sums move with it). The coil's loss (40 ohms) and the pot's law are ours and
+say so at the top of `WahCircuit.h`. **The old `wah` is untouched and both are offered until Tom picks.** No maker's name or model number in its
+files: real names come only from Tom's `Gear names.txt`. Ids: never rename.
 
 **The gold overdrive, from the circuit** (29 Dec 2026, Tom: the first copy never sounded right to him; `docs/effects.md`, "The gold overdrive,
 from the circuit"; **not heard by Tom until he says so**): effect `horseman` (`src/effects/horseman/`), the early-1990s transparent overdrive from
 the published schematic's part values: the gain stage, the two germanium diodes and both feed-forward roads as circuits (`circuit::Net`, the diode
 node by Newton's method), the summing amplifier on its uneven 27 V rails, the treble control and the Output pot. Controls are the pedal's own:
 `gain`, `treble`, `output` (0 to 10). **A quiet sound follows the circuit's true analog answer within 0.3 dB at 96 and 48 kHz** (a check: change
-a part, change the check's sums with it). **The old `klon` is untouched and both are offered until Tom picks.** No maker's name or model number in
+a part, change the check's sums with it). **Tom picked it over the old `klon` (30 Dec 2026: "better in every circumstance"): `klon` is retired (off the Add list, still loads); `tools/pedals_to_circuit.py` moves his presets and songs (list, `--go`, `--undo`; Output matched for loudness on his take, Treble at noon).** No maker's name or model number in
 its files. Ids: never rename.
+
+**The round fuzz, from the circuit** (30 Dec 2026, Tom: everything as close to the originals as it can be; `docs/effects.md`, "The round fuzz,
+from the circuit"; **not heard by Tom until he says so**): effect `facefuzz` (`src/effects/facefuzz/`), the round two-transistor fuzz of 1966: all
+eleven parts of the published schematic, both germanium transistors as Ebers-Moll junctions (junction figures measured in a conference paper; the
+saturation current and gains ours, as a builder picks a pair), the feedback and every capacitor solved together every sample (Newton's method on
+the four junction voltages; its own small solver, because the transistors sit inside the loop), **and the guitar's pickup as part of the circuit**
+(6k and 2.5 H, our assumption, at the top of `FaceFuzz.h`). Controls are the pedal's own: `fuzz`, `volume` (0 to 10). **A quiet sound follows the
+circuit's true analog answer within 0.3 dB at 96 and 48 kHz, and the circuit rests where the published analysis says a good one does** (checks:
+change a part, the checks' sums move with it). **The old `fuzz` is untouched and both are offered.** The rig cannot see the guitar's volume knob, so
+a rolled-back guitar is answered as soft picking (a "guitar volume" knob under the face is Tom's to ask for). No maker's name or model number in its
+files. Ids: never rename.
+
+**The green overdrive's tone stage, from the circuit** (30 Dec 2026; `docs/effects.md`, the section of that name; **not heard by Tom until he says
+so**): `ts` has a switch `circuit` (on screen Circuit, on the strip), added after `low`: on, the tone stage is the pedal's own (1k and 0.22 uF, the
+20k Tone pot between the amplifier's inputs with 220 ohms and 0.22 uF on its wiper, 1 uF into the Level pot; one `circuit::Net` at the inner rate,
+held to its true analog answer by a check). **Off, how it starts and how every preset and song saved before it reads, is the tone stage of every
+build before, sample for sample** (a check against `asBefore` in `TubeScreamerChecks.cpp`, a kept copy of the old code: never change it). The
+circuit is darker at the same knob (Tone 9 is about where 6.6 was).
 
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 

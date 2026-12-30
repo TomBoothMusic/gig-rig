@@ -9,6 +9,7 @@
 #include "tremolo/Tremolo.h"
 #include "vibrato/Vibrato.h"
 #include "wah/Wah.h"
+#include "circuitwah/CircuitWah.h"
 #include "volume/VolumePedal.h"
 #include "la2a/OptoComp.h"
 #include "enhancer/SourceEnhancer.h"
@@ -47,6 +48,7 @@
 #include "comp/Comp1176.h"
 #include "eq/GraphicEq.h"
 #include "fuzz/Fuzz.h"
+#include "facefuzz/FaceFuzz.h"
 #include "gate/NoiseGate.h"
 #include "klon/Klon.h"
 #include "horseman/Horseman.h"
@@ -76,6 +78,7 @@ void steelPlateChecks (const Check&);
 void dynDelayChecks (const Check&);
 void studioDelayChecks (const Check&);
 void fuzzChecks (const Check&);
+void faceFuzzChecks (const Check&);
 void ampChecks (const Check&);
 void gateChecks (const Check&);
 void compChecks (const Check&);
@@ -101,6 +104,7 @@ void responseChecks (const Check&);
 void harmonyChecks (const Check&);
 void whammyChecks (const Check&);
 void wahChecks (const Check&);
+void circuitWahChecks (const Check&);
 void volumeChecks (const Check&);
 void optoCompChecks (const Check&);
 void warmthChecks (const Check&);
@@ -121,13 +125,15 @@ const std::vector<EffectType>& effectTypes()
         { "bd",       "Blues Driver style",  "Drive", "Open, amp-like overdrive that cleans up with the guitar's volume (BD-2).",
           [] { return std::make_unique<BluesDriver>(); }, [] (const Check& c) { driveChecks ("bd", c); } },
         { "klon",     "Klon style",          "Drive", "Clean plus driven blend: a fat boost at low gain, smooth drive higher up (Centaur).",
-          [] { return std::make_unique<Klon>(); }, [] (const Check& c) { driveChecks ("klon", c); } },
+          [] { return std::make_unique<Klon>(); }, [] (const Check& c) { driveChecks ("klon", c); }, "", true },   // retired (Tom, 30 Dec 2026: the circuit one, horseman, is better "in every circumstance"); still loads
         { "horseman", "Gold overdrive (circuit)", "Drive", "The gold transparent overdrive worked out from its circuit: clean and germanium-clipped roads summed, the Gain knob two pots on one shaft.",
           [] { return std::make_unique<Horseman>(); }, horsemanChecks },
         { "marshall", "Marshall in a box",   "Drive", "Cranked Plexi / JCM800-style preamp with bass, middle, treble and presence.",
           [] { return std::make_unique<MarshallBox>(); }, [] (const Check& c) { driveChecks ("marshall", c); }, "", true },   // retired: off the Add list since the high gain amp captures (Tom, 30 Dec 2026); presets and songs with it still load
         { "fuzz",     "Fuzz Face style",     "Drive", "Round, woolly two-transistor fuzz, with a bias knob for the sputtery dying-battery sound.",
           [] { return std::make_unique<Fuzz>(); }, fuzzChecks },
+        { "facefuzz", "Round fuzz (circuit)", "Drive", "The round two-transistor fuzz of 1966 worked out from its circuit: two germanium transistors in a feedback loop, the guitar's pickup part of it. Fuzz and Volume, as on the pedal.",
+          [] { return std::make_unique<FaceFuzz>(); }, faceFuzzChecks },
         { "boost",    "Clean boost",         "Drive", "Louder with a little colour, to push a drive or the amp.",
           [] { return std::make_unique<CleanBoost>(); }, {} },
         { "comp",     "1176 style compressor", "Utility", "Studio FET compressor (1176 Rev E blackface): Input pushes it harder, attack and release 1 to 7 (7 fastest), ratio 4 to All.",
@@ -155,7 +161,7 @@ const std::vector<EffectType>& effectTypes()
         { "flanger",      "Flanger",               "Modulation", "Jet-plane sweep (BF-2 style): a very short swept copy fed back on itself. For the vocal in Come As You Are, or a guitar.",
           [] { return std::make_unique<Flanger>(); }, [] (const Check& c) { sweepChecks ("flanger", c); } },
         { "univibe",      "Uni-Vibe",              "Modulation", "The swirling, throbbing phase sound of a Uni-Vibe (rotary-speaker style), with its lopsided lamp pulse. Chorus or Vibrato.",
-          [] { return std::make_unique<UniVibe>(); }, [] (const Check& c) { sweepChecks ("univibe", c); } },
+          [] { return std::make_unique<UniVibe>(); }, [] (const Check& c) { sweepChecks ("univibe", c); }, "", true },   // retired (Tom, 30 Dec 2026: lampvibe is better "in every circumstance"); still loads
         { "lampvibe",     "Photocell vibe (circuit)", "Modulation", "The 1969 photocell vibe built from its circuit: a lamp that heats fast and cools slowly, four light cells that each move differently, and the unit's own Volume, Intensity, Chorus or Vibrato and foot pedal Speed.",
           [] { return std::make_unique<LampVibe>(); }, lampVibeChecks },
         { "peq",          "Channel EQ",            "Utility", "Mixer-style EQ: low cut, high cut, low and high shelves and two sweepable mid bands. For the acoustic's boost-and-EQ sounds and the voice.",
@@ -170,6 +176,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<Whammy>(); }, whammyChecks },
         { "wah",          "Wah pedal",             "Filter", "A Cry Baby style wah. Rock it with the Pedal slider or a held switch; set where the sweep starts and ends, how narrow the peak is (Q) and how deep.",
           [] { return std::make_unique<Wah>(); }, wahChecks },
+        { "circuitwah",   "Wah (circuit)",         "Filter", "The classic inductor wah worked out from its circuit: the coil, the sweep capacitor and both transistors solved every sample. Classic or Sixties; Q and Range as the pedal's own parts; the feel under the foot set by Heel Stop, Toe Stop, Gear and Taper.",
+          [] { return std::make_unique<CircuitWah>(); }, circuitWahChecks },
         { "volume",       "Volume pedal",          "Utility", "A volume pedal you can place anywhere: between the drives and the amp it cleans the amp up as it turns down. Slide Pedal position to work it (it moves the volume pedal in every chain at once). Quietest level sets how quiet it gets when backed right off.",
           [] { return std::make_unique<VolumePedal>(); }, volumeChecks },
         { "la2a",         "LA-2A style compressor", "Studio", "The slow, smooth optical compressor for voices and bass: Peak reduction and Gain, Compress or Limit. On every mixer channel, and here for a chain.",
