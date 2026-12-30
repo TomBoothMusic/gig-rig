@@ -254,6 +254,7 @@ target_sources(GigRig PRIVATE
     src/effects/boost/CleanBoost.cpp
     src/effects/gate/NoiseGate.cpp
     src/effects/comp/Comp1176.cpp
+    src/effects/comp/CompCircuitChecks.cpp
     src/effects/eq/GraphicEq.cpp
     src/effects/analogdelay/AnalogDelay.cpp
     src/effects/digitaldelay/DigitalDelay.cpp

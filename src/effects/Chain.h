@@ -24,6 +24,13 @@ struct SlotModel
     void setParam (const std::string& id, float value);
     std::string text (const std::string& key) const;
     void setText (const std::string& key, const std::string& value);
+
+    /** An effect newly put into a chain by hand (the page's Add, the laptop's Add button), switched on. Nearly
+        always its own starting settings and nothing more. The exception is a switch that was added to an effect
+        later and must read as OFF in every preset and song saved before it, yet should be ON for a new one: the
+        FET limiter's Circuit (30 Dec 2026). Such a switch starts off in the effect and is written on here, in so
+        many words, so the choice is saved with the chain. */
+    static SlotModel fresh (const std::string& type);
 };
 
 struct ChainModel

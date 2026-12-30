@@ -40,6 +40,19 @@ namespace
     {
         return 1.0 - std::exp (-1.0 / std::max (1.0, seconds * rate));
     }
+
+    // ---- The circuit's output end (30 Dec 2026). ----
+    // Where a 4 to 1 unit starts to limit with Input at 0, in dB under full level: ours, so that the switch can be
+    // thrown on a saved sound and the knobs still mean about what they did (the old one starts at -27 and has its
+    // threshold at -24).
+    constexpr double startsAtDb = -25.5;
+    // The unit's most is +24 dBm, read here as full level (ours; the same reading as the source enhancer's).
+    // Its manual: no more than 0.5% of distortion at +22 dBm. All of that is counted as the class A stage's
+    // second harmonic (ours): 0.5% at 0.794 of full level.
+    constexpr double lineSecond = 2.0 * 0.005 / 0.794;
+    constexpr double lineKnee = 0.85, lineRoom = 0.30;
+    // The output transformer: the manual's "within 1 dB from 20 Hz" is one low cut at 10 Hz.
+    constexpr double ironHz = 10.0;
 }
 
 Comp1176::Comp1176()
@@ -51,11 +64,17 @@ Comp1176::Comp1176()
     pRatio   = addChoice ("ratio",  "Ratio", { "4", "8", "12", "20", "All" }, 0);
     pMix     = addParam ("mix",     "Mix",     "%", 0.0f, 100.0f, 100.0f);
     pListenCut = addListenCut();
+    pCircuit = addToggle ("circuit", "Circuit", false);     // off: the compressor of every build before 30 Dec 2026
 }
 
 void Comp1176::onPrepare (double rate, int)
 {
     dcCoeff = 1.0 - (2.0 * 3.14159265358979 * 5.0 / rate);
+    ironCoeff = std::exp (-2.0 * 3.14159265358979 * ironHz / rate);
+    blendStep = (float) (1.0 / std::max (1.0, 0.020 * rate));
+    listenLoop.set (rate, value (pListenCut));
+    loop.set (rate, (int) std::lround (value (pRatio)), value (pAttack), value (pRelease));
+    hears = fetlimiter::placeFor ((int) std::lround (value (pRatio))).hears;
     onReset();
 }
 
@@ -66,10 +85,64 @@ void Comp1176::onReset() noexcept
     grFast = grSlow = 0.0;
     meterDb = 0.0;
     dcX = {}; dcY = {};
+    clearCircuit();
+    blend = value (pCircuit) >= 0.5f ? 1.0f : 0.0f;
     setMeter (0.0f);
 }
 
+void Comp1176::clearCircuit() noexcept
+{
+    loop.clear();
+    listenLoop.clear();
+    heardLess = 0.0;
+    ironX = {}; ironY = {};
+}
+
 void Comp1176::processChunk (float* const* ch, int numCh, int n) noexcept
+{
+    if (anyChanged())
+    {
+        listen.set (sampleRate(), value (pListenCut));
+        listenLoop.set (sampleRate(), value (pListenCut));
+    }
+
+    const float want = value (pCircuit) >= 0.5f ? 1.0f : 0.0f;
+
+    // Steady, only one of the two is worked on: the old one's samples are the ones it always gave.
+    if (blend == want)
+    {
+        setMeter (want > 0.5f ? runCircuit (ch, numCh, n) : runBefore (ch, numCh, n));
+        return;
+    }
+
+    // A change of the switch: both run for 20 ms and fade over. The one coming in starts empty.
+    if (blend == 0.0f || blend == 1.0f)
+    {
+        if (want > 0.5f)    clearCircuit();
+        else                { env = 0.0; grFast = grSlow = 0.0; dcX = {}; dcY = {}; listen.clear(); }
+    }
+
+    float other[maxChannels][chunk];
+    float* others[maxChannels];
+    const int channels = std::min (numCh, (int) maxChannels), count = std::min (n, (int) chunk);
+    for (int c = 0; c < channels; ++c)
+    {
+        std::copy (ch[c], ch[c] + count, other[c]);
+        others[c] = other[c];
+    }
+
+    const float meterBefore = runBefore (ch, channels, count);
+    const float meterCircuit = runCircuit (others, channels, count);
+    for (int i = 0; i < count; ++i)
+    {
+        blend = want > blend ? std::min (want, blend + blendStep) : std::max (want, blend - blendStep);
+        for (int c = 0; c < channels; ++c)
+            ch[c][i] += blend * (other[c][i] - ch[c][i]);
+    }
+    setMeter (want > 0.5f ? meterCircuit : meterBefore);
+}
+
+float Comp1176::runBefore (float* const* ch, int numCh, int n) noexcept
 {
     const double rate = sampleRate();
     const int ratioChoice = (int) std::lround (value (pRatio));
@@ -90,9 +163,6 @@ void Comp1176::processChunk (float* const* ch, int numCh, int n) noexcept
     const double outGain = dbToGain (value (pOutput));
     const double wet = value (pMix) * 0.01;
     const double colour = allButtons ? 0.10 : 0.03;          // FET colour per unit of squeeze
-
-    if (anyChanged())
-        listen.set (rate, value (pListenCut));
 
     for (int i = 0; i < n; ++i)
     {
@@ -138,7 +208,71 @@ void Comp1176::processChunk (float* const* ch, int numCh, int n) noexcept
         }
     }
 
-    setMeter ((float) -meterDb);
+    return (float) -meterDb;
+}
+
+float Comp1176::runCircuit (float* const* ch, int numCh, int n) noexcept
+{
+    using namespace fetlimiter;
+    const double rate = sampleRate();
+    const int button = (int) std::lround (value (pRatio));
+
+    if (anyChanged())
+    {
+        loop.set (rate, button, value (pAttack), value (pRelease));
+        hears = placeFor (button).hears;
+    }
+
+    // Into volts and back. With Input at 0 a 4 to 1 unit starts to limit where the old one did (`startsAtDb` under
+    // full level); under that the level out is the level in, as the unit's "Q bias" is set with its 1 dB counted in.
+    const double restGain = 1.0 + steep * restOver;
+    const double toVolts = drainAtThreshold * restGain / std::pow (10.0, startsAtDb / 20.0) * dbToGain (value (pInput));
+    const double fromVolts = restGain / (drainAtThreshold * restGain / std::pow (10.0, startsAtDb / 20.0));
+    const double outGain = dbToGain (value (pOutput));
+    const double wet = value (pMix) * 0.01;
+    const bool cut = ! ListenCut::isOff (value (pListenCut));
+    const int heard = listened (numCh);
+    double over = loop.over();
+
+    for (int i = 0; i < n; ++i)
+    {
+        double biggest = 0.0;
+        for (int c = 0; c < heard; ++c)
+            biggest = std::max (biggest, std::abs ((double) ch[c][i]));
+
+        over = loop.tick (biggest * toVolts, heardLess);
+
+        double heardNow = 0.0, plainNow = 0.0;
+        for (int c = 0; c < numCh; ++c)
+        {
+            const double dry = ch[c][i];
+            const double onFet = Fet::divide (dry * toVolts, over);
+
+            if (cut && c < heard)
+            {
+                // SC HPF: what the low cut takes off the detector's signal, for the next sample's sum.
+                heardNow = std::max (heardNow, std::abs ((double) listenLoop.run ((float) (onFet * hears), c)));
+                plainNow = std::max (plainNow, std::abs (onFet * hears));
+            }
+
+            // The output stage: the Output control, then the class A line amplifier (a trace of second harmonic,
+            // more the louder it plays, and a rounded ceiling where the unit runs out) and the transformer's low end.
+            double y = onFet * fromVolts * outGain;
+            y += lineSecond * y * y;
+            if (const double a = std::abs (y); a > lineKnee)
+                y = std::copysign (lineKnee + lineRoom * std::tanh ((a - lineKnee) / lineRoom), y);
+            const double out = y - ironX[(size_t) c] + ironCoeff * ironY[(size_t) c];
+            ironX[(size_t) c] = y;
+            ironY[(size_t) c] = out;
+
+            ch[c][i] = (float) (out * wet + dry * (1.0 - wet) * outGain);
+        }
+        heardLess = cut ? heardNow - plainNow : 0.0;
+    }
+
+    // The meter: how far the transistor has turned the sound down from where it rests (the unit's meter is set
+    // up to read 0 at rest and to track at 10 dB).
+    return (float) -std::max (0.0, 20.0 * std::log10 ((1.0 + steep * std::max (over, 0.0)) / restGain));
 }
 
 } // namespace gigrig::fx

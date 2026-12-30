@@ -612,6 +612,17 @@ the mix after the reduction; the ratio switch moves the threshold; attack and re
 1.6 s): the face puts them in the unit's order (`order`, `old` on a rotary in `remote/gear.js`). `comp`: **4 to 1 untouched**, the other buttons start later; `la2a`:
 Limit is the 1966 manual's curve. A setting can word its own value (`ParamInfo::say`). Ids: never rename, only add at the end.
 
+**The FET limiter, from the circuit** (30 Dec 2026, Tom: "as close as possible"; `docs/effects.md`, the section of that name; **not heard by Tom until
+he says so**): `comp` has a switch `circuit` (on screen Circuit, on the strip), added after `listencut`: on, the compressor is the unit's own feedback loop
+(`src/effects/comp/FetLimiterCircuit.h`: the 27k and the transistor, the two diodes and their bias, one 0.22 uF capacitor with the Attack and Release
+resistors, solved together every sample), so ratio, bend, timing that follows the playing and the transistor's distortion are what the loop does, held by
+checks to the manual's figures and a paper's measured distortion (`CompCircuitChecks.cpp`). **Off, how the effect starts and how every preset and song saved
+before it reads, is the compressor of every build before, sample for sample** (a check against `asBefore` there, a kept copy of the old sums: never change
+it). **A compressor newly added to a chain says Circuit on** (`SlotModel::fresh`, used by the page's Add and the laptop's Add button: a later effect with
+such a switch goes there too); the mixer strips' `comp` slot was left off. Each button's detector level and bias are fitted to the manual's curves, not
+read from the drawing, and all buttons in is the least sure part: the header says which figures are published, measured or ours. No maker's name or model
+number in its files. Ids: never rename, only add at the end.
+
 **The source enhancer, from the manual** (28 Dec 2026, Tom: "how well was this emulated?"; `docs/effects.md`, "The source enhancer, from the manual";
 **not heard by Tom until he says so**): `enhancer`'s Time Constant is the specification's detector time (RMS up and down alike 50 ms to 3 s; Peak up
 20 ms, down 20 ms to 30 s), Threshold the panel's -18 to +12 dBu (stored in dBFS, 0 dBFS read as +24 dBu: our assumption), Depth worded 0 to -20, the green

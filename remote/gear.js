@@ -916,7 +916,7 @@ const FACES =
                    K ('ratio', 'S', 'Ratio', { w: 'btns', col: true }),
                    COL (VU ('amber'), TITLE),
                    PWR ('meter')]],
-            add: [K ('mix', 'M', 'Mix'), K ('listencut', 'M', 'SC HPF')] },
+            add: [K ('mix', 'M', 'Mix'), K ('listencut', 'M', 'SC HPF'), K ('circuit', 'M', 'Circuit', { w: 'bat' })] },
     la2a: { kind: 'rack', cls: 'f-opto', knob: 'black', title: 'LEVELING AMPLIFIER', m: { k: 'rack', n: ['gain', 'reduction'], win: 'vu-mid' },
             lay: [[COL (TITLE, ROW (K ('mode', 'S', '', { w: 'bat', ends: ['Compress', 'Limit'] }), K ('gain', 'L', 'Gain', { marks: SCALE (100, 10) }))),
                    VU ('cream'),

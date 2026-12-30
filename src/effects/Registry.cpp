@@ -82,6 +82,7 @@ void faceFuzzChecks (const Check&);
 void ampChecks (const Check&);
 void gateChecks (const Check&);
 void compChecks (const Check&);
+void compCircuitChecks (const Check&);
 void eqChecks (const Check&);
 void delayChecks (const std::string& id, const Check&);
 void tapeEchoChecks (const Check&);
@@ -137,7 +138,7 @@ const std::vector<EffectType>& effectTypes()
         { "boost",    "Clean boost",         "Drive", "Louder with a little colour, to push a drive or the amp.",
           [] { return std::make_unique<CleanBoost>(); }, {} },
         { "comp",     "1176 style compressor", "Utility", "Studio FET compressor (1176 Rev E blackface): Input pushes it harder, attack and release 1 to 7 (7 fastest), ratio 4 to All.",
-          [] { return std::make_unique<Comp1176>(); }, compChecks },
+          [] { return std::make_unique<Comp1176>(); }, [] (const Check& check) { compChecks (check); compCircuitChecks (check); } },
         { "eq",       "Graphic EQ (GE-7 style)", "Utility", "Seven sliders from 100 Hz to 6.4 kHz, up or down 15 dB, and a level: trim the lows or lift the top.",
           [] { return std::make_unique<GraphicEq>(); }, eqChecks },
         { "gate",     "Noise gate",          "Utility", "Turns the hiss and hum down when you stop playing; opens in a couple of milliseconds when you play.",
