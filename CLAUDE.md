@@ -612,6 +612,17 @@ the mix after the reduction; the ratio switch moves the threshold; attack and re
 1.6 s): the face puts them in the unit's order (`order`, `old` on a rotary in `remote/gear.js`). `comp`: **4 to 1 untouched**, the other buttons start later; `la2a`:
 Limit is the 1966 manual's curve. A setting can word its own value (`ParamInfo::say`). Ids: never rename, only add at the end.
 
+**The FET limiter, from the circuit** (30 Dec 2026, Tom: "as close as possible"; `docs/effects.md`, the section of that name; **not heard by Tom until
+he says so**): `comp` has a switch `circuit` (on screen Circuit, on the strip), added after `listencut`: on, the compressor is the unit's own feedback loop
+(`src/effects/comp/FetLimiterCircuit.h`: the 27k and the transistor, the two diodes and their bias, one 0.22 uF capacitor with the Attack and Release
+resistors, solved together every sample), so ratio, bend, timing that follows the playing and the transistor's distortion are what the loop does, held by
+checks to the manual's figures and a paper's measured distortion (`CompCircuitChecks.cpp`). **Off, how the effect starts and how every preset and song saved
+before it reads, is the compressor of every build before, sample for sample** (a check against `asBefore` there, a kept copy of the old sums: never change
+it). **A compressor newly added to a chain says Circuit on** (`SlotModel::fresh`, used by the page's Add and the laptop's Add button: a later effect with
+such a switch goes there too); the mixer strips' `comp` slot was left off. Each button's detector level and bias are fitted to the manual's curves, not
+read from the drawing, and all buttons in is the least sure part: the header says which figures are published, measured or ours. No maker's name or model
+number in its files. Ids: never rename, only add at the end.
+
 **The source enhancer, from the manual** (28 Dec 2026, Tom: "how well was this emulated?"; `docs/effects.md`, "The source enhancer, from the manual";
 **not heard by Tom until he says so**): `enhancer`'s Time Constant is the specification's detector time (RMS up and down alike 50 ms to 3 s; Peak up
 20 ms, down 20 ms to 30 s), Threshold the panel's -18 to +12 dBu (stored in dBFS, 0 dBFS read as +24 dBu: our assumption), Depth worded 0 to -20, the green
@@ -768,6 +779,42 @@ change a part, the checks' sums move with it). **Tom picked it (30 Dec 2026): `f
 a rolled-back guitar is answered as soft picking (a "guitar volume" knob under the face: Tom said no, he uses the guitar's own). No maker's name or model number in its
 files. Ids: never rename.
 
+**The amp's Vibrato and the tremolo pedal, from their circuits** (30 Dec 2026, Tom: the tremolo on the amp's face, called Vibrato as the amp calls
+it, and a pedal for the acoustic chain; `docs/effects.md`, "The amp's Vibrato, from the circuit" and the two sections after it; **not heard by Tom
+until he says so**): the amp effect has `vibrato` (a switch, off), `speed` and `intensity` (1 to 10, as the panel) after `presence`
+(`src/effects/amp/AmpVibrato.h`: the mid-1960s combo's oscillator ladder, neon lamp and light cell from the factory drawing's parts; the valve's figures
+and the cell's speed are ours and say so at its top). **Off, or Intensity at 1, is the amp as before, sample for sample** (a check). Applied after the
+whole capture (our assumption); saved with presets and songs, **not** kept per capture. Only the combo's face shows it (`VIB` in `remote/gear.js`: a
+new amp face must leave the three ids out). Switch job **Vibrato**: pedal action 96 (`EffectsRack::actionAmpVibrato`), song word `amp vibrato`: never
+rename or renumber. Effect `wavetrem` (`src/effects/wavetrem/`) is the three-knob tremolo pedal from its factory schematic: `rate`, `wave`, `depth`
+(0 to 10), `level` (ours, on the strip); the pedal's low cut and its small drop in level are kept. **`tremolo` is retired** (off the Add list, still
+loads, sound untouched). `tools/tremolo_to_vibrato.py` (list, `--go`, `--undo`) moves Tom's files and is **not run until Tom picks**. No maker's name
+or model number in their files. Ids: never rename, only add at the end.
+
+**The amp's Reverb, from the circuit** (30 Dec 2026, Tom: the spring reverb on the amp's face, the sound "bang on"; `docs/effects.md`, "The amp's
+Reverb, from the circuit"; **not heard by Tom until he says so**): the amp effect has `reverb` (1 to 10 as the panel, 1 = off, where it starts) after
+`intensity` (`src/effects/amp/AmpReverb.h`: the mid-1960s combo's send, driver, tank coil, return and Reverb pot from the factory drawing's parts; the
+long two-spring tank's data-sheet times, 33 and 41 ms, and decay; each spring the published all-pass-chain model, worked at about an eighth of the rate).
+**At 1 the amp is the amp as before, sample for sample, and the springs do no work** (a check). Added to the capture's output, before the Vibrato, so
+the tail pulses. The tank's output level (`tankFullVolts`), its decay inside the published range and the springs' 4.3 kHz top are ours and say so at
+the file's top; **the checks hold the send and return to the circuit's true answer and the tank to the data sheet: change a part, the checks' sums
+move with it.** Above 1 the amp is an effect with a tail (`hasTail`), and **`Effect::restartTail`** (new: an effect with a tail AND something that must
+not restart clears only its tail there; `Chain::resetEach` calls it) clears only the springs, never the amp model. Saved with presets and songs, not
+kept per capture. Only the combo's face shows it (`VIB` in `remote/gear.js`: a new amp face must leave it out too); **no knob on an amp that never had
+this reverb**. No switch job. `tools/spring_to_amp_reverb.py` (list, `--go`, `--undo`) moves a `spring` straight after a combo capture into it and is
+**not run until Tom picks**; `spring` itself is untouched and still offered. No maker's name or model number in its files. Id: never rename.
+**The blue overdrive, from the circuit** (30 Dec 2026, Tom: the first copy's clipping was good but its tone muddy, and a drive should sound good the moment it is
+swapped in; `docs/effects.md`, "The blue overdrive, from the circuit"; **not heard by Tom until he says so**): effect `bluescircuit` (`src/effects/bluescircuit/`),
+the blue overdrive pedal of 1995 from the factory drawing's part values (three builders' lists agree; where they did not, the drawing was the judge): each of its two
+gain stages is the drawing's three transistors (two JFETs and a PNP) with every resistor and capacitor round them and everything that hangs on its output (the tone
+network and four diodes, then the treble network, Tone and Level), solved together every sample by Newton's method (`Works.h`: plain sums the checks work a second
+way); the way in and the output amplifier with its 125 Hz lift are `circuit::Net`s. Controls are the pedal's own in the panel's order: `level`, `tone`, `gain` (0 to
+10; Level starts at 2, as loud as the guitar at the rig's real level). **A quiet sound follows the circuit's true analog answer within 0.3 dB at 96 and 48 kHz, each
+stage's gain and low corner sit on the published figures, and a loud chord comes out as a far finer solving gives it** (checks: change a part, the checks' sums move
+with it). The transistors' own figures and the audio pots' curve between its ends and the makers' 15% at half way are ours and say so at the top of `Works.h`. **The
+old `bd` is untouched and both are offered until Tom picks; `tools/bd_to_circuit.py` (list, `--go`, `--undo`; Level matched for loudness) is NOT run on his files
+until he does.** No maker's name or model number in its files. Ids: never rename.
+
 **The green overdrive's tone stage, from the circuit** (30 Dec 2026; `docs/effects.md`, the section of that name; **not heard by Tom until he says
 so**): `ts` has a switch `circuit` (on screen Circuit, on the strip), added after `low`: on, the tone stage is the pedal's own (1k and 0.22 uF, the
 20k Tone pot between the amplifier's inputs with 220 ohms and 0.22 uF on its wiper, 1 uF into the Level pot; one `circuit::Net` at the inner rate,
@@ -778,6 +825,17 @@ the starter presets have `circuit=1` with their knobs kept; the switch still STA
 **Moving Tom's files** to all of these: `tools/pedals_to_circuit.py` (also `fuzz` to `facefuzz`, Fuzz kept and Volume matched for loudness, Tone and
 Bias dropped; `wah` to `circuitwah` Sixties at its own settings; `ts` gets `circuit=1`; a song's `chain N / wah` at a line's end is the switch job and
 stays). Run on the W1 only with Tom's yes.
+
+**The vibrato, from the pedal's own figures** (30 Dec 2026, Tom: "make sure the vibrato sounds great"; `docs/effects.md`, the section of that
+name; **not heard by Tom until he says so**): `vibrato` has a switch `circuit` (on screen Circuit, on the strip), added after `rise`: on, it is
+the compact vibrato pedal of 1982 from its specification and its chip's data sheet: a 1024-stage delay chip whose CLOCK the sine LFO moves (a
+sample comes out 512 turns of the clock after it went in; 4 ms at rest), the 40 Hz to 17 kHz band, Rise Time as a capacitor's curve. **Not the
+circuit part by part** (the schematic could not be read; `vibrato/VibratoCircuit.h` says which figures are published and which are ours: mend
+them when someone can read it). **Off, how it starts and how every preset and song saved before it reads, is the vibrato of every build
+before, sample for sample** (a check against a kept copy in `VibratoChecks.cpp`: never change it); a vibrato newly added says Circuit on
+(`SlotModel::fresh`). `speed` now runs 0.5 to 15 Hz (the pedal's 2 to 15; Tom's saved ones are under 1 Hz), a saved value the same Hz; the
+same Depth is a third shallower with Circuit on. The pedal's Unlatch mode needs a new "on while held" switch job in `EffectsRack`: not built.
+Ids: never rename.
 
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 

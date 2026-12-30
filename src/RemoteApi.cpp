@@ -3199,6 +3199,7 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
 
             const bool known = (a.action >= 0 && a.action <= 9) || a.action == EffectsRack::actionPedalToe || a.action == EffectsRack::actionFree
                             || a.action == EffectsRack::actionNextDrive || a.action == EffectsRack::actionPreviousDrive || a.action == EffectsRack::actionPreviousAmp
+                            || a.action == EffectsRack::actionAmpVibrato
                             || (EffectsRack::isSlotAction (a.action) && a.action - 10 < (int) rack.chain (a.chain).model().slots.size());
             if (! known)
                 return "A switch cannot do that (action " + juce::String (a.action) + ").";
@@ -3318,7 +3319,7 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
 
         // After the effect that is open on the page, or at the end. A new effect starts from its own defaults, switched on.
         const int at = juce::jlimit (0, (int) m.slots.size(), (int) c.getProperty ("at", (int) m.slots.size()));
-        m.slots.insert (m.slots.begin() + at, fx::SlotModel { type, true, {}, {} });
+        m.slots.insert (m.slots.begin() + at, fx::SlotModel::fresh (type));
         rack.chain (chain).setModel (m);
         rack.markChanged();
         answer = "Added at place " + juce::String (at + 1) + ".";

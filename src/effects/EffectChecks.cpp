@@ -746,6 +746,7 @@ void driveChecks (const std::string& id, const Check& check)
     if (id == "bd")             driveCommonChecks (id, "gain", "level", check);
     else if (id == "klon")      driveCommonChecks (id, "gain", "output", check);
     else if (id == "horseman")  driveCommonChecks (id, "gain", "", check);
+    else if (id == "bluescircuit")  driveCommonChecks (id, "gain", "", check);
     else if (id == "marshall")  driveCommonChecks (id, "gain", "level", check);
     else if (id == "ts")        driveCommonChecks (id, "drive", "level", check);
     else if (id == "fuzz")      driveCommonChecks (id, "fuzz", "volume", check);
@@ -1082,6 +1083,8 @@ void tremoloChecks (const Check& check)
            "tremolo: at 50% the level dips to " + num (bottom / top * 100.0, 0) + "% and pulses " + std::to_string (dips) + " times in 1.5 s at 4 Hz");
 }
 
+void vibratoCircuitChecks (const Check& check);       // vibrato/VibratoChecks.cpp
+
 void modulationChecks (const std::string& id, const Check& check)
 {
     constexpr double rate = 96000.0;
@@ -1118,6 +1121,48 @@ void modulationChecks (const std::string& id, const Check& check)
     double diff = 0.0;
     for (size_t i = (size_t) (0.3 * rate); i < x.size(); ++i) diff = std::max (diff, (double) std::abs (moved[i] - x[i - (size_t) lag]));
     check (diff > 0.01, id + ": with depth up the sound moves (differs by up to " + num (diff, 3) + ")");
+
+    if (id != "vibrato")
+        return;
+
+    // Rise Time (30 Dec 2026): at 0, a press is the vibrato of every build before, to the last sample; set, the depth grows
+    // in from nothing after a press and, once grown, the sound is again exactly the vibrato without it.
+    {
+        const auto tone = sine (330.0, 2.0, 0.5, rate);
+        const auto runPressed = [&] (float rise, bool press)
+        {
+            auto v = makeEffect ("vibrato");
+            v->prepare (rate, 64);
+            v->setParam ("depth", 100.0f);
+            v->setParam ("rise", rise);
+            v->reset();
+            std::vector<float> y (tone.size());
+            for (size_t at = 0; at < tone.size(); at += 64)
+            {
+                if (press && at == 64 * 100)
+                    v->switchedOn();
+                const int n = (int) std::min<size_t> (64, tone.size() - at);
+                std::copy (tone.begin() + (long) at, tone.begin() + (long) at + n, y.begin() + (long) at);
+                float* c = y.data() + at;
+                v->process (&c, 1, n);
+            }
+            return y;
+        };
+        const auto plain = runPressed (0.0f, false), pressed0 = runPressed (0.0f, true);
+        check (plain == pressed0, "vibrato: Rise Time 0, a press changes no sample (the vibrato of every build before)");
+
+        const auto rising = runPressed (0.5f, true);
+        const size_t press = 64 * 100, half = (size_t) (0.5 * rate);
+        const int lag = fx->latencySamples();      // the same effect, prepared at the same rate above
+        double early = 0.0, full = 0.0, after = 0.0;
+        for (size_t i = press; i < press + (size_t) (0.02 * rate); ++i) early = std::max (early, (double) std::abs (rising[i] - tone[i - (size_t) lag]));
+        for (size_t i = press; i < press + (size_t) (0.02 * rate); ++i) full = std::max (full, (double) std::abs (plain[i] - tone[i - (size_t) lag]));
+        for (size_t i = press + half + 64; i < tone.size(); ++i) after = std::max (after, (double) std::abs (rising[i] - plain[i]));
+        check (early < full * 0.25, "vibrato: Rise Time 0.5 s, just after a press the pitch hardly moves (" + num (early, 4) + " against " + num (full, 4) + " at full depth)");
+        check (after == 0.0, "vibrato: Rise Time 0.5 s, once grown in it is the very vibrato without it");
+    }
+
+    vibratoCircuitChecks (check);
 }
 
 void whammyChecks (const Check& check)
@@ -1245,8 +1290,14 @@ void whammyChecks (const Check& check)
     }
 }
 
+void ampVibratoChecks (const Check& check);     // amp/AmpVibratoChecks.cpp
+void ampReverbChecks (const Check& check);      // amp/AmpReverbChecks.cpp
+
 void ampChecks (const Check& check)
 {
+    ampVibratoChecks (check);
+    ampReverbChecks (check);
+
     constexpr double rate = 96000.0;
     const size_t from = (size_t) (0.4 * rate);
 

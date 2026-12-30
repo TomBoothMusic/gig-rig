@@ -245,6 +245,8 @@ target_sources(GigRig PRIVATE
     src/effects/tubescreamer/TubeScreamerChecks.cpp
     src/effects/bluesdriver/BluesDriver.cpp
     src/effects/klon/Klon.cpp
+    src/effects/bluescircuit/BluesCircuit.cpp
+    src/effects/bluescircuit/BluesCircuitChecks.cpp
     src/effects/horseman/Horseman.cpp
     src/effects/horseman/HorsemanChecks.cpp
     src/effects/marshall/MarshallBox.cpp
@@ -254,13 +256,19 @@ target_sources(GigRig PRIVATE
     src/effects/boost/CleanBoost.cpp
     src/effects/gate/NoiseGate.cpp
     src/effects/comp/Comp1176.cpp
+    src/effects/comp/CompCircuitChecks.cpp
     src/effects/eq/GraphicEq.cpp
     src/effects/analogdelay/AnalogDelay.cpp
     src/effects/digitaldelay/DigitalDelay.cpp
     src/effects/tapedelay/TapeDelay.cpp
     src/effects/spring/SpringReverb.cpp
     src/effects/tremolo/Tremolo.cpp
+    src/effects/wavetrem/WaveTrem.cpp
+    src/effects/wavetrem/WaveTremChecks.cpp
+    src/effects/amp/AmpVibratoChecks.cpp
+    src/effects/amp/AmpReverbChecks.cpp
     src/effects/vibrato/Vibrato.cpp
+    src/effects/vibrato/VibratoChecks.cpp
     src/effects/chorus/Chorus.cpp
     src/effects/flanger/Flanger.cpp
     src/effects/univibe/UniVibe.cpp

@@ -528,16 +528,27 @@ gear each needs. **New this week, none tried:** `board-look`, `fx-bank-2`, `rec-
 - **Tom's presets and songs onto the circuit gold overdrive, vibe, fuzz and Sixties wah, and the green overdrive's circuit tone stage** (30 Dec 2026, Tom's picks): `tools/pedals_to_circuit.py` is not yet run on the W1.
   Run it there (list first, then `--go`) with Tom's yes for that session, on a build with the 30 Dec evening's pull request in it, then load the song again.
   `--undo` puts the copies back. `docs/effects.md`, "The circuit gold overdrive and vibe in place of the first ones".
+- **The amp's Reverb** (30 Dec 2026; `docs/effects.md`, "The amp's Reverb, from the circuit"): built, **not heard by Tom**. His listening clips are in
+  the project files, `amp-reverb-30-dec/`. `tools/spring_to_amp_reverb.py` (list, `--go`, `--undo`) is **not run and waits for his pick**. The one figure
+  to move if every number sounds too wet or too dry is `tankFullVolts` in `src/effects/amp/AmpReverb.h`. The app's own self-test has not run with it
+  (only the plain-C++ effect checks): CI must. The demo's data has not been topped up with the amp's `reverb` setting. No switch job for it yet.
+- **The amp's Vibrato and the tremolo pedal** (30 Dec 2026; `docs/effects.md`, the three sections of that day): built, **not heard by Tom**. His
+  listening clips are in the project files, `tremolo-30-dec/`. `tools/tremolo_to_vibrato.py` (list, `--go`, `--undo`) is **not run and waits for his
+  pick**; most of his electric presets have the tremolo slower (2.4 to 2.95 a second) than the amp's circuit can go (3.1 at Speed 1), which the list
+  marks. `Gear names.txt` wants a line for `wavetrem`. The demo's data has not been topped up with the new effect and the amp's three settings.
 - **The circuit wah** (`circuitwah`, 30 Dec 2026, heard by Tom on clips and picked, Sixties): it needs a `circuitwah` line in `Gear names.txt` on the W1.
 - **The gold overdrive's lid figure**: Tom's own copy of the real artwork is `Centaur art.svg` in the project files (`gear-faces/logos/`); it goes in
   `~/Documents/GigRig/Gear logos/` on the W1 (docs/remote.md, the five pedals' faces).
+- **The FET limiter's Circuit switch** (`comp`, 30 Dec 2026, not heard by Tom): off in every saved chain, on in a compressor added new. Tom is to
+  listen to the clips (project files, `fet-comp-30-dec`) and say whether his saved chains should be moved onto it, and whether the mixer strips'
+  compressor slot should start with it on (`docs/effects.md`, "The FET limiter, from the circuit").
 - **Tom's acts were changed for him on 28 Dec 2026, on his word:** every act's channel compressors moved to Auto
   (`tools/acts_to_auto.py --go`; old files in `Acts/Before Auto`, `--undo` puts them back) and the Program EQ on the
   acoustic channel of all seven acts (old files in `Acts/Before Program EQ`). Duo Nikayla was reloaded and lost an unsaved
   acoustic Trim of +18 dB (old values kept; Tom asked whether it was meant). **The act loaded now may hold unsaved changes
   of his: never reload or save it without asking.**
 - **`Gear names.txt` on the W1** carries the real names for the screens (never in the repository): each new effect needs
-  its line there (`classicverb`, `steelplate`, `programeq`, `consoleeq`, the six delays, `spatialchorus` were added; `lampvibe`, `horseman`, `facefuzz` and `circuitwah` still need their lines, copy them from the project files' `gear-names/Gear names.txt`;
+  its line there (`classicverb`, `steelplate`, `programeq`, `consoleeq`, the six delays, `spatialchorus` were added; `lampvibe`, `horseman`, `facefuzz`, `circuitwah`, `bluescircuit` and `wavetrem` still need their lines, copy them from the project files' `gear-names/Gear names.txt`;
   the old `plate` and `room` lines are emptied). Keep a copy of the file before changing it.
 - **The app now locks about 4.2 GB** (the looper's memory doubled for stereo loops; 9.3 GB of 15.3 free, no swap). A
   feature that wants much more memory must say so first.

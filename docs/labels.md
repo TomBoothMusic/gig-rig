@@ -23,6 +23,18 @@ maker's name and model number still never go in the repository (`Gear names.txt`
 squeezed onto the copy's panel. It sits as a plain knob on a dark strip under the face (`add` in a `FACES` entry,
 `remote/gear.js`), so the face stays the original's own and the strip shows at a glance what is ours.
 
+**The compact pedals** (`bd`, `chorus`, `flanger`, `vibrato`, `tremolo`, `gate`, `eq`; 30 Dec 2026, Tom: "a much better match")
+carry the words the late-1980s boxes print. The vibrato has the original's **Rate**, **Depth** and **Rise Time** (new that day:
+how long the wobble takes to grow after the pedal is switched on, 0 to 5 s; the original goes from 0.15 to 5 s, and 0, ours, is
+the vibrato of every build before, at full depth at once). **Rate** now runs 0.5 to 15 Hz: the original's is 2 to 15, and ours
+still goes slower. **Circuit** (ours, on the strip under the face) picks the pedal worked out from its published figures, or, off,
+the first vibrato exactly as it always sounded (`docs/effects.md`, "The vibrato, from the pedal's own figures"). The original's
+**Mode** switch (Unlatch, Bypass, Latch: how its foot switch behaves) is not copied: Latch is the slot's on/off switch, Bypass is
+the slot off, and Unlatch would need a new "on while held" switch job. The noise gate has **Threshold** and **Decay** with **MIN** and **MAX** at their ends, the red
+**REDUCTION** lamp (lit while it is turning the sound down) and **CHECK/MUTE** over its foot lamp; its **Depth** (how far down it
+turns) is on the strip under the face, because the original has no such knob, and the original's **Mode** (Reduction or Mute) is
+not copied: its "off still reduces" half cannot work through the rig's on and off switch.
+
 **The gold overdrive from its circuit** (`horseman`, 29 Dec 2026; `docs/effects.md`, "The gold overdrive, from the circuit")
 has the pedal's own **Gain**, **Treble** and **Output**, 0 to 10 as its knobs are marked. Nothing of ours is on it.
 
@@ -30,9 +42,16 @@ has the pedal's own **Gain**, **Treble** and **Output**, 0 to 10 as its knobs ar
 has the pedal's own two knobs, **Fuzz** and **Volume**, 0 to 10. Nothing of ours is on it; only how the Fuzz knob is
 spread over its turn is ours (the same 3 dB of gain for each number; 0 and 10 are the pedal's own).
 
+**The blue overdrive from its circuit** (`bluescircuit`, 30 Dec 2026; `docs/effects.md`, "The blue overdrive, from the circuit")
+has the pedal's own three knobs in the panel's order, **Level**, **Tone** and **Gain**, 0 to 10. Nothing of ours is on it.
+
 **Circuit** on the green overdrive's strip (`ts`, 30 Dec 2026; `docs/effects.md`, "The green overdrive's tone stage,
 from the circuit"): a switch. On, the Tone knob works the pedal's own tone circuit; off, the tone stage of the first
 copy, which is how every saved sound has it.
+
+**Circuit** on the FET limiter's strip (`comp`, 30 Dec 2026; `docs/effects.md`, "The FET limiter, from the circuit"):
+a switch. On, the compressor is the real unit's gain reduction loop worked out from its circuit; off, the compressor of
+every build before, which is what every saved preset and song still plays. One added new starts with it on.
 
 **The photocell vibe from its circuit** (`lampvibe`, 29 Dec 2026; `docs/effects.md`, "The photocell vibe, from the circuit")
 has the unit's own **Volume** and **Intensity** (both 0 to 10, as its knobs are marked), its **Chorus / Vibrato** switch
@@ -234,6 +253,9 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Regen** | Feedback (the analog delay). |
 | **Manual** | Where the flanger's sweep sits. |
 | **Rate**, **Wave** | A modulation's speed, and the tremolo's shape. |
+| **Vibrato**, **Speed**, **Intensity** (the amp's face, 30 Dec 2026) | The amp's own tremolo, named as the amp's panel names it: its on switch (ours: the real amp has a footswitch), how fast it pulses (1 to 10, about 3 to 11 times a second) and how deep (1 = none, 10 = nearly to silence). Only on a capture drawn as the combo. |
+| **Reverb** (the amp's face, 30 Dec 2026) | The amp's own spring reverb, numbered as the amp's panel numbers it: 1 is off, 2 to 4 is the modest setting, 10 is as much reverb as guitar. Only on a capture drawn as the combo. |
+| **Rate**, **Wave**, **Depth** (the tremolo pedal, 30 Dec 2026) | The pedal's own three knobs, 0 to 10: how fast, the pulse's shape (0 a triangle, 10 a square) and how deep. **Level** on the strip under it is ours: the real pedal is a little quieter than the guitar, and Level gives that back. |
 | **Mids Q** (Channel EQ, 29 Dec 2026) | One Q for both middle bands at once, LMF and HMF together. Was "Mid Q". |
 | **LM Gain**, **HM Gain** | The Channel EQ's low-mid and high-mid boost or cut (LMF and HMF are where they sit). |
 | **Toe**, **Toe F**, **Heel** | Where a rocker pedal is now (drag the treadle up for toe), and the wah's frequency at the toe and the heel. |
@@ -515,6 +537,7 @@ Every switch's job, the looper's and the effects', in one place. The words saved
 | **Looper jobs wait for Try** | A looper change is not on the looper yet, because loops are recorded and trying it would clear them. |
 | **FX jobs as default**, **FX jobs: use default** | The effect jobs as they are now become the default's; take the song's own out so it follows the default. |
 | **Undo looper changes** | Throws away looper changes not yet tried or saved. |
+| **Vibrato** (a switch job, 30 Dec 2026) | Switches the amp's own Vibrato on and off on one chain. **On** on its tile while it pulses. In a song file: `amp vibrato`. |
 | **BASS** | SW 7's own job in every song (18 Dec 2026): mutes the guitars and brings the bass chain in. **On** on its tile while the bass plays. |
 | **Bass chain** | On the BASS page: which chain is the bass. **Auto** finds it (a chain called Bass, or with the Bass9 copy). |
 | **Pedal** | On the BASS page: the guitar the expression pedal brings back over the bass (heel nothing, toe full). **Auto** = the Electric; **None** = the pedal does nothing while the bass plays. |

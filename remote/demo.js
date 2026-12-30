@@ -374,7 +374,7 @@ GR.makeDemoRig = (data) =>
     // ---- the effects' switch rows (the Effects screen's Switches page). The captured data says what each switch
     // does in words (the Looper tab's "Effects:" line), so the demo reads the rows back out of those words.
     const actionWords = [['A/B', 0], ['chain on/off', 1], ['tap tempo', 2], ['whammy bend while held', 3], ['test take', 4], ['delay throw while held', 5],
-                         ['wah sweep while held', 6], ['next amp sound', 7], ['harmony while held', 8], ['toe switch', 9], ['pedal toe down while held', 90]];
+                         ['wah sweep while held', 6], ['next amp sound', 7], ['amp vibrato on/off', 96], ['harmony while held', 8], ['toe switch', 9], ['pedal toe down while held', 90]];
     function fxSwitchesFor (index)
     {
         const s = rig.state, p = perSong[index] || {};

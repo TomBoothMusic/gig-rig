@@ -7,6 +7,7 @@
 #include "spring/SpringReverb.h"
 #include "tapedelay/TapeDelay.h"
 #include "tremolo/Tremolo.h"
+#include "wavetrem/WaveTrem.h"
 #include "vibrato/Vibrato.h"
 #include "wah/Wah.h"
 #include "circuitwah/CircuitWah.h"
@@ -53,6 +54,7 @@
 #include "gate/NoiseGate.h"
 #include "klon/Klon.h"
 #include "horseman/Horseman.h"
+#include "bluescircuit/BluesCircuit.h"
 #include "marshall/MarshallBox.h"
 #include "mixer/MixerBlocks.h"
 #include "tubescreamer/TubeScreamer.h"
@@ -70,6 +72,7 @@ namespace gigrig::fx
 void tubeScreamerChecks (const Check&);
 void driveChecks (const std::string& id, const Check&);
 void horsemanChecks (const Check&);
+void bluesCircuitChecks (const Check&);
 void bass9Checks (const Check&);
 void chordBassChecks (const Check&);
 void noiseSnareChecks (const Check&);
@@ -83,6 +86,7 @@ void faceFuzzChecks (const Check&);
 void ampChecks (const Check&);
 void gateChecks (const Check&);
 void compChecks (const Check&);
+void compCircuitChecks (const Check&);
 void eqChecks (const Check&);
 void delayChecks (const std::string& id, const Check&);
 void tapeEchoChecks (const Check&);
@@ -94,6 +98,7 @@ void consoleEqChecks (const Check&);
 void deluxeDelayChecks (const Check&);
 void spatialChorusChecks (const Check&);
 void tremoloChecks (const Check&);
+void waveTremChecks (const Check&);
 void springChecks (const Check&);
 void modulationChecks (const std::string& id, const Check&);
 void reverbChecks (const std::string& id, const Check&);
@@ -126,6 +131,8 @@ const std::vector<EffectType>& effectTypes()
           [] { return std::make_unique<TubeScreamer>(); }, tubeScreamerChecks },
         { "bd",       "Blues Driver style",  "Drive", "Open, amp-like overdrive that cleans up with the guitar's volume (BD-2).",
           [] { return std::make_unique<BluesDriver>(); }, [] (const Check& c) { driveChecks ("bd", c); } },
+        { "bluescircuit", "Blue overdrive (circuit)", "Drive", "The blue overdrive of 1995 worked out from its circuit: two three-transistor gain stages solved every sample, lows held back before the clipping, a lift near 125 Hz after it.",
+          [] { return std::make_unique<BluesCircuit>(); }, bluesCircuitChecks },
         { "klon",     "Klon style",          "Drive", "Clean plus driven blend: a fat boost at low gain, smooth drive higher up (Centaur).",
           [] { return std::make_unique<Klon>(); }, [] (const Check& c) { driveChecks ("klon", c); }, "", true },   // retired (Tom, 30 Dec 2026: the circuit one, horseman, is better "in every circumstance"); still loads
         { "horseman", "Gold overdrive (circuit)", "Drive", "The gold transparent overdrive worked out from its circuit: clean and germanium-clipped roads summed, the Gain knob two pots on one shaft.",
@@ -139,7 +146,7 @@ const std::vector<EffectType>& effectTypes()
         { "boost",    "Clean boost",         "Drive", "Louder with a little colour, to push a drive or the amp.",
           [] { return std::make_unique<CleanBoost>(); }, {} },
         { "comp",     "1176 style compressor", "Utility", "Studio FET compressor (1176 Rev E blackface): Input pushes it harder, attack and release 1 to 7 (7 fastest), ratio 4 to All.",
-          [] { return std::make_unique<Comp1176>(); }, compChecks },
+          [] { return std::make_unique<Comp1176>(); }, [] (const Check& check) { compChecks (check); compCircuitChecks (check); } },
         { "eq",       "Graphic EQ (GE-7 style)", "Utility", "Seven sliders from 100 Hz to 6.4 kHz, up or down 15 dB, and a level: trim the lows or lift the top.",
           [] { return std::make_unique<GraphicEq>(); }, eqChecks },
         { "gate",     "Noise gate",          "Utility", "Turns the hiss and hum down when you stop playing; opens in a couple of milliseconds when you play.",
@@ -155,8 +162,10 @@ const std::vector<EffectType>& effectTypes()
         { "spring",       "Spring reverb",         "Time", "Two-spring tank like a Fender Deluxe Reverb's, with the drip. Put it after the amp.",
           [] { return std::make_unique<SpringReverb>(); }, springChecks, "Kept" },      // in the chains only (Tom, 28 Dec 2026); older acts and songs with it in a mixer slot still load
         { "tremolo",      "Tremolo",               "Modulation", "The amp's pulsing volume (the Dream calls it vibrato): speed, intensity and a smooth-to-choppy shape. After the amp.",
-          [] { return std::make_unique<Tremolo>(); }, tremoloChecks },
-        { "vibrato",      "Vibrato",               "Modulation", "True pitch vibrato (VB-2 style): only the wobbled sound comes out.",
+          [] { return std::make_unique<Tremolo>(); }, tremoloChecks, "", true },   // retired (30 Dec 2026: the amp's own Vibrato and the tremolo pedal from its circuit, wavetrem, take its place); still loads, its sound untouched
+        { "wavetrem",     "Tremolo pedal (circuit)", "Modulation", "The 1997 compact tremolo pedal built from its circuit: a triangle that Wave turns into a square, a gain cell, and the pedal's own Rate, Wave and Depth. For the acoustic, or any chain.",
+          [] { return std::make_unique<WaveTrem>(); }, waveTremChecks },
+        { "vibrato",      "Vibrato",               "Modulation", "True pitch vibrato: only the wobbled sound comes out. With Circuit on it is the compact vibrato pedal of 1982, its delay chip run by a clock the LFO moves.",
           [] { return std::make_unique<Vibrato>(); }, [] (const Check& c) { modulationChecks ("vibrato", c); } },
         { "chorus",       "Chorus",                "Modulation", "Analog-style chorus (CE-2): two swept, slightly dark copies with the dry guitar.",
           [] { return std::make_unique<Chorus>(); }, [] (const Check& c) { modulationChecks ("chorus", c); }, "Kept" },     // a mixer slot's choice for one day (27 Dec 2026); the rack chorus took its place there (Tom, 28 Dec): still loaded, not offered

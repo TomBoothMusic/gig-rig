@@ -135,7 +135,7 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
   keeping each band a fixed band-pass filter and only changing how much of it is added or
   taken away, as the GE-7's own circuit does. Use the same idea for any EQ-like effect.
 - The compressor (`src/effects/comp/`) has no look-ahead, so its latency is 0. Ids: `comp`
-  (`input`, `output`, `attack`, `release`, `ratio`, `mix`, `listencut`) and `eq` (`b100` ... `b6k4`, `level`).
+  (`input`, `output`, `attack`, `release`, `ratio`, `mix`, `listencut`, `circuit`) and `eq` (`b100` ... `b6k4`, `level`).
 
 
 ## Time effects and the song's tempo
@@ -149,8 +149,18 @@ input socket --> chain (effect 1 -> effect 2 -> ...) --> chain level --> Listen 
   pitch bend); the analog and tape delays glide the read point at most 25% off real time (a
   musical pitch bend, and it keeps the "no clicks" check happy). Their `time` setting has
   `smoothingMs` 0 because they handle it themselves.
-- Ids: `analogdelay`, `digitaldelay`, `tapedelay`, `spring`, `tremolo`, `vibrato`, `chorus`.
+- Ids: `analogdelay`, `digitaldelay`, `tapedelay`, `spring`, `tremolo` (retired 30 Dec 2026: see "The amp's Vibrato, from the
+  circuit" and "The tremolo pedal, from the circuit"), `vibrato`, `chorus`.
   Vibrato reports its shortest delay (0.5 ms) and only ever wobbles later than that.
+- **The vibrato's Rise Time** (`rise`, 30 Dec 2026, from the original's panel and specification: 150 ms to 5 s; ours 0 to
+  5 s, 0 to start): after the pedal is switched on the wobble grows from nothing to its full depth in that time, in a
+  straight line (the shape of the rise is our assumption). **0 is the vibrato of every build before, sample for sample**, and a
+  rise once grown is the vibrato without it (checks in `modulationChecks`, `EffectChecks.cpp`). The chain tells an effect it was
+  switched on through `Effect::switchedOn` (at the start of the fade-in, never at a fresh build or a song load); only the vibrato
+  uses it. The original's Mode switch (Unlatch, Bypass, Latch: how its foot switch behaves) is not copied, and Speed now reaches
+  the original's 15 Hz: see "The vibrato, from the pedal's own figures" below.
+- **The noise gate's Mode** (Reduction or Mute on the original) is not copied: in Mute mode the original's "off" still reduces,
+  which the rig's on and off switch cannot do. Its Depth (ours) is on the strip under the face.
 - Switching a slot off fades it out in 10 ms, so its delay or reverb tail stops.
 - When the whole chain changes (a song or preset loads), tails ring out instead (25 Nov 2026,
   `docs/songs.md`, "Tails ring out"). **A new delay or reverb must add
@@ -1831,6 +1841,192 @@ silence (every capacitor starts as it rests, so there is no thump at a start), t
 Starting knobs: Fuzz 10 (as most players leave it) and Volume 6, about as loud as the guitar at the level of Tom's
 takes. Ids `fuzz`, `volume`: never rename, only add at the end.
 
+## The FET limiter, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026, wants this compressor to sound just like the real unit, "as close as possible". The first copy (`comp`)
+had the original's knobs and times but not its way of working: it measured the sound going in and turned it down by a
+drawn curve. The real unit has no curve in it. **A switch, `circuit` (on screen **Circuit**, on the strip under the
+face beside Mix and SC HPF), puts the real unit's gain reduction loop in the compressor's place, worked out from its
+circuit.** **Not heard by Tom until he says so.**
+
+**Tom's sounds do not change until he throws the switch.** The compressor is in about 99 of his saved chains. The
+switch starts off in the effect, a preset or song saved before it has no line for it and so reads as off, and **off is
+the compressor of every build before, sample for sample**: a check holds it against a copy of the old sums kept in
+`CompCircuitChecks.cpp` (`asBefore`, never to be changed), over 1.3 million samples at both rates and five settings
+(the starting knobs, Tom's electric and vocal sounds, 20 to 1, all buttons in). **A compressor newly added to a chain
+starts with Circuit on**: the page's Add and the laptop's Add button make the new slot through `SlotModel::fresh`
+(`src/effects/Chain.h`), which writes `circuit=1` into the chain in so many words, so the choice is saved with it. The
+compressor slot on the mixer's channel strips was left alone (Circuit off there), so no act changes; that is Tom's to
+ask for.
+
+**What the switch puts in** (`src/effects/comp/FetLimiterCircuit.h`, plain sums; `Comp1176::runCircuit`):
+- **The divider.** The sound goes through a 27k resistor with a field-effect transistor from there to ground. The
+  transistor is a resistor that the voltage on its gate sets; half of the sound across it is fed to its gate (two
+  2.2M resistors), which cancels most of its own bending. What is left of that bending, because two resistors are
+  never quite equal, is the unit's colour: nearly all second harmonic, and more of it the harder it works.
+- **The loop.** The detector listens AFTER the transistor has turned the sound down (feedback), through two diodes
+  that are held back by a bias voltage, and charges one 0.22 uF capacitor through the Attack control (470 ohms plus a
+  25k pot). The capacitor's voltage is the transistor's gate voltage; it leaks away through the Release control (270k
+  plus a 5M pot). The whole loop is solved together at every sample, so it is as quick as the real one and never
+  overshoots.
+- **Nothing is a ratio or a knee.** The ratio buttons change how loud the detector hears the sound and how far its
+  diodes are held back. The curves, the softer bend at 4 to 1, the attack that is far quicker than its resistor and
+  capacitor alone would be, a loud hit caught sooner than a soft one, a deep squeeze that lets go slowly at first, a
+  fast Release that follows the single swings of a low note and so adds grit to it: all of that is what the loop does
+  by itself. None of it was added.
+- **All buttons in** moves the detector's bias and pulls the transistor's resting place further off, as the maker
+  describes ("the bias points change", "a lag on the attack", a ratio "between 12 and 20 to 1"). A sudden loud note
+  gets through for the first couple of thousandths of a second and is then grabbed hard, and the distortion climbs to
+  about 2% at the fastest Release.
+- **Input drives it, Output is after it.** Input sets how hard the sound hits the loop (there is no threshold knob,
+  as on the unit). The detector's tap is before Output, so Output changes the level and nothing else. After the loop:
+  the output amplifier's small second harmonic (half a percent at full level), its ceiling, and the output
+  transformer's roll-off under 20 Hz (1 dB down at 20 Hz, the manual's figure).
+- **SC HPF** works inside the loop: the detector hears the sound with its lows cut, the sound itself keeps them.
+  **Mix** blends the dry sound back as before. The meter reads the loop's own reduction.
+- With Input at 0 it starts to work at the same level as the old compressor's 4 to 1, so throwing the switch on a
+  saved sound gives about the same amount of reduction (on Tom's electric take at his knobs: 12.3 dB on average
+  against 12.1). The switch cross-fades over a fiftieth of a second and never clicks.
+
+**Where each figure comes from.**
+- *Published by the maker* (the original's manual for the finished unit's figures, the reissue's manual for the
+  drawings with their part values): the 27k and the two 2.2M; the 0.22 uF, 470 ohms + 25k, 270k + 5M; the resting
+  place of the transistor ("1 dB of loss at rest"); thresholds 1 dB apart from button to button; attack "less than
+  20 millionths of a second to 800", release 50 ms to 1.1 s for 63% of the way back; under 0.5% distortion while
+  limiting at the slowest Release; within 1 dB from 20 Hz to 20 kHz.
+- *Measured on a real unit* (a 2017 conference paper): the distortion of a 1 kHz note held 10 dB down at every place
+  of Attack and Release, at 4 to 1 and with all buttons in.
+- *Ours, and how sure:*
+  - The transistor's own figures (the middle of its data sheet). They are not heard by themselves.
+  - How big the sound is on the transistor (7.8 thousandths of a volt where 4 to 1 starts), and how unequal the two
+    2.2M resistors are (5.5%). Both were set so the model shows the measured distortion at 4 to 1. Fairly sure.
+  - Each button's detector level and bias. **These are fitted, not read from the drawing**: the resistor ladders the
+    buttons tap are published, but taking their values as they stand spread the four thresholds over 9 dB where the
+    manual has them 1 dB apart, so we do not know the levels round them well enough. Each pair is the one that gives
+    4, 8, 12 or 20 to 1 between 10 and 20 dB over the threshold. The curves are therefore the manual's own.
+  - All buttons in: three figures of ours, set to the measured distortion and the maker's "12 to 20". The least sure
+    part.
+  - The tapers of Attack and Release (even steps of time across the turn), the diodes (an ordinary small silicon
+    diode), the output amplifier's ceiling.
+- *Left out:* the input transformer's own colour, the wild swing of the real meter with all buttons in, and the
+  Attack knob's "off" click (ours has no such place).
+
+**Against the published figures** (the checks' own lines):
+
+| | The model | Published |
+|---|---|---|
+| Ratio between 10 and 20 dB over the start | 4.00, 8.00, 12.00, 19.99 | 4, 8, 12, 20 |
+| Where each button starts | 1 dB later each | 1 dB later each |
+| All buttons in | 16.5 to 1 | "between 12 and 20" |
+| Release, 63% of the way back | 59 ms at 7, 1.16 s at 1 | 50 ms to 1.1 s |
+| Attack, a note 20 dB over at 20 to 1, to within 3 dB of settled | 21 millionths of a second at 7, 219 at 1 | "less than 20 to 800" (no yardstick given) |
+| Distortion, 1 kHz held 10 dB down, 4 to 1, Release 1 / 5 / 7 | 0.152% / 0.189% / 0.228% | 0.150% / 0.170% / 0.275% (measured) |
+| The same with all buttons in | 0.22% / 0.80% / 2.02% | 0.32% / 0.65% / 2.22% (measured) |
+| Worst distortion at the slowest Release, 50 Hz to 5 kHz | 0.33% | under 0.5% |
+| 20 Hz against 1 kHz | 0.97 dB down | within 1 dB |
+
+At 48 kHz the fastest attack is 42 millionths of a second, because two samples are that long.
+
+**Checks** (`CompCircuitChecks.cpp`, 21 of them, run with the compressor's own): off against the kept copy, to the
+sample; the switch last in the list, off to start, absent from an old preset, written on by a fresh add; every line of
+the table above; the softer bend at 4 to 1; Output after the detector's tap; no overshoot at 96, 48 and 44.1 kHz; the
+timing following the playing; the low-note grit at a fast Release; the lag with all buttons in; SC HPF inside the
+loop; Mix at 0; the switch thrown while playing; full-level noise at every button; and its work, 0.5% to 0.7% of a
+block at 96 kHz / 64 at its hardest (budget 5%). The standard checks pass with the switch off and on.
+
+**Clips for Tom** are in the project files, folder `fet-comp-30-dec` (his electric take and his acoustic take: dry,
+old, Circuit at the same knobs, both at about 6 dB of reduction, all buttons in; every clip matched in level).
+
+Ids: `circuit` was added after `listencut`. Never rename, only add at the end.
+## The blue overdrive, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026, on the first blue overdrive (`bd`): the clipping was pretty good "but the tone was a bit muddy", so
+he made up for it with the EQ and the pedal's Tone, which then has to move whenever he swaps drives. He wants a drive
+he can swap in and have sound good straight away. The investigation of that day (project files,
+`drive-tone-30-dec/Drive tone report.md`) found the mud is the first copy's own and not the pedal's: the real circuit
+lets only the upper half of the guitar reach its clipping at full strength, and the first copy sent all of it in.
+
+Effect `bluescircuit` (`src/effects/bluescircuit/`, in the Add list as **Blue overdrive (circuit)**) is the blue
+overdrive pedal of 1995 worked out from its circuit. **The old `bd` is untouched** and both are offered; his presets
+and songs still load the old one. No maker's name or model number is in the new files. **Not heard by Tom until he
+says so.**
+
+**Sources.** The factory's own drawing in the pedal's service notes, read part by part; three builders' parts lists
+that repeat it; an electronics site's stage-by-stage analysis with its measurements of each stage's gain; and the
+pot makers' data sheets for the pots' tracks. Where the three lists disagreed the factory drawing was the judge:
+- the resistor at the foot of the tone network between the stages is **15k** (one list said 18k);
+- of the two treble capacitors after the second stage, the one across the 5.6k resistor is **6.8 nF** and the one to
+  ground is **5.6 nF** (two lists gave 5.6 nF for both);
+- the Tone pot's clockwise end is the end the sound arrives at: **clockwise is brighter**.
+
+**What is modelled** (in the order the sound goes through):
+- **The way in**: the input resistor and capacitors and the two 100k and the 220k resistors on the way to the first
+  stage (a `circuit::Net`, at the rig's own rate).
+- **The first gain stage**: the pedal's "op-amps" are not chips. Each is three transistors, two JFETs and a PNP, with
+  its own resistors, and each is solved as that: every resistor and capacitor of the stage and both junctions of the
+  PNP. Its gain is set by one half of the **Gain** pot (250k) over 1.5k and 0.15 uF, and that capacitor is the heart
+  of the pedal's tone: **the stage has its full gain only above about 700 Hz**. At full Gain it gives 42.5 dB at
+  2.5 kHz and 14 to 16 dB less at 100 Hz, so the low strings go into the clipping far weaker than the high ones and
+  cannot turn to mud there.
+- **Between the stages**: the fixed tone network (it takes about 17 dB away and shapes the middle) and **the four
+  diodes**, two each way to ground, which only clip when the first stage is driven hard.
+- **The second gain stage**: the same three transistors, the other half of the Gain pot over 2.2k and 1 uF, about
+  40 dB at full Gain and flat from 100 Hz to 6 kHz. Most of the pedal's overdrive is this stage and the first one
+  running out of room against their 8 V supply, which they do nearly evenly at both ends: that is why the pedal's
+  harmonics are mostly the odd ones and why it cleans up when the guitar is played softly.
+- **After it**: the treble network, the **Tone** pot (10k) and the **Level** pot (100k), all hanging on the second
+  stage's output as they do in the pedal and solved with it. Tone only works on the top, above about 1 kHz: from 0
+  to 10 it moves 5 kHz by 15 dB and 100 Hz by nothing. It never adds bass.
+- **The output amplifier** (a `circuit::Net`): flat, but for a narrow lift of 5.7 dB at 125 Hz made by one
+  transistor wired as a coil. It puts a little weight back after the clipping, where it cannot make mud.
+
+The two stages are solved exactly, every sample, by Newton's method on the transistors' voltages, with the rest of
+each stage worked down beforehand to a small table (as the round fuzz does; the sums are in `Works.h`, written so the
+checks can work the same circuit out a second way). It runs at twice the rig's rate (four times at 44.1 or 48 kHz).
+A sample costs about 7% of a block at 96 kHz / 64 on the machine where the round fuzz costs 3.8%: there are two
+stages, each as big as that whole pedal. Its budget in the checks is 14%.
+
+**Published, and ours** (the top of `Works.h` says which is which):
+- *Published* (the factory drawing, the three lists agreeing with it): every resistor, capacitor and pot value, the
+  pots' kinds (Gain and Level "A", the audio track; Tone "B", a straight track), the 8 V supply and its 4 V bias.
+- *Published* (the pot makers' data sheets): an "A" track has 15% of its resistance at half way round.
+- *Ours*: the curve of the "A" track between its ends and that point (a smooth one through it).
+- *Ours*: the transistors' own figures. The JFETs are the drawing's type at the middle of its data sheet (4 mA,
+  0.55 V to shut off); the PNP and the diodes are ordinary small silicon parts. These move where the stages rest
+  and how sharply they hit their stops, not the tone: the gains and filters are set by the resistors and capacitors
+  round them, and the checks hold those to the published figures.
+- *Ours*: the transistor after the input socket, the electronic bypass switches and the two followers at the output
+  pass the sound on as it is; the output amplifier runs out of room near its supply, gently.
+- *Ours*: the transistor inside the 125 Hz lift is taken as its slope at rest (it only ever sees a small sound).
+- Volts as every drive here: 0.5 of full scale is a volt at the guitar.
+
+**How loud, and where Level starts.** At the level the rig's input really sees (Tom's listening take turned down
+24 dB) the pedal at Gain 5, Tone 5 is as loud as the guitar with Level a little under 2, and that is where it starts:
+**Level 2, Tone 5, Gain 5** (2.9 dB over the guitar on his take). That is low on the knob, and it is the same on every
+circuit pedal: by our rule of a volt for half of full scale, the rig's guitar is a quiet guitar. It changes nothing in
+the sound; it only means Level lives in the bottom third of its turn. A rig-wide "what is a volt" setting would move
+it, for all the circuit pedals at once: not built, Tom's to ask for.
+
+**Checks** (`BluesCircuitChecks.cpp`, 20 of its own beside the 20 standard ones): a quiet sound against the circuit's
+true analog answer (the transistors' slopes at rest, both stages with everything that hangs on them, the way in and
+the output amplifier; 60 Hz to 6 kHz, every knob at its ends and middle, both rates, within 0.3 dB: it comes within
+0.11, and within 0.28 at 10 kHz); each stage's gain and where its low end starts against the published figures; the
+lift's size and place; that Tone is brighter clockwise and leaves the bass alone; the pots' tracks; where a stage
+rests (4.07 V on a 4 V bias) and how far it swings (0.1 to 7.97 V); that the solving never gives up, even on
+full-scale noise at full Gain, and that a loud chord comes out as when every sample is solved a hundred thousand
+times finer (115 dB under the sound); clean at Gain 0, driven at 10, the harmonics mostly odd. Change a part and
+the checks' own sums move with it.
+
+**Moving Tom's sounds over, when he has picked.** `tools/bd_to_circuit.py` (list first, `--go`, `--undo`; a copy of
+every file it changes is kept in "Before circuit blue overdrive") turns each `bd` in his presets and songs into
+`bluescircuit`: Gain and Tone the same numbers, Level set so the pedal is as loud as the old one was on his take. His
+saved setting (Gain 6.55, Tone 5.9, Level -11.3 dB) becomes Level 1.36, which measures within 0.2 dB of the old one.
+**It has not been run on his files, and `bd` is not retired: both wait for his ears.** The listening clips of 30 Dec
+2026 (project files, `drive-tone-30-dec/`, B1 to B10) have the two side by side at his setting, alone and into his
+break-up and clean amp captures, every clip at the same loudness.
+
+Ids `level`, `tone`, `gain` (the panel's order): never rename, only add at the end.
+
 ## The green overdrive's tone stage, from the circuit (30 December 2026)
 
 The same day. The first-batch overdrive `ts` already followed the pedal's circuit in its clipping stage (the 4.7k and
@@ -2175,6 +2371,99 @@ expects a somewhat higher ESR (room and speaker noise cannot be learned).
 The 23 November 2026 captures (Break Up, Clean, Driven) are in the project files under
 `effects/amp-captures-2026-11-23`.
 
+## The vibrato, from the pedal's own figures (30 December 2026)
+
+Tom, 30 December 2026: "really subtle vibrato sounds really good ... it would be good to make sure the vibrato sounds
+great. I think I've heard demos of the actual [pedal's] vibrato, and I do recall it sounding very good, but I don't know
+how close our emulation is to that." **Not heard by Tom until he says so.** The first vibrato was a plain wobbling
+delay with nothing of the pedal in it but the idea. `vibrato` now has a switch, **Circuit** (id `circuit`, on the strip
+under the face, added after `rise`):
+
+- **Off** is the first vibrato, **the samples of every build before** (a check against a copy of that code kept in
+  `vibrato/VibratoChecks.cpp`: never change the copy). The effect starts off, so every preset and song saved before
+  the switch reads as off: Tom's fourteen saved vibratos (0.8 to 1 Hz, Depth 14.5 to 22) sound as they did.
+- **On** is the compact vibrato pedal of 1982 as far as its published figures go. A vibrato newly added to a chain
+  says Circuit on (`SlotModel::fresh` in `Chain.cpp`, the same road as the FET limiter's switch).
+
+No maker's name or model number is in the repository; Tom's `Gear names.txt` has the real one.
+
+### What Circuit does
+
+The sound goes through a low cut and a filter, is taken sample by sample into a delay chip of 1024 stages at each
+turn of the chip's clock, comes out 512 turns of the clock later, and goes through a second filter. The pedal's sine
+LFO moves **the clock**, never the place the delay is read from. So the delay at any moment is however long the last
+512 turns took, which is not the same as a delay line read at a moving point: the pitch leans a little differently
+on the way up than on the way down, and the wobble arrives a couple of milliseconds later than the LFO. A check works
+the output again from the clock alone and holds the effect to it within 3% (it is within half a percent; a delay read
+at a moving point would be 67% out).
+
+| Figure | Value | Where it comes from |
+| --- | --- | --- |
+| Delay at rest | 4 ms | the pedal's specification |
+| Delay chip | 1024 stages, delay = stages / (2 x clock), so 128 kHz at rest | the chip maker's data sheet |
+| LFO rate | 2 to 15 Hz | the pedal's specification |
+| LFO shape | a sine wave | builders' analysis of the pedal's oscillator (a tunable sine oscillator) |
+| Rise Time | 150 ms to 5 s | the pedal's specification |
+| Rise Time's curve | a capacitor charging, 95% at the time set | **our reading** of a clone's parts (6.8 uF through 6.8 k plus a 250 k pot: three time constants are 0.14 s to 5.2 s, the specification's range) |
+| Band | 40 Hz to 17 kHz at -3 dB | the pedal's specification |
+| Noise reduction (compander) | none | two clones' parts lists: no such chip |
+| How far full Depth swings the clock | 41%, so the delay sweeps 2.8 to 6.8 ms | **ours** |
+| Clock follows the LFO in a straight line; Depth a straight-line knob | | **ours** |
+| The filters' make-up (two third-order low-passes, one first-order low cut) | | **ours**; only their sum, the band above, is published |
+
+**What is not from the circuit, and why.** The pedal's schematic is on the web only as pictures, and from this
+session we could read the pages about it but not open the pictures. So unlike the gold overdrive, the fuzz and the
+wah, this is **not** the circuit part by part: it is the pedal's published specification, its chips' data sheet and
+what builders agree about its LFO, with the gaps filled by our own choices and marked as ours (the list is at the top
+of `vibrato/VibratoCircuit.h`). Tom's rule is that a part's value is used only when sources agree, so no resistor or
+capacitor of the audio path is claimed. When someone can read the schematic, the three things to take from it are the
+filters' real parts, the parts that set how far Depth swings the clock, and the level the chip is run at.
+
+**Left out on purpose:** the chip's hiss (the specification says -92 dBm, far below the playing) and its soft bend at
+high level (the level the pedal runs its chip at is on the schematic). The clock's own whistle is 75 kHz and higher,
+above hearing and above anything the rig carries. Adding hiss to every chain on a guess is not a kindness.
+
+### The knobs, and how a saved sound maps
+
+- **Rate** (`speed`): the Hz set, in both. The knob now runs **0.5 to 15 Hz** (it stopped at 10): the pedal's own knob
+  is 2 to 15, and ours still goes slower because Tom's saved vibratos sit between 0.8 and 1 Hz, slower than the real
+  pedal can go. A saved value is the same Hz.
+- **Depth** (`depth`): 0 to 100 in both, but **the same number is about a third shallower with Circuit on** (full
+  Depth moves the delay by about 2 ms each way; the first vibrato moved it 2.5 ms each way). For the same wobble
+  multiply the old Depth by 1.5: Tom's 22 is about 33, his 14.5 about 22. (That is for the low Depths he uses; towards
+  full Depth the two come closer, a fifth apart at 100.)
+- **Rise Time** (`rise`): 0 to 5 s in both, 0 (ours) = full depth at once; the pedal's knob starts at 0.15. With Circuit
+  off the rise is a straight line, as first built; with it on, the capacitor's curve. It starts again every time the
+  slot is switched on by a switch, never at a song load.
+- **Delay:** with Circuit on the effect delays the sound by 4 ms, as the pedal does (it says so, for a Split and Join).
+  The first vibrato's shortest delay is half a millisecond.
+- Throwing the Circuit switch while playing dips the sound for 15 ms, so it does not click (a check).
+
+**How different do they sound?** At Tom's subtle, slow settings: very little, and that is the honest answer. The
+pedal's band reaches 17 kHz, so it is not darker, and a slow, shallow sine wobble is a slow, shallow sine wobble. The
+difference grows with Depth and Rate, where the clock's way of bending the pitch shows. The clips in the project
+files, `vibrato-30-dec/`, set them side by side on his electric and acoustic.
+
+### The Mode switch (Unlatch, Bypass, Latch): not built, and what it would take
+
+On the pedal, Latch is an ordinary on and off, Bypass holds the pedal off whatever the foot does, and Unlatch plays
+the vibrato only while the foot is down (with Rise Time, a wobble that swells in under a held note). In the rig,
+**Latch is the slot's own on/off switch job and Bypass is the slot switched off**: both are there already. **Unlatch
+needs a new switch job**, "this effect on while the switch is held", beside the wah, whammy, throw and harmony hold
+jobs in `EffectsRack` (`isHoldAction`, `doHold`): a new job number, a word for song files, a row on the Switches
+screen, the demo, `docs/remote.md` and checks. That is the looper-and-switches half of the app, not the effect, and
+was not built here. **The effect is ready for it:** Rise Time starts afresh at every switch-on (`Effect::switchedOn`),
+so a hold job that switches the slot on at the press and off at the release is Unlatch, rise and all. Tom's to ask for.
+
+### Checks (in `vibrato/VibratoChecks.cpp`, run with the vibrato's standard checks)
+
+Off is the first vibrato sample for sample at Tom's saved settings and three more, at 96 and 48 kHz; on and off again
+while playing finds the first vibrato exactly where it would have been; the switch does not click. On: a quiet tone
+follows the filters' true analog answer within 0.3 dB; the band is -3 dB at 40 Hz and 17 kHz; a click comes out 4 ms
+later, where the effect says; the LFO is a sine at the Hz set (0.5, 2, 5 and 15); full Depth sweeps 2.83 to 6.83 ms;
+the output is the chip's, worked again from the clock; Rise Time is 63% a third of the way and 95% at the time set, at
+150 ms, 1 s and 5 s; it uses about half a percent of a block at 96 kHz and 64 samples.
+
 ## Test main for the plain-C++ effect checks
 
 The amp checks expect a model: call `gigrig::fx::NamAmp::setModelFolder` and
@@ -2291,7 +2580,8 @@ Checked against the originals' manuals and mended where the manual gives a figur
   ratio buttons also move where it starts and how sharply it bends (`curveFor`), as the manual says the original's
   do. It gives no figures for that, so the steps are our reading of its curves, and **4 to 1 is exactly as it
   was**, because Tom's sounds use it. All buttons in is 16 to 1 (the manual: "between 12 and 20"; it was 30).
-  Left as it is: it is still a feed-forward design with a soft knee; the original is feedback.
+  That first copy is still a feed-forward design with a soft knee, where the original is feedback. **Since 30 Dec
+  2026 the switch Circuit puts the original's own feedback loop in its place: "The FET limiter, from the circuit".**
 - `la2a`: the 1966 manual's table for Limit (from where it starts: 1.7 dB down 5 dB further in, 5 dB down 10 dB
   further in, then flat, "the input increases 20 dB, the output less than 1 dB") is a bend 10 dB wide and then
   all but infinity to 1 (`kneeDb`, `limitRatio`; it was 12 dB wide and 12 to 1). Compress is the same bend and
@@ -2531,6 +2821,242 @@ figure under each knob, the amber glow of a key that is in, and the round button
 is the block's on / off.
 
 Every id above is saved in acts, presets and songs: never rename, only add at the end.
+
+## The amp's Vibrato, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026: the tremolo belongs on the amp's face, "like it should be", and it is called **Vibrato** because that is
+what the amp's own panel calls it. **Not heard by Tom in the rig until he says so.**
+
+It is part of the amp effect (`amp`, `src/effects/amp/AmpVibrato.h`, used by `NamAmp`), three settings added after every
+older one:
+
+| Setting | Id | Range | Starts at |
+| --- | --- | --- | --- |
+| **Vibrato** (a switch) | `vibrato` | off, on | off |
+| **Speed** | `speed` | 1 to 10, as the panel | 5 |
+| **Intensity** | `intensity` | 1 to 10, as the panel | 5 |
+
+**Off, or on with Intensity at 1, the amp is the amp of every build before, sample for sample** (a check, at 96 and
+48 kHz). While it is off and the light cell has gone dark the sound is not touched at all.
+
+What is built is the mid-1960s combo's own circuit, from the factory drawing's part values (a bench write-up of the same
+circuit agrees with them):
+
+- **The oscillator**: one valve whose output is fed back through a ladder of three capacitors (0.02, 0.01 and 0.01 uF)
+  and three resistors; it runs at the one speed where the ladder turns the wave upside down. The Speed pot (3 M, with
+  100 k under it) is the first of those resistors. Worked out from those parts the pulse runs from **3.1 times a second
+  at Speed 1 to 11 at Speed 10** (6.9 at 5). The checks work the ladder out a second way, node by node, and hold the two
+  to each other.
+- **The lamp**: a second valve switches a small neon lamp. The neon strikes at about 76 volts and goes out at about 58,
+  so it is either lit or dark: it is lit for about a sixth of each pulse. That is what gives this tremolo its shape, a
+  quick drop and a slower return, quite unlike a smooth wave.
+- **The light cell**: the lamp shines on a cell whose resistance falls from about 4 M in the dark to a few hundred ohms
+  in the light, quickly, and climbs back slowly (in our model: down in about a millisecond, back in about 60).
+- **Intensity**: a 50 k pot from the signal to ground with the cell from its wiper to ground. At 1 the cell is joined to
+  ground at both ends and does nothing; at 10 it pulls the signal down by about 44 dB at the bottom of each pulse.
+
+Measured on the amp: 27 pulses in four seconds at Speed 5; 44 dB deep at Intensity 10, 7.5 dB at 4.
+
+**Published:** every resistor and capacitor above, the neon's two voltages, the lamp driver's resting voltage (17 V on
+the drawing; ours settles at 17.7). **Ours** (said at the top of `AmpVibrato.h`): the valve's figures (a typical one of
+its type), how hard the oscillator swings (set so the lamp driver rests where the drawing says), the cell's speed and
+its curve of resistance against light, and the resistances the signal has before and after the pot.
+
+Three things to know:
+
+1. **It is applied after the whole capture.** In the real amp the cell sits between the preamp and the power valves, but
+   a capture is the whole amp in one piece, so the pulse is put on its output. On a clean or edge-of-break-up sound the
+   two are the same to the ear; on a hard-driven capture the real amp's power valves would clean up at the bottom of
+   each pulse and ours do not.
+2. **A reverb or delay after the amp in the chain is no longer pulsed**, as it was with the tremolo pedal at the chain's end.
+3. **Switched on, the first second is a little uneven** (the first pulse comes at once, then six or seven pulses while the
+   lamp driver settles). The real circuit does the same.
+
+Left out: the faint tick some of these amps make, and the small loss of bass with the cell lit.
+
+**It is saved with presets and songs like any other setting**, not kept per capture as the tone knobs are: a tremolo is
+part of a song's sound, and Tom's songs already carry tremolo settings.
+
+**On the face:** only a capture drawn as the combo shows the Vibrato switch and the Speed and Intensity knobs (`VIB` in
+`remote/gear.js`); the other amps never had this circuit, so their faces leave the three settings off. The settings are
+still the amp effect's, so if Vibrato is left on and the amp switch steps to another capture, it goes on pulsing with no
+knob on the screen to show it: switch it off first, or with its footswitch.
+
+**From a footswitch:** the switch job **Vibrato** (in a song file `switch 4 = Electric / amp vibrato`; pedal action 96,
+`EffectsRack::actionAmpVibrato`) flips the amp's `vibrato` setting on that chain, lights the switch's screen while it is
+on and, held, opens the amp's page. It is one new action beside the amp and drive steps, and nothing else: a switch job
+"effect on off" could not do it, because that would switch the whole amp off. A soundcheck puts it back where it stood
+like any other switch. The word and the number are on Tom's disk: never rename or renumber.
+
+## The amp's Reverb, from the circuit (30 December 2026)
+
+Tom, 30 Dec 2026: "the spring reverb could live on the amp face as well ... build the amp out like the amp, and if we end
+up putting it on the amp, we probably want to make sure we get the sound bang on". **Not heard by Tom in the rig until he
+says so.**
+
+It is part of the amp effect (`amp`, `src/effects/amp/AmpReverb.h`, used by `NamAmp`), one setting added after every
+older one:
+
+| Setting | Id | Range | Starts at |
+| --- | --- | --- | --- |
+| **Reverb** | `reverb` | 1 to 10, as the panel | 1 (off) |
+
+**At 1 the amp is the amp of every build before, sample for sample** (a check, at 96 and 48 kHz), and the springs are
+not worked on at all. Every preset and song saved before it reads as 1. It is saved with presets and songs like any other
+setting, **not** kept per capture. Only a capture drawn as the combo shows the knob (it sits where the panel has it, after
+Bass and before Speed and Intensity); the other captures' amps are other amps and get no knob (see "The other amps" below).
+
+What is built is the mid-1960s combo's own reverb, piece by piece, from the factory drawing's part values:
+
+- **The send.** The signal reaches the reverb's driver valve through a very small capacitor (500 pF into 1 M). That
+  thins the sound that goes to the springs: the guitar's lowest note is 11.8 dB down (a published analysis of the circuit
+  says 12), 100 Hz is 18.7 dB below 700 Hz. This is why the real amp's reverb never muddies the low strings.
+- **The driver and the tank's input coil.** A twin valve, both halves together, through a small transformer into the
+  tank's 8 ohm coil. What moves the springs is the coil's current, and a coil lets less current through as the note
+  rises, so the top is rolled off from about 1.1 kHz. The published figure of 28 mA through the coil at full drive
+  is the one the level is set by.
+- **The tank.** The long two-spring pan with the long decay that the amp shipped with. The maker's data sheet gives
+  the two springs **33 and 41 thousandths of a second** end to end and a decay of **2.75 to 4 seconds**; ours ring
+  3.0 seconds, and the checks hold both (a click comes out of the short spring after 32 ms and the long one after 40,
+  measured in 1 ms pieces, and again after three trips at 98 and 122).
+  The springs' own sound, the "drip" (high notes travel more slowly along a spring than low ones, so a click comes out
+  as a quick chirp), is the published model of a spring from the university papers on the subject (a long row of
+  small all-pass filters and a delay line that wanders very slightly), not the short all-pass chain of the first
+  `spring` effect. A spring carries nothing above a few thousand cycles; ours stop at 4.3 kHz.
+- **The return.** A valve brings the tank's tiny signal back up, through a .003 uF capacitor into the **Reverb pot**
+  (100 k, a straight-line pot, as the drawing has it) and a 470 k resistor into the same point the dry sound reaches
+  through 3.3 M with 10 pF across it. That mixing network is solved from its parts, so the knob has the real amp's
+  feel: most of the action is between 2 and 5.
+- **Then the Vibrato.** In the amp the reverb joins the sound before the valve the Vibrato works on, so with both on
+  the **tail pulses too**, as on the real amp (a check).
+
+**Where it sits.** The capture is the whole amp with its speaker, so the reverb is added to the capture's output and
+not inside it. In the real amp the reverb is mixed in before the power valves and the speaker, which colour it a
+little more. That is our one structural liberty and it is the same one the Vibrato takes.
+
+**How loud each number is**, measured on Tom's own dry electric take through his edge-of-break-up capture (the
+reverb against the amp alone): 2 is 19 dB under the amp, 3 is 13.5 dB under, 4 is 10 dB under, 5 is 7.6 dB under,
+7 is 4.3 dB under, 10 is about level with it. Tom's old spring settings were 12 to 24 dB under, which is **1.6 to 3.2
+on this knob**. The reverb's own sound has 12 dB less of the bottom (under 150 Hz) than the amp itself.
+
+**Published, and ours.** Published and used as they stand: every resistor and capacitor of the send, return and mix;
+the driver's 28 mA; the tank's coil (8 ohms at 1 kHz), spring times and decay range; the spring model's figures.
+**Ours, and said so at the top of `AmpReverb.h`:** the tank's output for a given drive (data sheets say 1 to 5 mV; we
+use 2.2 mV, so **the knob's strength is right only to within a few dB either way**: if Tom's ear says every number is
+too wet or too dry, that one figure moves); the decay of 3.4 s inside the published range; the 4.3 kHz top of the
+springs (the published example's; no measurement of this tank's was found); the resistances that set the coil's
+1.1 kHz corner. **Left out:** the driver valve and the tank overloading when the amp is hit very hard (the reverb
+here stays clean however hard it is driven), the springs' hum and crash when the amp is knocked, and the small
+difference between one tank and the next.
+
+**The tail.** With Reverb above 1 the amp counts as an effect with a tail: when the amp is switched off, or a song
+changes the chain, the reverb rings out as a delay's or reverb's tail does, and when a chain that was switched off
+comes back only the springs are cleared (`Effect::restartTail`), never the amp model. One cost to know: while the old
+chain rings out the old amp model runs on beside the new one for that second or two. With Reverb at 1 nothing of this
+applies and the amp behaves as before.
+
+**The cost** is small: the springs are worked out at an eighth of the rig's rate (they carry nothing above 4.3 kHz), about
+0.6% of a block at 96 kHz against the amp model's 10%.
+
+**No switch job.** The real amp's footswitch has a second button that cuts the reverb. None was built: the knob at 1
+is off, and Tom keeps it at a modest setting all night. If he wants one it is a small addition (a switch job beside
+"Vibrato").
+
+### Moving the old spring into the amp
+
+`tools/spring_to_amp_reverb.py` does for the reverb what `tools/tremolo_to_vibrato.py` does for the tremolo, with the same
+three ways to run it (a list that changes nothing, `--go`, `--undo`) and a kept copy of every file it changes, in a
+folder "Before amp reverb" beside it. **It has not been run on Tom's files and waits for his pick.**
+
+A `spring` goes into the amp's Reverb only when it comes **straight after** an amp whose capture is drawn as the combo
+(a tremolo may sit between). The knob is set so the reverb is as loud against the amp as the old one was, measured
+with both effects' own code on Tom's take. Decay, Tone and Dwell are let go (the amp has one knob; its springs ring
+about 3 seconds where Tom's old settings rang 1.2 to 2.1, so the same loudness is a longer, quieter tail). A spring
+with other effects between it and the amp **stays as it is**, because moving it would put those effects after the
+reverb where they were before it. On the copy of Tom's files of 8 Dec 2026 that means: 8 of the 16 presets with a
+spring would move (to Reverb 1.65 or 2.1), and the 8 built on his full electric chain (flanger, chorus, vibrato, vibe
+and three delays between the amp and the spring) would stay, with the five songs that set that chain's spring.
+
+### The other amps
+
+A Reverb knob goes on an amp only where the real amp had one, and only when its reverb can be built from sources.
+What the sources say about the amps Tom's other captures were taken from:
+
+- **The two-channel valve head of 1990 with a reverb knob per channel:** a real spring tank, yes, but driven and
+  recovered by transistor chips, not valves, and with a different, shorter tank. The combo's tank and valve circuit
+  would be the wrong reverb on it. To build it: its factory drawing's reverb page and the tank's type number.
+- **The four-channel valve head:** its manual says a **digital** reverb, mixed in by a valve, a level knob per
+  channel. Nothing published says what the digital reverb is, so there is nothing to copy; the classic digital or
+  the steel plate on the mixer is the honest stand-in.
+- **The British 15 watt combo:** the 1960s original had **no reverb**. Today's factory model has a spring reverb with
+  one Level knob; if Tom's captures are of that one, its tank type and drive circuit would be needed first.
+- **The bass amps and the DI box:** none.
+
+So no other face gained a knob.
+
+## The tremolo pedal, from the circuit (30 December 2026)
+
+Effect `wavetrem` (`src/effects/wavetrem/`), "Tremolo pedal (circuit)" under Modulation, for the acoustic chain or any
+other. **Not heard by Tom in the rig until he says so.** It is the well-known three-knob tremolo pedal, from its factory
+schematic (a bench write-up of the same pedal agrees with the values):
+
+| Setting | Id | Range | Starts at |
+| --- | --- | --- | --- |
+| **Rate** | `rate` | 0 to 10 | 5 |
+| **Wave** | `wave` | 0 to 10 | 5 |
+| **Depth** | `depth` | 0 to 10 | 5 |
+| **Level** (ours, on the strip under the face) | `level` | -12 to +12 dB | 0 |
+
+- **The oscillator** is the pedal's own: an integrator (56 k and 0.5 uF) and a comparator that turns it round at 3.2 and
+  7.8 volts, which makes a triangle. Rate (100 k with 10 k under it) sets how fast: **0.8 times a second at 0 to 10 at 10**.
+- **Wave** is the gain of the next stage, 0.83 to 9.2 times (12 k in, 10 k and the 100 k Wave pot round it). At 0 the
+  triangle passes whole; turned up it is made so big that the amplifier flattens its top and bottom, and by 10 it is a
+  square: on, off, on, off.
+- **Depth** (100 k) blends that wave with a steady voltage on its way to the gain cell's control pin (100 k and 0.1 uF,
+  which round the square's corners so it does not click).
+- **The gain cell** passes the guitar in proportion to that voltage. The sound's own road has the pedal's low cut at
+  about 83 Hz (0.027 uF) and is about 1 dB under the guitar at Depth 0.
+
+Two things the real pedal is known for are in the circuit and so in ours: **it is a little quieter than the guitar**
+(1 dB at Depth 0, up to 2.5 dB at the top of each pulse with Depth up), which is what Level on the strip is for, and
+**the triangle is gentle** (at Wave 0 and Depth 10 the pulse is about 8 dB deep; it only reaches silence from about Wave 7).
+
+**Published:** every resistor and capacitor named above, the comparator's two voltages, the lines the stages stand on.
+**Ours** (said at the top of `WaveTrem.h`): how far the comparator's output swings (set so the fastest Rate is 10 a
+second, the figure quoted for the pedal), how near its supply the wave stage can swing, and the small loss in the two
+buffers (set so Depth 0 is the 1 dB under that the write-up measures).
+
+Checks (39, its own and the standard ones): the speed range, Wave's gain, the number of pulses at Rate 0, 5 and 10, the
+depth at Wave 0, the silence at Wave 10, the low cut against the circuit's sum, no click at any setting, and it costs
+about 0.1% of a block.
+
+## The first tremolo is retired (30 December 2026)
+
+`tremolo` is off the Add list (`EffectType::retired`). Every preset, song and chain that names it still loads and sounds
+exactly as it did, and its line in `src/effects/Registry.cpp` stays for good.
+
+**`tools/tremolo_to_vibrato.py`** moves Tom's own files in `Documents/GigRig` once he has listened and picked. **It has
+not been run.**
+
+1. On the rig, run `python3 ~/gig-rig-code/tools/tremolo_to_vibrato.py ~/Documents/GigRig`. It lists every file it would
+   change and the settings it would write, and changes nothing.
+2. Run it again with `--go` at the end to make the changes. A copy of each file goes first into the folder
+   **Before amp vibrato** beside it.
+3. Load the song again to hear it. `--undo` puts every copy back.
+
+Where each tremolo goes: into **the amp's Vibrato** when the chain has an amp before it whose capture is drawn as the
+combo (the tremolo's slot is taken out and the amp gains Vibrato, Speed and Intensity); into **the tremolo pedal**
+everywhere else (the acoustic chain). A song's own lines follow the presets that song loads, and a switch row
+`tremolo on off` becomes `amp vibrato` or `wavetrem on off`.
+
+How the settings are matched: the same number of pulses a second, and the same depth in dB at the bottom of each pulse.
+The pedal's Wave is matched to the old Shape by how long the pulse spends between loud and quiet, and its Level is set
+to give back the pedal's own small drop. The amp has no Shape (its pulse is the lamp's), so the old Shape is let go.
+
+**One thing Tom should know before he runs it:** the amp's circuit cannot pulse slower than about 3.1 times a second,
+and most of his electric presets have the tremolo at 2.4 to 2.95. Those come out at Speed 1, a little faster than he had
+them, and the list marks each one. A chain he wants slower than that can keep the old tremolo, or have the pedal put
+after the amp by hand.
 
 ## The circuit gold overdrive and vibe in place of the first ones (30 December 2026)
 

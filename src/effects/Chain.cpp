@@ -46,6 +46,19 @@ void SlotModel::setText (const std::string& key, const std::string& value)
     texts.emplace_back (key, value);
 }
 
+SlotModel SlotModel::fresh (const std::string& type)
+{
+    SlotModel slot { type, true, {}, {} };
+
+    if (type == "comp")
+        slot.setParam ("circuit", 1.0f);
+
+    if (type == "vibrato")
+        slot.setParam ("circuit", 1.0f);
+
+    return slot;
+}
+
 std::string ChainModel::toText() const
 {
     std::ostringstream s;
@@ -496,6 +509,9 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
         const bool second = carry && (rule == Effect::SideRule::rides || rule == Effect::SideRule::follows);
         const bool ending = carry && rule == Effect::SideRule::ends;
 
+        if (s.mix == 0.0f && target == 1.0f)
+            s.fx->switchedOn();                         // the first block of its fade in (the vibrato's Rise Time starts here)
+
         // An effect that is off keeps running unheard, so switching it on never starts it from
         // cold (a cold start can thump) and the processor load is the same either way.
         if (s.mix == 1.0f && target == 1.0f)
@@ -757,7 +773,12 @@ void Chain::resetEach (const char* typeId) noexcept
         for (auto& s : live->slots)
             // By its letters, never by where the word lives: two files' copies of "@tails" are one place in memory only when the
             // linker folds them, which the memory detector's build does not (found there 18 Dec 2026: no tail was ever reset).
-            if (std::strcmp (typeId, tails) == 0 ? s->fx->hasTail() : s->fx->typeId() == typeId)    // short ids fit inside the string itself: no memory is taken
+            if (std::strcmp (typeId, tails) == 0)
+            {
+                if (s->fx->hasTail())
+                    s->fx->restartTail();
+            }
+            else if (s->fx->typeId() == typeId)    // short ids fit inside the string itself: no memory is taken
                 s->fx->reset();
 }
 

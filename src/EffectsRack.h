@@ -109,6 +109,10 @@ public:
     static constexpr int actionNextDrive = 91;      // the chain's next drive preset (Tom, 3 Dec 2026)
     static constexpr int actionPreviousDrive = 92;  // the chain's previous drive preset
     static constexpr int actionPreviousAmp = 93;    // the chain's previous amp sound (7 is the next)
+    /** The amp's own Vibrato on and off (30 Dec 2026, Tom: the tremolo is on the amp's face now, and its footswitch must still
+        work): the switch flips the setting "vibrato" of the chain's amp, as the real amp's footswitch does. A slot action
+        (10 + k) switches a whole effect, and the amp must stay on, so this is a job of its own. 94 is the BASS switch, 95 Free. */
+    static constexpr int actionAmpVibrato = 96;
     /** 10 + k: slot k on/off. Every other number at 10 or above is an action of its own. */
     static constexpr bool isSlotAction (int action) noexcept    { return action >= 10 && action < actionPedalToe; }
     PedalAssign pedalAssign (int i) const noexcept;
@@ -161,6 +165,9 @@ public:
         model in the chain's list (setAmpCycle), or in the models folder when the list is empty,
         going round to the first after the last. The amp fades from one to the other by itself.
         Returns a line for the screen ("Chain 1 amp: Dream 65 - Driven"). */
+    /** Message thread: the chain's amp's Vibrato on or off (actionAmpVibrato); -1 when the chain has no amp. */
+    int ampVibratoOn (int chain) const;
+    juce::String flipAmpVibrato (int chain);
     juce::String nextAmp (int chain, int step = 1);
     /** Message thread: the drive-stepping switches. The rack does not know the presets, so SongBook does the
         swap (SongBook::stepDrive); set once at start. step +1 next, -1 previous. */

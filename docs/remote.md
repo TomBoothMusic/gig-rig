@@ -872,7 +872,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `fx.stack` | `chain`, `name`: one more preset stacked on the chain, in front of the amp, as "Add to chain" does |
 | `fx.text` | `chain`, `slot`, `key` (`model` for the amp, `file` for a response file), `value`: a name in its folder, never a path. An amp model must be one of the state's `fxAmps` |
 | `fx.swap` | `chain`, `part` (its place in the chain's `recipe`, 0 first), `name`: swaps that preset for another. Only its effects change when the chain still matches its presets (`matches` in the state); otherwise the chain is built afresh from them, and the answer says so |
-| `fx.switches` | `rows`: up to 24 (`maxSwitchRows`) `{ sw, chain, action, bank }` (the state's `fxSwitches.rows`; `action` as in `EffectsRack::PedalAssign`, 10 + k = effect k on or off, 91 / 92 next / previous drive preset, 93 previous amp, 95 free; `bank` 2 = looper Bank 2's own row, else 0, docs/songs.md "FX switches in Bank 2"; state `fxSwitches.loopBank` is the looper's bank now). Live at once; a switch with no row is the looper's. Refused with `Not allowed: ...` when taking a switch from the looper leaves it a new way to get stuck (the looper's safety check) |
+| `fx.switches` | `rows`: up to 24 (`maxSwitchRows`) `{ sw, chain, action, bank }` (the state's `fxSwitches.rows`; `action` as in `EffectsRack::PedalAssign`, 10 + k = effect k on or off, 91 / 92 next / previous drive preset, 93 previous amp, 95 free, 96 the amp's Vibrato on or off (30 Dec 2026); `bank` 2 = looper Bank 2's own row, else 0, docs/songs.md "FX switches in Bank 2"; state `fxSwitches.loopBank` is the looper's bank now). Live at once; a switch with no row is the looper's. Refused with `Not allowed: ...` when taking a switch from the looper leaves it a new way to get stuck (the looper's safety check) |
 | `fx.keepSwitches` | `asDefault`: writes the switch rows into the loaded song's file (or the default sounds) as `switch` lines, and nothing else |
 | `fx.forgetSwitches` | Takes the loaded song's own `switch` lines out, so it follows the default's switches |
 | `mix.on` | `on` |
@@ -1065,7 +1065,25 @@ Looks only: no setting, order or sound changed. Two more typefaces ride in `remo
 - **A compact pedal** prints its name in `GearWide`; a two-word name is stepped down to the right with the model number
   tucked under its end (`gf-two`, made in `nameEl` in `remote/gear.js`), the arrows beside OUTPUT and INPUT are bold, and
   the maker's word is pressed into the rubber pad as an outline. The pad is a little shorter under a two-line name, so
-  the pedal is no taller than before.
+  the pedal is no taller than before. **Since 30 Dec 2026 the seven compact pedals use their own block instead** (below).
+- **The compact pedals, matched to photos** (30 Dec 2026, Tom: "a much better match"; the late-1980s boxes; Tom's photos
+  are never in the repository). Looks only, except the vibrato's new Rise Time (`docs/effects.md`). A fourth typeface,
+  **`GearRound`**, made by `tools/make_desk_font.py` from Urbanist (SIL Open Font Licence, `tools/fonts/`): heavier, wider,
+  with taller small letters, the round geometric lettering those boxes print. The name is fitted to the plate's width
+  (`roundName`, `roundWidth` and `roundFit` in `remote/gear.js`, measured once the font has loaded): one word centred and
+  large, two words stepped (first left, second right) with the model number in `GearWide` under the end. **The maker's
+  mark on the rubber pad** is the SVG from Tom's own `Gear logos` folder (`GR.gearLogo`, the maker's file named by his
+  `Gear names.txt`; "The makers' logos" below), drawn pressed into the rubber (`gf-emboss`); without one the pad shows the
+  maker's word as before. Knobs: a fluted skirt with a metal cap (`gk-boss` in `remote/app.css`; gold on the tremolo,
+  champagne on the overdrive, white on the flanger and gate) and printed dots at the ends of the turn (knob option `pips`,
+  given by `control()` to every big or middle compact knob with no marks of its own; a face with `noon` gets a third at
+  noon). Other new knob options any face may use: `markR` (how far out the marks are printed) and `minmax` (MIN and MAX
+  under the ends). New decos: `reduce` (a lamp lit while the face's own meter, live `fxm`, shows more than 1 dB of
+  reduction: the gate's REDUCTION) and `gescale` (the graphic EQ's +15, 0, -15 column). A face may name its foot lamp
+  (`check`, the gate's CHECK/MUTE). The rules are one block at the end of `remote/app.css` ("The compact pedals, matched
+  to photos"); inside a compact pedal's body a phone rule is `@container (max-width: 340px)`, because the body is itself a
+  container and is under 400 wide even on the board. **A setting in Hz under 10 now shows up to two decimals**
+  (`shortHz`: 0.35 Hz, not "0 Hz"; on every face), and printed Hz marks under 10 one decimal.
 - **The steel plate reverb** (28 Dec 2026) is drawn from Tom's photo of the plug-in copy's panel and brought three
   things to `remote/gear.js` that any later face may use: a third typeface in `remote/desk-font.css`, **`GearNarrow`**
   (Barlow Condensed Medium: the tall narrow lettering a studio panel is printed in, at a lighter weight than `Desk`),
@@ -1109,6 +1127,10 @@ Looks only: no setting, order or sound changed. Two more typefaces ride in `remo
     `<the face's name> art.svg` (the name on his names line for `horseman`, then ` art.svg`; read the same way as a logo, below);
     without one it is our own line drawing of a figure from the old stories (`HORSEMAN` in `remote/gear.js`), not a tracing of
     anyone's artwork. The old `klon` face is unchanged.
+- **The round fuzz from its circuit** (`facefuzz`, 30 Dec 2026) is the round fuzz's face with no strip under it: the original has two knobs.
+- **The blue overdrive from its circuit** (`bluescircuit`, 30 Dec 2026) is the first blue overdrive's face (class `f-bd`) with no strip under it: the original has three knobs.
+- **The gold overdrive** has a horseman on the left of its lid (`X ('horseman')`, `HORSEMAN` in `remote/gear.js`: our own
+  line drawing of a figure from the old stories, not a tracing of anyone's artwork), its switch and name on the right.
 - **The vibe unit, the amp-in-a-box and the amp's own panel** write their names in `GearScript` (they asked for a brush
   script that no Android tablet or Linux screen has, and fell back to plain italics there).
 

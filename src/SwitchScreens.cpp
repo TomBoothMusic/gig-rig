@@ -33,13 +33,13 @@ namespace
         { "comp", pedalRack, 0x17181b }, { "la2a", pedalRack, 0xb9bcc0 }, { "peq", pedalRack, 0x2b3440 }, { "plate", pedalRack, 0x8f979f }, { "steelplate", pedalRack, 0xe6e3d8 },
         { "room", pedalRack, 0x3a4652 }, { "harmony", pedalRack, 0x4a3a6e }, { "ir", pedalRack, 0x4f4436 }, { "body", pedalStomp, 0x8a5a2b },
         { "eq", pedalSliders, 0xc9d2d8 }, { "gate", pedalStomp, 0x6b7480 },
-        { "bd", pedalStomp, 0x2f6fd0 }, { "klon", pedalStomp, 0xb89b4a }, { "horseman", pedalStomp, 0xb89b4a }, { "ts", pedalStomp, 0x3fa35a }, { "marshall", pedalStomp, 0x26262a },
+        { "bd", pedalStomp, 0x2f6fd0 }, { "bluescircuit", pedalStomp, 0x2f6fd0 }, { "klon", pedalStomp, 0xb89b4a }, { "horseman", pedalStomp, 0xb89b4a }, { "ts", pedalStomp, 0x3fa35a }, { "marshall", pedalStomp, 0x26262a },
         { "fuzz", pedalStomp, 0xb23a2e }, { "facefuzz", pedalStomp, 0xb23a2e }, { "boost", pedalStomp, 0xe6e6e2 }, { "bass9", pedalStomp, 0x1c1c1f }, { "chordbass", pedalStomp, 0x1c1c1f }, { "noisesnare", pedalStomp, 0xcfd3d6 },
         { "hall", pedalRack, 0x1d2a44 }, { "studiodelay", pedalRack, 0x2b2d31 }, { "classicverb", pedalRack, 0xd9d4c6 }, { "dyndelay", pedalRack, 0x131416 }, { "tapeecho", pedalRack, 0x2f6a35 }, { "delayproc", pedalRack, 0x101216 }, { "drumecho", pedalRack, 0xc9a24a }, { "tubedelay", pedalRack, 0x3c4a5a }, { "spatialchorus", pedalRack, 0x0e0e10 }, { "deluxedelay", pedalStomp, 0xb9bcc0 },
         { "amp", pedalAmp, 0x20201f },
         { "wah", pedalRocker, 0x1b1b1d }, { "circuitwah", pedalRocker, 0x1b1b1d }, { "whammy", pedalRocker, 0xb3202a }, { "volume", pedalRocker, 0x5a6068 },
         { "flanger", pedalStomp, 0x7d4bc2 }, { "chorus", pedalStomp, 0x5db6e8 }, { "vibrato", pedalStomp, 0x2aa39a }, { "univibe", pedalStomp, 0x3b3f46 }, { "lampvibe", pedalStomp, 0x3b3f46 },
-        { "tremolo", pedalStomp, 0xd98a2b }, { "analogdelay", pedalStomp, 0x2d6b4f }, { "tapedelay", pedalStomp, 0xd8cfb8 }, { "digitaldelay", pedalStomp, 0xdfe6ec },
+        { "tremolo", pedalStomp, 0xd98a2b }, { "wavetrem", pedalStomp, 0xd98a2b }, { "analogdelay", pedalStomp, 0x2d6b4f }, { "tapedelay", pedalStomp, 0xd8cfb8 }, { "digitaldelay", pedalStomp, 0xdfe6ec },
         { "spring", pedalStomp, 0xa8875a },
     };
 
@@ -71,7 +71,7 @@ namespace
     }
 
     /** The effect types a chain's drive preset or delay throw can be. */
-    bool isDrive (const juce::String& t)    { return t == "ts" || t == "bd" || t == "klon" || t == "horseman" || t == "marshall" || t == "fuzz" || t == "facefuzz" || t == "boost"; }
+    bool isDrive (const juce::String& t)    { return t == "ts" || t == "bd" || t == "bluescircuit" || t == "klon" || t == "horseman" || t == "marshall" || t == "fuzz" || t == "facefuzz" || t == "boost"; }
     bool isDelay (const juce::String& t)    { return t == "analogdelay" || t == "digitaldelay" || t == "tapedelay" || t == "dyndelay" || t == "tapeecho" || t == "delayproc" || t == "drumecho" || t == "deluxedelay"; }
     bool isWah (const juce::String& t)      { return t == "wah" || t == "circuitwah"; }
 
@@ -259,6 +259,7 @@ SwitchScreens::Inputs SwitchScreens::readRig (AudioEngine& engine, PedalInput& p
                 case 5:  e.effectId = firstOf (isDelay, "digitaldelay"); break;
                 case 6:  e.effectId = firstOf (isWah, "wah"); break;
                 case 7:
+                case EffectsRack::actionAmpVibrato:
                 case EffectsRack::actionPreviousAmp:    e.effectId = "amp"; break;
                 case 8:  e.effectId = "harmony"; break;
                 case 9:
@@ -381,6 +382,7 @@ SwitchScreens::Face SwitchScreens::effectFace (int sw, const Inputs& in) const
         case 7:  return words ("Next amp", e.second, held, "next amp sound (" + chainWords + ")", gearOr ("amp"));
         case 8:  return words ("Harmony", e.second, held, "harmony while held (" + chainWords + ")", gearOr ("harmony"));
         case 9:  return words ("Toe switch", e.toggle == 1 ? "On" : "Off", e.toggle == 1, "toe switch", gearOr ("@expression"));
+        case EffectsRack::actionAmpVibrato:     return words ("Vibrato", e.toggle == 1 ? "On" : "Off", e.toggle == 1, "amp vibrato on/off (" + chainWords + ")", gearOr ("amp"));
         case EffectsRack::actionPreviousAmp:    return words ("Prev amp", e.second, held, "previous amp sound (" + chainWords + ")", gearOr ("amp"));
         case EffectsRack::actionNextDrive:      return words ("Next drive", e.second, held, "next drive preset (" + chainWords + ")", gearOr ("ts"));
         case EffectsRack::actionPreviousDrive:  return words ("Prev drive", e.second, held, "previous drive preset (" + chainWords + ")", gearOr ("ts"));

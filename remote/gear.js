@@ -43,7 +43,9 @@ const tidy = (p, v) =>
     const m = span > 200 ? 1 : span > 20 ? 10 : 100;
     return Math.round (v * m) / m;
 };
-const shortHz = (v) => v >= 1000 ? (Math.round (v / 100) / 10).toString().replace (/\.0$/, '') + 'k' : String (Math.round (v));
+// Under 10 Hz (a modulation's Rate) with up to two decimals, so 0.35 Hz is not shown as "0 Hz" (30 Dec 2026).
+const shortHz = (v) => v >= 1000 ? (Math.round (v / 100) / 10).toString().replace (/\.0$/, '') + 'k'
+                     : v < 9.995 ? String (Math.round (v * 100) / 100) : String (Math.round (v));
 const valueText = (p, v) =>
 {
     if (p.kind === 'choice' && p.choices) return p.choices[Math.round (v)] || String (v);
@@ -67,7 +69,7 @@ const autoMarks = (p, style, size) =>
     if (p.min === 0 && p.max === 1) return at ([0, 5, 10].map ((x) => x / 10), (v) => String (v * 10));
     if (p.unit === '%') return at ([0, 50, 100]);
     if (p.unit === 'dB' && p.min < 0 && p.max > 0) return at ([p.min, 0, p.max], (v) => (v > 0 ? '+' : '') + v);
-    if (isLog (p)) return at ([p.min, Math.sqrt (p.min * p.max), p.max].map ((v) => tidy (p, v)), (v) => p.unit === 'Hz' ? shortHz (v) : String (Math.round (v)));
+    if (isLog (p)) return at ([p.min, Math.sqrt (p.min * p.max), p.max].map ((v) => tidy (p, v)), (v) => p.unit === 'Hz' ? (v < 9.95 ? String (Math.round (v * 10) / 10) : shortHz (v)) : String (Math.round (v)));     // a printed figure under 10 Hz: one decimal
     return at ([p.min, p.max], (v) => String (Math.round (v * 10) / 10));
 };
 
@@ -119,15 +121,17 @@ const knob = (p, value, change, o) =>
 
     const turn = h ('div', { class: 'gk-turn gk-' + style });
     const val = h ('div', { class: 'gk-val' });
+    // o.pips: a compact pedal's way (30 Dec 2026): no scale, only a round dot of this radius at each mark, outside the knob.
     const ticks = svg ('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' },
-        (style === 'skirt' ? [] : o.step || o.stops || o.dots ? marks.map ((m) => m.f) : Array.from ({ length: 11 }, (x, i) => i / 10)).map ((f) =>
+        o.pips ? marks.map ((m) => { const a = angle (m.f) * Math.PI / 180; return svg ('circle', { class: 'gk-pip', cx: 50 + 53 * Math.sin (a), cy: 50 - 53 * Math.cos (a), r: o.pips }); }) : null,
+        (style === 'skirt' || o.pips ? [] : o.step || o.stops || o.dots ? marks.map ((m) => m.f) : Array.from ({ length: 11 }, (x, i) => i / 10)).map ((f) =>
         {
             const a = angle (f) * Math.PI / 180;
             return svg ('line', { class: 'gk-tick', x1: 50 + 35 * Math.sin (a), y1: 50 - 35 * Math.cos (a), x2: 50 + 38.5 * Math.sin (a), y2: 50 - 38.5 * Math.cos (a) });
         }),
-        marks.map ((m) =>
+        marks.filter ((m) => m.t).map ((m) =>
         {
-            const a = angle (m.f) * Math.PI / 180, r = style === 'skirt' ? 43 : 47;
+            const a = angle (m.f) * Math.PI / 180, r = o.markR || (style === 'skirt' ? 43 : 47);
             return svgText ({ class: 'gk-mark', x: 50 + r * Math.sin (a), y: 50 - r * Math.cos (a), style: 'font-size:' + fontUnits + 'px' }, m.t);
         }));
 
@@ -178,7 +182,8 @@ const knob = (p, value, change, o) =>
 
     const el = h ('div', { class: 'gk gk-size-' + size + (o.step ? ' gk-step' : '') + (o.cls ? ' ' + o.cls : '') },
         o.glyph ? h ('div', { class: 'gk-cap gk-glyph', 'aria-label': o.name || p.label }, glyph (o.glyph))
-                : h ('div', { class: 'gk-cap', text: o.print || o.name || p.label }), dial, val);     // o.print: the word on the panel, where two knobs share one ("Gain")
+                : h ('div', { class: 'gk-cap', text: o.print || o.name || p.label }), dial,
+        o.minmax ? h ('div', { class: 'gk-minmax', 'aria-hidden': 'true' }, h ('span', { text: 'MIN' }), h ('span', { text: 'MAX' })) : null, val);     // o.print: the word on the panel, where two knobs share one ("Gain")
     if (o.cap) el.style.setProperty ('--cap', o.cap);
 
     // The Adjust knob (ENC 6) and the arrow keys: 2% of the turn a click, 0.4% when fine; a rotary switch goes one choice a click.
@@ -693,6 +698,14 @@ const frame = (t) =>
             if (n.lit !== lit) { n.lit = lit; n.el.classList.toggle ('lit', lit); }
             return;
         }
+        if (n.reduce)
+        {
+            // A noise suppressor's REDUCTION lamp: lit while its own meter says it is turning the sound down by more than 1 dB.
+            const m = n.block.on && ! GR.demo ? ownMeter (n) : undefined;
+            const lit = n.block.on && (GR.demo ? Math.sin (t / 1100 + n.seed) < -0.3 : m !== undefined && m < -1);
+            if (n.lit !== lit) { n.lit = lit; n.el.classList.toggle ('lit', lit); }
+            return;
+        }
         if (n.over)
         {
             // An overload lamp: lit while the effect's own meter reads at or over its mark (0 dB), held a moment so a short peak is seen.
@@ -936,6 +949,8 @@ const satBar = (key, block, o) =>
     return bar;
 };
 
+// The settings of the amp's own Reverb and Vibrato: on the combo's face only, left off every other capture's.
+const VIB = ['reverb', 'vibrato', 'speed', 'intensity'];
 const FACES =
 {
     // ---- the studio units
@@ -949,7 +964,7 @@ const FACES =
                    K ('ratio', 'S', 'Ratio', { w: 'btns', col: true }),
                    COL (VU ('amber'), TITLE),
                    PWR ('meter')]],
-            add: [K ('mix', 'M', 'Mix'), K ('listencut', 'M', 'SC HPF')] },
+            add: [K ('mix', 'M', 'Mix'), K ('listencut', 'M', 'SC HPF'), K ('circuit', 'M', 'Circuit', { w: 'bat' })] },
     la2a: { kind: 'rack', cls: 'f-opto', knob: 'black', title: 'LEVELING AMPLIFIER', m: { k: 'rack', n: ['gain', 'reduction'], win: 'vu-mid' },
             lay: [[COL (TITLE, ROW (K ('mode', 'S', '', { w: 'bat', ends: ['Compress', 'Limit'] }), K ('gain', 'L', 'Gain', { marks: SCALE (100, 10) }))),
                    VU ('cream'),
@@ -1191,20 +1206,27 @@ const FACES =
                      [K ('key', 'S', 'Key', { w: 'lcd' }), K ('hold', 'S', 'Hold', { w: 'btns' })]] },
     // ---- the amp
     amp: { kind: 'amp', cls: 'f-blackface', knob: 'skirt', title: 'Amp', sub: 'captures', m: { k: 'amp', n: ['input', 'output'] },
-           only: (id) => id !== 'middle' && id !== 'presence', lay: [[K ('input', 'M', 'Volume'), K ('treble', 'M', 'Treble'), K ('bass', 'M', 'Bass'), K ('output', 'M', 'Master')]] },
+           only: (id) => id !== 'middle' && id !== 'presence',
+           // The amp's own Vibrato (Tom, 30 Dec 2026), the panel's last two knobs: Speed and Intensity, 1 to 10 as printed. The real
+           // amp switches it from a footswitch, so the on switch here is ours (the switch job "Vibrato" does the same from the board).
+           // Only this face has it: the other captures' amps never had this circuit (VIB below keeps it off their faces).
+           // The amp's own Reverb (Tom, 30 Dec 2026) sits where the panel has it, between Bass and Speed: 1 to 10 as printed, 1 is off.
+           // Master is ours (the real amp has none) and stays where it was.
+           lay: [[K ('input', 'M', 'Volume'), K ('treble', 'M', 'Treble'), K ('bass', 'M', 'Bass'), K ('output', 'M', 'Master'), K ('reverb', 'M', 'Reverb'),
+                  BOX ('vib', K ('vibrato', 'S', 'Vibrato', { w: 'bat', ends: ['Off', 'On'] }), K ('speed', 'M', 'Speed'), K ('intensity', 'M', 'Intensity'))]] },
     // The amp's captures drawn like the gear each was captured from (Tom, 27 Dec 2026). Which look a capture has comes from Tom's
     // file (a line "amp: words in its name = Name | small line | maker | look") or, failing that, a plain word in its name
     // (cab, DI, head). The settings are the amp's own two; only the words beside them change with the gear.
     // head: a big valve bass head (black tolex, a dark control strip with white-ruled boxes, the model's own plate on the right,
     // two rocker switches, a tall black grille with a white piping line and the maker's badge in a ruled box).
     'amp.head': { kind: 'amp', cls: 'f-bhead', knob: 'bhead', title: 'BASS', sub: 'valve head', m: { k: 'amp', n: ['input', 'output'] },
-                  only: (id) => ! ['bass', 'middle', 'treble', 'presence'].includes (id), lay: [[BOX ('ruled', K ('input', 'L', 'Gain')), BOX ('ruled', K ('output', 'L', 'Master'))]] },
+                  only: (id) => ! ['bass', 'middle', 'treble', 'presence'].concat (VIB).includes (id), lay: [[BOX ('ruled', K ('input', 'L', 'Gain')), BOX ('ruled', K ('output', 'L', 'Master'))]] },
     // di: a bass preamp and DI box (black crinkle box, gold lettering and a gold line round the controls, the name big under them).
     'amp.di': { kind: 'stomp', cls: 'f-bddi', knob: 'black', title: 'BASS DRIVER', sub: 'DI', foot: 'metal', lamp: 'red', wide: true, m: { k: 'box', n: ['output', 'input'] },
-                only: (id) => ! ['bass', 'middle', 'treble', 'presence'].includes (id), lay: [[K ('output', 'L', 'Level'), K ('input', 'L', 'Drive')]] },
+                only: (id) => ! ['bass', 'middle', 'treble', 'presence'].concat (VIB).includes (id), lay: [[K ('output', 'L', 'Level'), K ('input', 'L', 'Drive')]] },
     // fliptop: a small valve head sitting on its own tall cab (blue-black check covering, silver grille, chrome corners).
     'amp.fliptop': { kind: 'fliptop', cls: 'f-flip', knob: 'chrome', title: 'BASS', sub: 'flip top', m: { k: 'fliptop', n: ['input', 'output'] },
-                     only: (id) => ! ['bass', 'middle', 'treble', 'presence'].includes (id), lay: [[K ('input', 'M', 'Volume'), K ('output', 'M', 'Master')]] },
+                     only: (id) => ! ['bass', 'middle', 'treble', 'presence'].concat (VIB).includes (id), lay: [[K ('input', 'M', 'Volume'), K ('output', 'M', 'Master')]] },
     // topboost: a British valve combo with the bright channel (Tom, 30 Dec 2026), drawn from a photo of the real top panel:
     // a black panel with gold-ruled boxes in the unit's order (power, Master, Tremolo, Reverb, Top Boost, Normal, the inputs),
     // black chicken-head knobs, then the front: a black band with the maker's name from Tom's file and the diamond grille.
@@ -1217,7 +1239,7 @@ const FACES =
     // rockers and the model's own words (from Tom's file) beside them. Gain (how hard the capture is hit), Volume (after it) and
     // the tone knobs (Bass, Middle, Treble, Presence: the amp's EQ, 5 = the capture as it is) turn; the rest are printed (X ('fixed')).
     // dualreverb: the two-channel head with a reverb a channel; a capture is channel B (the lead channel).
-    'amp.dualreverb': { kind: 'mhead', cls: 'f-mh', knob: 'mgold', title: 'Dual Reverb', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] },
+    'amp.dualreverb': { kind: 'mhead', cls: 'f-mh', knob: 'mgold', title: 'Dual Reverb', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.includes (id),
                         lay: [[PWR ('mhpower'), X ('mhmodel'),
                                BOX ('mhsec mhopt mhdeco', X ('mhjack', 'Foot Switch'), X ('mhpush', 'Push On (Ch B)')),
                                BOX ('mhsec', X ('mht', 'Master (Ch B)'), ROW (K ('output', 'S', 'Volume'), X ('fixed', 'Reverb'))),
@@ -1227,7 +1249,7 @@ const FACES =
                                BOX ('mhsec mhopt', X ('mht', 'Preamp (Ch A)'), ROW (X ('fixed', 'Gain'))),
                                BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
     // fourchannel: the four-channel head, two rows of channels; the capture's channel (OD1, or OD2 when its name says so) turns.
-    'amp.fourchannel': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] },
+    'amp.fourchannel': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.includes (id),
                          lay: [[PWR ('mhpower'), X ('mhmodel'),
                                 BOX ('mhcol mhopt mhopt2', X ('mhbtn', 'Footswitch / MIDI Program'), X ('mhbtn', 'FX Loop')),
                                 BOX ('mhcol mhopt', BOX ('mhsec', X ('mht', 'Master'), ROW (X ('fixed', 'Master 2'), X ('fixed', 'Master 1'))), X ('mhbtn mhmid', 'Master'),
@@ -1237,7 +1259,7 @@ const FACES =
                                 BOX ('mhcol', BOX ('mhsec', X ('mht', 'OD1'), ROW (K ('output', 'S', 'Volume'), K ('bass', 'S', 'Bass'), K ('middle', 'S', 'Middle'), K ('treble', 'S', 'Treble'), K ('input', 'S', 'Gain'), X ('mhbtn', 'OD1 Mode'))), BOX ('mhsec', X ('mht', 'OD2'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'OD2 Mode')))),
                                 BOX ('mhcol mhopt mhopt2', BOX ('mhsec', X ('mht', 'Clean'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Clean Mode'))), BOX ('mhsec', X ('mht', 'Crunch'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Crunch Mode')))),
                                 BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
-    'amp.fourchannel2': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] },
+    'amp.fourchannel2': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.includes (id),
                          lay: [[PWR ('mhpower'), X ('mhmodel'),
                                 BOX ('mhcol mhopt mhopt2', X ('mhbtn', 'Footswitch / MIDI Program'), X ('mhbtn', 'FX Loop')),
                                 BOX ('mhcol mhopt', BOX ('mhsec', X ('mht', 'Master'), ROW (X ('fixed', 'Master 2'), X ('fixed', 'Master 1'))), X ('mhbtn mhmid', 'Master'),
@@ -1248,7 +1270,7 @@ const FACES =
                                 BOX ('mhcol mhopt mhopt2', BOX ('mhsec', X ('mht', 'Clean'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Clean Mode'))), BOX ('mhsec', X ('mht', 'Crunch'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Crunch Mode')))),
                                 BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
     'amp.topboost': { kind: 'topboost', cls: 'f-tb', knob: 'chicken', title: 'TOP BOOST', sub: 'valve combo', m: { k: 'amp', n: ['input', 'output'] },
-                      only: (id) => id !== 'middle' && id !== 'presence', lay: [[PWR ('tbpower'),
+                      only: (id) => ! ['middle', 'presence'].concat (VIB).includes (id), lay: [[PWR ('tbpower'),
                              BOX ('tbsec', X ('tbt', 'Master'), ROW (K ('output', 'S', 'Volume'), X ('fixed', 'Tone Cut'))),
                              BOX ('tbsec tbopt', X ('tbt', 'Tremolo'), ROW (X ('fixed', 'Depth'), X ('fixed', 'Speed'))),
                              BOX ('tbsec tbopt', X ('tbt', 'Reverb'), ROW (X ('fixed', 'Level'))),
@@ -1259,8 +1281,13 @@ const FACES =
                 lay: [[K ('presence', 'M', 'Presence'), K ('bass', 'M', 'Bass'), K ('middle', 'M', 'Middle'), K ('treble', 'M', 'Treble'), K ('gain', 'M', 'Gain'), K ('level', 'M', 'Volume')]] },
 
     // ---- the drives
-    bd: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
-          lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone')), K ('gain', 'L', 'Gain')]] },
+    // The compact pedals (redrawn 30 Dec 2026 from photos of the late-1980s boxes): knobs with only a dot at each end, the labels where
+    // the box prints them (Tone over its small knob), the name in the round lettering filling the body (roundName).
+    bd: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, noon: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
+          lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone', { cls: 'cap-top', marks: [] })), K ('gain', 'L', 'Gain')]] },
+    // The same pedal worked out from its circuit (30 Dec 2026): the same face, the pedal's own three knobs, nothing under it.
+    bluescircuit: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, noon: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
+          lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone', { cls: 'cap-top', marks: [] })), K ('gain', 'L', 'Gain')]] },
     klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
             lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')], [X ('horseman')]] },
     // The gold overdrive worked out from its circuit (29 Dec 2026), its lid laid out as the real one's (30 Dec 2026, measured from a
@@ -1301,20 +1328,35 @@ const FACES =
                          K ('stay', 'S', 'Stay', { w: 'bat' }))]] },
     noisesnare: { kind: 'stomp', cls: 'f-snare', knob: 'black', title: 'NOISE SNARE', sub: 'under muted hits', foot: 'metal', m: { k: 'box', n: ['sens', 'level'] },
                   lay: [[K ('thresh', 'S', 'Thresh'), K ('sens', 'L', 'Sens'), K ('level', 'L', 'Level')], [K ('decay', 'S', 'Decay'), K ('tone', 'S', 'Tone'), K ('gap', 'S', 'Gap'), K ('fast', 'S', 'Fast', { w: 'bat' }), K ('early', 'S', 'Early', { w: 'bat' })], [TITLE], [LED]] },
-    gate: { kind: 'compact', cls: 'f-ns', knob: 'boss', title: 'Noise Suppressor', panel: true, m: { k: 'compact' }, lay: [[K ('threshold', 'L', 'Threshold'), K ('release', 'L', 'Decay'), K ('depth', 'L', 'Depth')]] },
+    // The noise suppressor: its REDUCTION lamp lit by the gate's own meter, Threshold and Decay printed MIN and MAX. The original's third
+    // knob is its Mode (Reduction or Mute, which also changes what the pedal does while it is OFF): not copied, so its place is left as
+    // the panel's; our Depth goes on the strip.
+    gate: { kind: 'compact', cls: 'f-ns', knob: 'boss', title: 'Noise Suppressor', panel: true, check: 'CHECK/MUTE', m: { k: 'compact' },
+            lay: [[X ('reduce', 'Reduction'), K ('threshold', 'L', 'Threshold', { minmax: true }), K ('release', 'L', 'Decay', { minmax: true })]],
+            add: [K ('depth', 'M', 'Depth')] },
     body: { kind: 'stomp', cls: 'f-rez', knob: 'black', title: 'BODY', sub: 'acoustic pickup enhancer', foot: 'metal', lamp: 'amber', m: { k: 'box', n: ['body'] },
             lay: [[K ('body', 'L', 'Body')], [TITLE], [LED]],
             add: [K ('level', 'M', 'Level'), K ('phase', 'M', 'Phase', { w: 'bat', ends: ['0°', '180°'] })] },
+    // The graphic EQ: the bands' figures printed over the sliders with a slanted line down to each, the +15 / 0 / -15 scale on the left, the lamp beside Level.
     eq: { kind: 'compact', cls: 'f-ge', knob: 'boss', title: 'Equalizer', sub: 'graphic', wide: true, nocheck: true, m: { k: 'compact', sliders: ['b100', 'b200', 'b400', 'b800', 'b1k6', 'b3k2', 'b6k4', 'level'] },
-          lay: [[BOX ('slots', SL ('b100', '100'), SL ('b200', '200'), SL ('b400', '400'), SL ('b800', '800'), SL ('b1k6', '1.6k'), SL ('b3k2', '3.2k'), SL ('b6k4', '6.4k'),
+          lay: [[BOX ('slots', X ('gescale'), SL ('b100', '100'), SL ('b200', '200'), SL ('b400', '400'), SL ('b800', '800'), SL ('b1k6', '1.6k'), SL ('b3k2', '3.2k'), SL ('b6k4', '6.4k'),
                       COL (LED), SL ('level', 'Level', { cls: 'gs-level' }))]] },
     // ---- modulation
     chorus: { kind: 'compact', cls: 'f-chorus', knob: 'boss', title: 'Chorus', under: true, m: { k: 'compact', n: ['speed', 'depth'] },
               lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]],
               add: [K ('mix', 'M', 'E.Level')] },      // (a Width the chorus gains goes on the strip by itself)
-    vibrato: { kind: 'compact', cls: 'f-vib', knob: 'knurl', title: 'Vibrato', panel: true, m: { k: 'compact' }, lay: [[K ('speed', 'L', 'Rate'), K ('depth', 'L', 'Depth')]] },
-    tremolo: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', under: true, m: { k: 'compact', n: ['speed', 'shape', 'intensity'] },
-               lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('shape', 'S', 'Wave')), K ('intensity', 'L', 'Depth')]] },
+    // The vibrato's black panel: Rate, Depth and Rise Time (30 Dec 2026, the original's third knob). Its fourth, Mode (Unlatch, Bypass,
+    // Latch), is how its footswitch behaves: not copied, so the panel ends after Rise Time. Circuit (ours: the pedal from its
+    // published figures, or the first vibrato) is on the strip under it.
+    vibrato: { kind: 'compact', cls: 'f-vib', knob: 'knurl', title: 'Vibrato', panel: true, pips: 3.6, m: { k: 'compact' },
+               lay: [[K ('speed', 'M', 'Rate'), K ('depth', 'M', 'Depth'), K ('rise', 'M', 'Rise Time')]],
+               add: [K ('circuit', 'M', 'Circuit', { w: 'bat' })] },
+    tremolo: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', under: true, noon: true, m: { k: 'compact', n: ['speed', 'shape', 'intensity'] },
+               lay: [[K ('speed', 'L', 'Rate'), BOX ('low', K ('shape', 'S', 'Wave', { cls: 'cap-top', markR: 62, marks: [{ f: 0, t: '\u22c0' }, { f: 1, t: '\u2293' }] })), K ('intensity', 'L', 'Depth')]] },
+    // The tremolo pedal from its circuit (30 Dec 2026): the same box, the pedal's own three knobs; Level is ours, on the strip.
+    wavetrem: { kind: 'compact', cls: 'f-trem', knob: 'boss', title: 'Tremolo', under: true, noon: true, m: { k: 'compact', n: ['rate', 'wave', 'depth'] },
+                lay: [[K ('rate', 'L', 'Rate'), BOX ('low', K ('wave', 'S', 'Wave', { cls: 'cap-top', markR: 62, marks: [{ f: 0, t: '\u22c0' }, { f: 1, t: '\u2293' }] })), K ('depth', 'L', 'Depth')]],
+                add: [K ('level', 'M', 'Level')] },
     flanger: { kind: 'compact', cls: 'f-flanger', knob: 'boss', title: 'Flanger', panel: true, m: { k: 'compact', n: ['manual', 'depth', 'speed', 'resonance'] },
                lay: [[K ('manual', 'M', 'Manual'), K ('depth', 'M', 'Depth'), K ('speed', 'M', 'Rate'), K ('resonance', 'M', 'Res')]],
                add: [K ('mix', 'M', 'Mix')] },
@@ -1648,6 +1690,34 @@ const HORSEMAN = [
     'M114 48 C109 45 105 48 107 53 C109 58 115 58 119 55' ];
 const horseman = () => svg ('svg', { viewBox: '0 0 240 150', class: 'gf-horseman' }, HORSEMAN.map ((d) => svg ('path', { d })));
 
+// A compact pedal's name fills the same share of the box whatever its letters (30 Dec 2026, the photos: the name runs across
+// about three quarters of the body). The page measures the name in 'GearRound' once the typeface is in, and sizes it in
+// container units of the body; until then the size is a guess and the page draws itself again when the typeface arrives.
+const roundWidth = (() =>
+{
+    const cache = {};
+    let ctx = null, asked = false;
+    return (text) =>
+    {
+        if (cache[text]) return cache[text];
+        const ready = ! document.fonts || document.fonts.check ('100px GearRound');
+        if (! ready && ! asked && document.fonts) { asked = true; document.fonts.load ('100px GearRound').then (() => { Object.keys (cache).forEach ((k) => delete cache[k]); GR.render(); }, () => {}); }
+        ctx = ctx || document.createElement ('canvas').getContext ('2d');
+        ctx.font = '100px GearRound, sans-serif';
+        ctx.letterSpacing = '-2px';         // as the page draws it (-0.02em)
+        const w = ctx.measureText (text).width || 100 * text.length * 0.7;
+        if (ready) cache[text] = w;
+        return w;
+    };
+}) ();
+/** Font size (container units of the body) for a compact pedal's name: one word about 84% of the body's width, two words
+    (stepped, as the box prints them) the longer about 76%, each no taller than the photos show. */
+const roundFit = (words) =>
+{
+    const w = Math.max (...words.map (roundWidth));
+    return words.length > 1 ? Math.min (76 * 100 / w, 12.5) : Math.min (84 * 100 / w, 24);
+};
+
 const buildFace = (key, block, o, type, f) =>
 {
     const P = {};
@@ -1669,6 +1739,12 @@ const buildFace = (key, block, o, type, f) =>
                                                 show: spec.show, col: spec.col, cap: spec.cap, pick: spec.pick, ring: spec.ring, detent: spec.detent, turn: spec.turn, glyph: spec.glyph, extra: spec.extra, unit: spec.unit, mark: spec.mark,
                                                 taper: spec.taper, stops: spec.stops, dots: spec.dots, say: spec.say, order: spec.order, old: spec.old, sweep: spec.sweep,
                                                 red: spec.red, print: spec.print, dim: spec.dim ? spec.dim (val) : false };
+        // A compact pedal's knob (30 Dec 2026, the photos): no scale, a dot at each end (and one at twelve where the pedal prints it).
+        if (f.kind === 'compact' && ! spec.marks && ! spec.w && ! spec.style && (spec.s || 'M') !== 'S' && p.kind !== 'choice' && p.kind !== 'toggle')
+            Object.assign (opts, { marks: (f.noon && (spec.s || 'M') === 'L' ? [0, 0.5, 1] : [0, 1]).map ((x) => ({ f: x, t: '' })), pips: f.pips || 3.4 });
+        if (spec.minmax) opts.minmax = true;     // the noise suppressor prints MIN and MAX beside its dots
+        if (spec.pips) opts.pips = spec.pips;
+        if (spec.markR) opts.markR = spec.markR;
         if (spec.rests && spec.rests (val)) opts.cls = (opts.cls ? opts.cls + ' ' : '') + 'rests';      // a knob that does nothing as things stand (Attack while Auto is on)
         if (spec.alt && spec.alt.when (val)) { opts.name = spec.alt.n; opts.textOf = spec.alt.text; }
         if (w === 'dim' && p.choices)    return modeButtons (p, val (p.id), set (p.id), Object.assign (opts, { on, setOn }));
@@ -1702,6 +1778,22 @@ const buildFace = (key, block, o, type, f) =>
             W.brand && part !== 'name' && part !== 'b' ? h ('em', { text: W.brand }) : null, nameEl(), W.sub && part !== 'b' ? h ('small', { text: W.sub }) : null);
     };
     const lamp = () => h ('i', { class: 'gf-led' + (f.lamp ? ' ' + f.lamp : '') + (on ? ' lit' : '') });
+    /** A compact pedal's name (30 Dec 2026): round wide letters filling the body as on the box, a two-word name stepped down to
+        the right, and the model's line tucked under the end of the name in the same block. */
+    const roundName = () =>
+    {
+        const all = W.title.trim().split (/\s+/), two = all.length === 2, lines = two ? all : [all.join (' ')];
+        const b = h ('b', { class: 'gf-rname' + (two ? ' two' : ''), 'aria-label': W.title }, lines.map ((w) => h ('span', { text: w })));
+        const block = h ('div', { class: 'gf-words gf-roundwords' + (W.own ? ' own' : '') + (two ? ' two' : '') }, b, W.sub ? h ('small', { text: W.sub }) : null);
+        block.style.setProperty ('--fit', roundFit (lines).toFixed (2) + 'cqi');
+        return block;
+    };
+    /** The rubber pad: the maker's logo pressed into it where Tom's folder has one (Gear logos, by the maker's line), else the word. */
+    const rubber = () =>
+    {
+        const logo = W.brand ? GR.gearLogo (W.brand, 'gf-emboss') : null;
+        return h ('span', { class: 'gf-rubber' + (logo ? ' has-logo' : '') }, logo || (W.brand || ''));
+    };
 
     /** The in/out switch, drawn the way that gear has it. */
     const power = (how, text) =>
@@ -1798,6 +1890,13 @@ const buildFace = (key, block, o, type, f) =>
             const el = h ('div', { class: 'gx gx-dlxover', text: n.text || '' }), fx = /^fx(\d+)\.(\d+)/.exec (key), mfx = /^mfx(\d+)\./.exec (key);
             if (fx || mfx) { needles.set (key + '.over', { over: true, el, block, chain: fx ? Number (fx[1]) : -1, slot: fx ? Number (fx[2]) : -1, mixfx: mfx ? Number (mfx[1]) : -1, seen: performance.now() }); startNeedles(); }
             return el;
+        }
+        if (n.deco === 'gescale') return h ('div', { class: 'gx gx-gescale', 'aria-hidden': 'true' }, h ('span', { text: '+15' }), h ('span', { text: '0' }), h ('span', { text: '-15' }));
+        if (n.deco === 'reduce')       // the noise suppressor's REDUCTION lamp: lit while it is turning the sound down (its own meter)
+        {
+            const el = h ('i', { class: 'gf-led' }), fx = /^fx(\d+)\.(\d+)/.exec (key);
+            if (fx) { needles.set (key + '.reduce', { reduce: true, el, block, chain: Number (fx[1]), slot: Number (fx[2]), mixfx: -1, seed: needles.size, seen: performance.now() }); startNeedles(); }
+            return h ('div', { class: 'gx gx-reduce' }, el, h ('span', { text: n.text || '' }));
         }
         if (n.deco === 'act')          // the source enhancer's Active lamp: lit while its detector reads over Threshold
         {
@@ -1908,12 +2007,12 @@ const buildFace = (key, block, o, type, f) =>
         // knobs, then the wider body with the name and the big rubber pad the foot presses, its thumb screw under it.
         face = h ('div', { class: 'gf gf-compact ' + f.cls + (f.wide ? ' wide' : '') + (f.under ? ' cap-under' : '') + (f.panel ? ' top-panel' : '') + state },
             h ('div', { class: 'gf-deck' }, h ('div', { class: 'gf-deck-in' },
-                f.nocheck ? null : h ('div', { class: 'gf-check' }, h ('span', { text: 'CHECK' }), lamp()), h ('div', { class: 'gf-rows' }, rowEls))),
+                f.nocheck ? null : h ('div', { class: 'gf-check' }, h ('span', { text: f.check || 'CHECK' }), lamp()), h ('div', { class: 'gf-rows' }, rowEls))),
             h ('div', { class: 'gf-body' },
                 h ('i', { class: 'gf-hinge l' }), h ('i', { class: 'gf-hinge r' }),
                 h ('div', { class: 'gf-io' }, h ('span', {}, h ('i', { text: '\u2190' }), 'OUTPUT'), h ('span', {}, 'INPUT', h ('i', { text: '\u2190' }))),
-                h ('div', { class: 'gf-band' }, words()),
-                sw ('gf-plate', [h ('span', { class: 'gf-rubber', text: W.brand || '' })]),
+                h ('div', { class: 'gf-band' }, roundName()),
+                sw ('gf-plate', [rubber()]),
                 h ('div', { class: 'gf-under' }, h ('i', { class: 'gf-thumb' }), foot)));
     }
     else

@@ -793,6 +793,8 @@ p.circle(40, 54, 5, 0x2a2a2c)
 p.knob(28, 96, 11, 0xe9e04a, 0, pointer=0x111111)
 p.knob(28, 124, 10, BLACK, 0, pointer=0xf2f2f2)
 p.rect(25, 136, 6, 12, 2, 0x1c1c1c)
+compact("wavetrem", "Tremolo pedal (circuit): the same teal compact pedal, three cream knobs", 0x1f9e90, [-30, 0, 40], cap=0xe9dfbf, skirt=0x111111)
+compact("bluescircuit", "Blue overdrive (circuit): the same blue compact pedal, three cream knobs", 0x2f6fd0, [-75, 0, 0], cap=0xe9dfbf, skirt=0x111111)
 
 
 def main():

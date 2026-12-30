@@ -3513,6 +3513,133 @@ div.gx-tbtog span:first-child { display: none; }
 /* on a short screen (the board's own, a tablet on its side) the long pedal is kept to the height there is: its strip stays in sight */
 @media (max-height: 820px) { .gf.gf-wahtop { width: min(100%, 240px, 30vh); } }
 @media (max-height: 700px) { .gf.gf-wahtop { width: min(100%, 240px, 22vh); } }
+/* the amp's own Vibrato: its switch and two knobs in a ruled box at the panel's end; on a narrow screen the box drops under the other knobs */
+.f-blackface .gl-vib { display: flex; align-items: flex-end; flex: 0 0 auto; gap: 4px clamp(8px, 1.8cqi, 18px); padding: 4px 0 2px clamp(8px, 1.8cqi, 18px); border-left: 1px solid #f6f4ee55; }
+.f-blackface .gl-vib .gk, .f-blackface .gf-panel .gf-row > .gk { flex: 0 0 auto; }
+/* seven knobs and a switch fill the panel's width, as on the amp; its name and the lamp go on a line under them */
+.f-blackface .gf-panel { flex-wrap: wrap; justify-content: space-around; row-gap: 6px; } .f-blackface .gf-panel .gf-rows { flex: 1 1 100%; }
+@container (min-width: 621px) { .f-blackface .gf-panel .gf-row { gap: 4px clamp(8px, 2cqi, 22px); } .f-blackface .gk-size-M .gk-dial { --d: clamp(50px, 6.5cqi, 78px); } }
+@container (max-width: 620px) { .f-blackface .gf-panel .gf-row { flex-wrap: wrap; justify-content: center; } .f-blackface .gl-vib { border-left: 0; border-top: 1px solid #f6f4ee55; } }
+/* ---- The compact pedals, matched to photos of the late-1980s boxes (30 Dec 2026, Tom: "a much better match"). Looks only.
+   The name in 'GearRound' (tools/make_desk_font.py) sized by the page to fill the body as the box's does (roundFit in gear.js,
+   --fit in container units of the body), the model's line tucked under its end; big bold labels; knobs with a black fluted
+   skirt and a spun metal cap, and only a dot at each end of their turn; the maker's logo pressed into the pad when Tom's
+   Gear logos folder has it. Kept in classes shared by every compact face, so a copy of a face's entry picks it all up. */
+.gf-compact .gf-body { container-type: inline-size; padding: 10px 16px 2px; gap: 2px; }
+.gf-compact .gf-deck { padding: 6px 10px 10px; border-radius: 16px 16px 0 0; }
+.gf-compact .gf-check { font: 700 12px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .02em; gap: 4px; }
+.gf-compact .gf-check .gf-led { width: 11px; height: 11px; }
+.gf-compact .gk-cap { font: 700 18px/1.05 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .01em; }
+.gf-compact .gk-val { font-size: 11px; opacity: .8; min-height: 13px; }
+.gf-compact .gk-size-L .gk-dial { --d: 100px; margin: 6px 6px 10px; } .gf-compact .gk-size-M .gk-dial { --d: 72px; margin: 5px 5px 9px; }
+.gf-compact .gf-deck .gf-row { flex-wrap: nowrap; gap: 4px 6px; }
+.gf-compact .gk-pip { fill: var(--ink); }
+.gf-compact .gk-cap + .gk-dial { margin-top: 10px; }
+.cap-under .gk.cap-top > .gk-cap { order: 0; } .cap-under .gk.cap-top > .gk-val { order: 3; }
+.gk-minmax { display: flex; justify-content: space-between; width: calc(var(--d, 108px) * 0.9); margin-top: -8px; font: 700 9.5px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); }
+.gf-compact .gk-size-L:has(.gk-minmax) .gk-minmax { width: 98px; }
+/* the knob: a black fluted skirt on a wider foot, a spun metal cap, the white line on the skirt */
+.gf-compact .gk-boss { inset: 9%; background: radial-gradient(circle closest-side, #0000 0 79%, #1c1c1c 80%, #050505 97%, #0000 100%),
+                                     repeating-conic-gradient(from 8deg, #0a0a0a 0 13deg, #1e1e1e 18deg, #0a0a0a 23deg 36deg);
+                       box-shadow: 0 4px 7px #000b, 0 0 0 1px #000; }
+.gf-compact .gk-boss::before { inset: 21%; background: radial-gradient(circle, #ffffff1c 0 30%, #0000 31%),
+                                    conic-gradient(from 25deg, #f1f1ef, #a5a5a2 11%, #fbfbf9 24%, #8d8d8a 38%, #e8e8e5 52%, #9b9b98 66%, #f7f7f5 80%, #a8a8a5 90%, #f1f1ef);
+                               box-shadow: 0 0 0 1.5px #000, inset 0 0 0 1px #ffffff66; }
+.gf-compact .gk-boss::after { top: 4%; height: 17%; width: 3px; margin-left: -1.5px; background: #f4f4f4; border-radius: 1px; }
+.gf-compact.f-bd .gk-boss::before { background: radial-gradient(circle, #ffffff1c 0 30%, #0000 31%), conic-gradient(from 25deg, #f6efdc, #b3a786 11%, #fffaec 24%, #9d9172 38%, #efe5cb 52%, #a99d7e 66%, #fbf4e2 80%, #b0a483 90%, #f6efdc); }
+.gf-compact.f-trem .gk-boss::before { background: radial-gradient(circle, #fff3 0 30%, #0000 31%), conic-gradient(from 25deg, #f0d79a, #a8823c 11%, #fbe8b4 24%, #8f6c2c 38%, #e9c97f 52%, #9b7834 66%, #f6dea2 80%, #a57f39 90%, #f0d79a); }
+/* white plastic caps (the flanger, the noise suppressor) */
+.gf-compact.f-flanger .gk-boss::before, .gf-compact.f-ns .gk-boss::before { inset: 15%; background: radial-gradient(circle at 42% 32%, #ffffff, #e9e9e7 55%, #c9c9c6); }
+.gf-compact.f-flanger .gk-boss::after, .gf-compact.f-ns .gk-boss::after { top: 15%; height: 26%; width: 3px; margin-left: -1.5px; background: #111; }
+/* the vibrato's small knurled knobs, orange line */
+.gf-compact .gk-knurl { inset: 12%; }
+.gf-compact .gk-knurl::after { top: 2%; height: 30%; width: 4px; margin-left: -2px; background: #ff5a1a; }
+/* the body's words */
+.gf-compact .gf-io { font: 700 17px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0; padding: 2px 0 0; }
+.gf-compact .gf-io i { font-size: 24px; line-height: 14px; margin-top: -2px; }
+.gf-compact .gf-band { padding: 0; margin: 2px 0 0; }
+.gf-band .gf-roundwords { display: flex; flex-direction: column; align-items: flex-end; width: auto; margin: 0 auto; gap: 0; }
+.gf-band .gf-roundwords b.gf-rname { font: 400 var(--fit, 16cqi)/.9 'GearRound', "Avenir Next", "Century Gothic", sans-serif; letter-spacing: -.02em; -webkit-text-stroke: 0;
+                                     text-transform: none; white-space: nowrap; margin: 0; text-align: left; display: block; }
+.gf-band .gf-roundwords.two { width: 82cqi; } .gf-band .gf-roundwords b.gf-rname.two { display: flex; flex-direction: column; align-self: stretch; line-height: .92; }
+.gf-band .gf-roundwords b.gf-rname.two span:first-child { align-self: flex-start; } .gf-band .gf-roundwords b.gf-rname.two span:last-child { align-self: flex-end; margin: 0; }
+.gf-band .gf-roundwords small { font: 400 7.6cqi/1 'GearWide', "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: -.01em; -webkit-text-stroke: .045em currentColor;
+                                margin: .12em 0 0; text-align: right; text-transform: none; color: var(--ink); }
+.gf-compact .gf-plate { height: auto; aspect-ratio: 1.95; margin: 8px 6px 0; }
+.gf-compact.wide .gf-plate { height: auto; aspect-ratio: 2.3; }
+.gf-compact:has(.gf-two) .gf-plate, .gf-compact:has(.gf-round.two) .gf-plate { height: auto; }
+.gf-rubber.has-logo { padding: 10% 12% 0; text-shadow: none; -webkit-text-stroke: 0; }
+.gf-rubber .gf-emboss { width: 100%; height: auto; fill: #1b1b1c; stroke: #3a3a3d; stroke-width: 1.6; paint-order: stroke;
+                        filter: drop-shadow(0 -1px 0 #000) drop-shadow(0 1.5px 0 #ffffff2e); }
+/* the noise suppressor's REDUCTION lamp, on the panel's left */
+.gx-reduce { display: flex; flex-direction: column; align-items: center; gap: 22px; align-self: center; margin: 14px 2px 0; font: 700 11px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .01em; color: var(--ink); }
+.gx-reduce .gf-led { width: 11px; height: 11px; }
+.gx-reduce span { position: relative; } .gx-reduce span::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 1.5px; height: 18px; margin: 0 0 2px -0.75px; background: var(--ink); opacity: .85; }
+/* the black panels: labels over the knobs in white, as printed */
+.gf-compact.top-panel .gf-deck-in { padding: 6px 8px 6px; border-radius: 5px; }
+.gf-compact.top-panel .gk-cap { font-size: 15px; color: #f4f4f4; }
+.gf-compact.f-vib .gk-cap { font-size: 15px; } .gf-compact.f-vib .gk-pip { fill: #f4f4f4; }
+.gf-compact.f-flanger .gk-cap { font-size: 13px; letter-spacing: 0; } .gf-compact.f-flanger .gk-size-M .gk-dial { --d: 70px; margin: 2px 1px 4px; }
+.gf-compact .gk-size-S .gk-dial { --d: 58px; }
+.gf-compact.f-trem .gk-mark { font-size: 15px; font-weight: 700; fill: var(--ink); }
+/* an upright phone: the same, a size down */
+@container (max-width: 399.9px) {
+    .gf-compact .gk-cap { font-size: 13px; } .gf-compact.top-panel .gk-cap, .gf-compact.f-vib .gk-cap { font-size: 11px; } .gf-compact.f-flanger .gk-cap { font-size: 10px; }
+    .gf-compact .gk-size-L .gk-dial { --d: min(108px, 26cqi); margin: 4px 2px 9px; } .gf-compact .gk-size-M .gk-dial { --d: min(76px, 19cqi); margin: 2px 1px 4px; }
+    .gf-compact.f-flanger .gk-size-M .gk-dial { --d: min(70px, 18cqi); } .gf-compact .gk-size-S .gk-dial { --d: min(58px, 15cqi); }
+    .gf-compact.top-panel .gk-size-L .gk-dial { --d: min(100px, 23cqi); }
+    .gk-minmax { font-size: 8px; } .gf-compact .gk-size-L:has(.gk-minmax) .gk-minmax { width: 21cqi; }
+    .gx-reduce { font-size: 8.5px; gap: 16px; } .gx-reduce span::before { height: 13px; }
+    .gf-compact .gf-plate, .gf-compact.wide .gf-plate { height: auto; }
+}
+/* (30 Dec 2026, second look) */
+.gf-compact .gf-deck { margin: 0 4.5% -1px; }
+.gf-compact.top-panel .gf-deck { padding: 5px 6px 7px; }
+.gx-reduce span { text-transform: uppercase; }
+.gf-rubber .gf-emboss { stroke: #48484c; filter: drop-shadow(0 -1px 0 #000) drop-shadow(0 1.5px 0 #ffffff3a); }
+.gf-compact.f-bd .gl-low, .gf-compact.f-trem .gl-low { margin-top: 26px; }
+/* the graphic EQ: figures on top in white, the slanted line, the scale, the value small at the foot */
+.f-ge .gl-slots .gs > .gk-cap { order: -1; position: relative; text-transform: none; font: 700 14px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0; color: #f4f4f4; padding-bottom: 7px; }
+.f-ge .gl-slots .gs > .gk-cap { overflow: visible; }
+.f-ge .gl-slots .gs > .gk-cap::before { content: ""; position: absolute; left: 0; right: 7px; bottom: 4px; border-top: 1.5px solid #f4f4f4; }
+.f-ge .gl-slots .gs > .gk-cap::after { content: ""; position: absolute; right: 2px; bottom: -1px; width: 7px; border-top: 1.5px solid #f4f4f4; transform: rotate(40deg); transform-origin: 0 0; }
+.f-ge .gl-slots .gs > .gk-val { order: 3; font-size: 9.5px; opacity: .7; min-height: 11px; }
+.gx-gescale { display: flex; flex-direction: column; justify-content: space-between; align-self: stretch; padding: 30px 0 24px; font: 700 11px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #f4f4f4; text-align: right; }
+.f-ge .gl-slots .gl-col { padding-top: 0; }
+@container (max-width: 399.9px) { .f-ge .gl-slots .gs > .gk-cap { font-size: 9.5px; padding-bottom: 5px; } .gx-gescale { font-size: 8px; padding: 22px 0 18px; } }
+.gf-compact .gf-band { margin-top: 2.2cqi; }
+.gf-compact.wide .gf-roundwords b.gf-rname { font-size: min(var(--fit), 15.5cqi); }
+@container (max-width: 399.9px) { .gk-minmax { margin-top: -1px; } }
+/* (30 Dec 2026, third look, side by side with the photos) */
+.gf-compact .gf-io { font-size: 21px; } .gf-compact .gf-io i { font-size: 30px; line-height: 16px; } .gf-compact .gf-io span { gap: 4px; }
+.gf-band .gf-roundwords small { font-size: 9.4cqi; }
+.gf-compact .gk-size-L .gk-dial { --d: 112px; margin: 6px 4px 10px; }
+.gf-compact.f-trem .gk-size-S .gk-dial { --d: 76px; }
+.gf-rubber.has-logo { padding: 9% 9% 0; }
+@container (max-width: 399.9px) {
+    .gf-compact .gk-size-L .gk-dial { --d: min(112px, 26cqi); margin: 4px 2px 9px; } .gf-compact.f-trem .gk-size-S .gk-dial { --d: min(76px, 18cqi); } }
+.gf-band .gf-roundwords small { font-size: 8.6cqi; }
+.gf-compact.f-ns .gk-size-L .gk-dial { --d: 88px; } .gf-compact.f-ns .gk-size-L:has(.gk-minmax) .gk-minmax { width: 84px; }
+.gf-compact.f-flanger .gk-size-M .gk-dial { --d: 76px; margin: 2px 0 4px; } .gf-compact.f-flanger .gf-deck .gf-row { gap: 4px 2px; }
+.gf-compact { --plate: #232325; }
+.gf-rubber .gf-emboss { fill: #262628; stroke: none; filter: drop-shadow(0 -1px 0 #ffffff2a) drop-shadow(0 1.5px 1px #000); }
+@container (max-width: 399.9px) { .gf-compact.f-ns .gk-size-L .gk-dial { --d: min(88px, 21cqi); } .gf-compact.f-ns .gk-size-L:has(.gk-minmax) .gk-minmax { width: 20cqi; }
+    .gf-compact.f-flanger .gk-size-M .gk-dial { --d: min(76px, 18cqi); } }
+.gf-compact.f-flanger .gk-size-M .gk-dial { --d: 70px; margin: 2px 2px 4px; } .gf-compact.f-flanger .gf-deck .gf-row { gap: 4px 6px; }
+.gf-compact.f-flanger .gk-cap + .gk-dial { margin-top: 12px; }
+@container (max-width: 399.9px) { .gf-compact.f-flanger .gk-size-M .gk-dial { --d: min(70px, 16cqi); margin: 2px 1px 4px; } .gf-compact.f-flanger .gf-deck .gf-row { gap: 4px 3px; } }
+/* inside the body the nearest container is the body itself (its own width less its padding: 368 points on a full-size pedal) */
+@container (max-width: 340px) { .gf-compact .gf-io { font-size: 14px; } .gf-compact .gf-io i { font-size: 20px; line-height: 12px; } }
+.gf-compact.f-bd .gk-size-M .gk-dial { --d: 84px; } .gf-compact.f-bd .gl-low { margin-top: 58px; }
+.gf-compact.f-bd .gk.cap-top .gk-cap + .gk-dial { margin-top: 4px; }
+@container (max-width: 399.9px) { .gf-compact.f-bd .gk-size-M .gk-dial { --d: min(84px, 20cqi); } .gf-compact.f-bd .gl-low { margin-top: 13cqi; } }
+.gf-compact.f-bd .gl-low { margin-top: 84px; }
+@container (max-width: 399.9px) { .gf-compact.f-bd .gl-low { margin-top: 19cqi; } }
+/* the small pictures on the pedalboard: the same round lettering */
+.gm-compact .gm-name { font-family: 'GearRound', "Helvetica Neue", Arial, sans-serif; font-weight: 400; letter-spacing: -.02em; }
+.gf-compact.f-bd .gf-deck .gf-row, .gf-compact.f-trem .gf-deck .gf-row { align-items: flex-start; }
+.gf-compact.f-bd .gl-low { margin-top: 58px; } .gf-compact.f-trem .gl-low { margin-top: 52px; }
+@container (max-width: 399.9px) { .gf-compact.f-bd .gl-low { margin-top: 13cqi; } .gf-compact.f-trem .gl-low { margin-top: 12cqi; } }
 /* ---- The de-esser module (30 Dec 2026), drawn from the original's photo: a tall black brushed panel 38 by 133 mm, every size
    below in millimetres of it (--u), so it keeps the real panel's shape and fits the board's screen. ---- */
 .gf-module { background: none; }
