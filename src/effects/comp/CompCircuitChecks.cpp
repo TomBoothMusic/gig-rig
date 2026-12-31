@@ -234,8 +234,13 @@ void compCircuitChecks (const Check& check)
         const auto again = ChainModel::fromText (ChainModel { { added } }.toText());
         check (old.slots.size() == 1 && old.slots[0].param ("circuit", -1.0f) < 0.0f && at >= 0 && fresh.getParam (at) < 0.5f && last
                    && added.on && added.param ("circuit", 0.0f) > 0.5f && again.slots.size() == 1 && again.slots[0].param ("circuit", 0.0f) > 0.5f
+                   && added.param ("input", 0.0f) == 4.4f && added.param ("output", 0.0f) == -3.75f && added.param ("attack", 0.0f) == 2.55f
+                   && added.param ("release", 0.0f) == 5.0f && added.param ("ratio", -1.0f) == 0.0f && added.param ("mix", 0.0f) == 82.7f
+                   && std::abs (again.slots[0].param ("output", 0.0f) + 3.75f) < 0.002f && std::abs (again.slots[0].param ("mix", 0.0f) - 82.7f) < 0.002f
+                   && fresh.getParam (fresh.paramIndex ("input")) == 0.0f && fresh.getParam (fresh.paramIndex ("output")) == 0.0f
+                   && fresh.getParam (fresh.paramIndex ("attack")) == 3.0f && fresh.getParam (fresh.paramIndex ("mix")) == 100.0f
                    && SlotModel::fresh ("gate").params.empty(),       // (an effect with nothing to say; until 31 Dec 2026 this named a drive, which now gets its bypass level)
-               "comp: Circuit starts off in the effect, is the last setting in the list, and a preset saved before it has no line for it, so every saved sound keeps the old compressor; one added to a chain by hand says Circuit on, and keeps saying so when saved and read back");
+               "comp: Circuit starts off in the effect, is the last setting in the list, and a preset saved before it has no line for it, so every saved sound keeps the old compressor and the effect's own starting knobs are as they were; one added to a chain by hand says Circuit on at Tom's setting (Input 4.4, Attack 2.55, Release 5, Ratio 4, Mix 82.7, Output -3.75: as loud as switched off), and keeps saying so when saved and read back");
     }
 
     // ---- On: under the threshold it passes at its own level ----

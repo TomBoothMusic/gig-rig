@@ -619,7 +619,10 @@ resistors, solved together every sample), so ratio, bend, timing that follows th
 checks to the manual's figures and a paper's measured distortion (`CompCircuitChecks.cpp`). **Off, how the effect starts and how every preset and song saved
 before it reads, is the compressor of every build before, sample for sample** (a check against `asBefore` there, a kept copy of the old sums: never change
 it). **A compressor newly added to a chain says Circuit on** (`SlotModel::fresh`, used by the page's Add and the laptop's Add button: a later effect with
-such a switch goes there too); the mixer strips' `comp` slot was left off. Each button's detector level and bias are fitted to the manual's curves, not
+such a switch goes there too) **at Tom's pick (31 Dec 2026): Input 4.4, Ratio 4, Attack 2.55, Release 5, Mix 82.7 and
+Output -3.75, as loud switched on as off** (measured as the drives' bypass levels were; the effect's own starts are untouched, a check);
+the mixer strips' `comp` slot was left off. `tools/comp_to_circuit.py` (list, `--go`, `--undo`) switches Circuit on in Tom's presets and
+songs with Output moved to keep each as loud as it was (never the mixer's strips) and is **not run until Tom says so**. Each button's detector level and bias are fitted to the manual's curves, not
 read from the drawing, and all buttons in is the least sure part: the header says which figures are published, measured or ours. No maker's name or model
 number in its files. Ids: never rename, only add at the end.
 
@@ -832,8 +835,8 @@ the compact vibrato pedal of 1982 from its specification and its chip's data she
 sample comes out 512 turns of the clock after it went in; 4 ms at rest), the 40 Hz to 17 kHz band, Rise Time as a capacitor's curve. **Not the
 circuit part by part** (the schematic could not be read; `vibrato/VibratoCircuit.h` says which figures are published and which are ours: mend
 them when someone can read it). **Off, how it starts and how every preset and song saved before it reads, is the vibrato of every build
-before, sample for sample** (a check against a kept copy in `VibratoChecks.cpp`: never change it); a vibrato newly added says Circuit on, Speed 3 Hz, Depth 15, just audible
-(`SlotModel::fresh`; Tom 31 Dec 2026, a first guess until he picks from the ladder). `speed` now runs 0.5 to 15 Hz (the pedal's 2 to 15; Tom's saved ones are under 1 Hz), a saved value the same Hz; the
+before, sample for sample** (a check against a kept copy in `VibratoChecks.cpp`: never change it); a vibrato newly added says Circuit on, Speed 3 Hz, Depth 10, just audible
+(`SlotModel::fresh`; Tom's pick, 31 Dec 2026). `speed` now runs 0.5 to 15 Hz (the pedal's 2 to 15; Tom's saved ones are under 1 Hz), a saved value the same Hz; the
 same Depth is a third shallower with Circuit on. The pedal's Unlatch mode needs a new "on while held" switch job in `EffectsRack`: not built.
 Ids: never rename.
 

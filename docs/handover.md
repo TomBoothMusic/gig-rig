@@ -528,6 +528,9 @@ gear each needs. **New this week, none tried:** `board-look`, `fx-bank-2`, `rec-
 - **Tom's presets and songs onto the circuit gold overdrive, vibe, fuzz and Sixties wah, and the green overdrive's circuit tone stage** (30 Dec 2026, Tom's picks): `tools/pedals_to_circuit.py` is not yet run on the W1.
   Run it there (list first, then `--go`) with Tom's yes for that session, on a build with the 30 Dec evening's pull request in it, then load the song again.
   `--undo` puts the copies back. `docs/effects.md`, "The circuit gold overdrive and vibe in place of the first ones".
+- **Tom's saved compressors onto the circuit** (31 Dec 2026, Tom: "maybe do the same for all instances in the app"): `tools/comp_to_circuit.py`
+  (list, `--go`, `--undo`) switches Circuit on in every preset's and song's `comp` and moves Output so each is as loud as it was. **Not run on the W1
+  until Tom says so.** The mixer strips' `comp` is left alone. `docs/effects.md`, "The FET limiter, from the circuit".
 - **The amp's Reverb** (30 Dec 2026; `docs/effects.md`, "The amp's Reverb, from the circuit"): built, **not heard by Tom**. His listening clips are in
   the project files, `amp-reverb-30-dec/`. `tools/spring_to_amp_reverb.py` (list, `--go`, `--undo`) is **not run and waits for his pick**. The one figure
   to move if every number sounds too wet or too dry is `tankFullVolts` in `src/effects/amp/AmpReverb.h`. The app's own self-test has not run with it

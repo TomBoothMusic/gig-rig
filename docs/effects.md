@@ -1859,6 +1859,52 @@ starts with Circuit on**: the page's Add and the laptop's Add button make the ne
 compressor slot on the mixer's channel strips was left alone (Circuit off there), so no act changes; that is Tom's to
 ask for.
 
+**Where a new one starts (Tom, 31 December 2026).** Tom listened and picked the circuit: "New circuit with same input
+setting at ratio of 4 for a starting point but level match the input". So a compressor newly added to a chain now
+arrives at his own electric setting, on the circuit, and no louder or quieter than the guitar with it switched off:
+
+| Setting | A new one in a chain | The effect's own start, as before |
+| --- | --- | --- |
+| Circuit | on | off |
+| Input | 4.4 dB | 0 dB |
+| Ratio | 4 | 4 |
+| Attack | 2.55 | 3 |
+| Release | 5 | 5 |
+| Mix | 82.7% | 100% |
+| Output | -3.75 dB | 0 dB |
+
+- **The Output was measured, not guessed**, the way the drives' bypass levels were ("Swapping drives" below): Tom's
+  own dry take, turned down 24 dB to the rig's real level, through the compressor's own code at these settings, and
+  Output moved until the hearing model (time-varying Zwicker loudness) said it was as loud as the dry take. At
+  -3.75 dB the two are within a fiftieth of a dB. On that take the guitar barely reaches the 4 to 1 threshold at
+  Input 4.4, so the compressor is mostly a touch of level and colour there; a harder hand compresses more.
+- **No saved sound changes.** Only `SlotModel::fresh` (`src/effects/Chain.cpp`) knows these numbers. The effect's
+  own starting values in code are untouched, so a preset or song that never wrote a knob down reads as it always
+  did (a check in `CompCircuitChecks.cpp` holds both halves).
+
+**Moving the saved compressors to the circuit: `tools/comp_to_circuit.py`** (Tom: "maybe do the same for all
+instances in the app"). **Not run on the rig until Tom says so.** It works like the other move scripts:
+
+1. `python3 tools/comp_to_circuit.py ~/Documents/GigRig` lists what it would do and changes nothing.
+2. Add `--go` and it does it. A copy of every file it changes goes first into a folder "Before circuit compressor"
+   beside it.
+3. `--undo` puts every copy back.
+
+- Every `comp` in **Effect presets** that does not already say `circuit=1` gets it, every knob kept.
+- **Output is moved so the compressor is as loud as it was**, so the balance of his sounds holds. The circuit and
+  the first compressor do not turn the sound down by exactly the same amount at the same knobs. The script holds a
+  table of the difference, measured on Tom's dry take with the same hearing model, at every Ratio, Input 0 to 30 dB,
+  Attack 1 to 7 and Release 1 to 7 (its header says exactly how). At Ratio 4 the difference is under a quarter of a
+  dB at the Release settings Tom uses (up to about 1 dB at the slowest Release with the Input pushed hard), at 8 to 20 the first compressor was up to 4.6 dB louder with the Input pushed hard, and with all
+  buttons in the circuit is 1 to 5 dB louder. A move smaller than 0.05 dB is left out.
+- **On Tom's files as backed up on 8 December** it would change 23 presets and no song. All 23 are at Ratio 4 with
+  a gentle Input, so each gets `circuit=1` and keeps its Output (the difference is 0.04 dB at most).
+- A **song** that sets a compressor's own knobs gets its own Output line worked out for those knobs, and a line
+  `set = chain N / comp / circuit = 1`. A song that only switches a compressor on or off takes the preset's.
+- **The mixer's channel strips are not touched** (the `comp` slot in the files under Mixer/Acts). They were left on
+  the first compressor on purpose, and that is still Tom's to ask for.
+- The table is a guitar's. On a voice or a bass the figures are close, not exact: listen once after the move.
+
 **What the switch puts in** (`src/effects/comp/FetLimiterCircuit.h`, plain sums; `Comp1176::runCircuit`):
 - **The divider.** The sound goes through a 27k resistor with a field-effect transistor from there to ground. The
   transistor is a resistor that the voltage on its gate sets; half of the sound across it is fed to its gate (two
@@ -2384,7 +2430,7 @@ under the face, added after `rise`):
   the switch reads as off: Tom's fourteen saved vibratos (0.8 to 1 Hz, Depth 14.5 to 22) sound as they did.
 - **On** is the compact vibrato pedal of 1982 as far as its published figures go. A vibrato newly added to a chain
   says Circuit on (`SlotModel::fresh` in `Chain.cpp`, the same road as the FET limiter's switch).
-  It also starts just audible, Speed 3 Hz and Depth 15 (Tom, 31 Dec 2026: 2 Hz at Depth 10 was barely there).
+  It also starts just audible, Speed 3 Hz and Depth 10 (Tom's pick from the listening page, 31 Dec 2026).
   What the ear hears is how far the pitch bends, and that is Speed and Depth together: at the same Depth, twice
   the Speed bends about twice as far. A saved preset or song keeps its own Speed and Depth.
 
