@@ -239,6 +239,8 @@ target_sources(GigRig PRIVATE
     # The effects: one folder each (see docs/effects.md). A new effect adds its .cpp files here.
     src/effects/Effect.cpp
     src/effects/Chain.cpp
+    src/effects/LevelMatch.cpp
+    src/effects/LevelMatchChecks.cpp
     src/effects/Registry.cpp
     src/effects/EffectChecks.cpp
     src/effects/tubescreamer/TubeScreamer.cpp

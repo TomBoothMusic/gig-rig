@@ -234,7 +234,7 @@ void compCircuitChecks (const Check& check)
         const auto again = ChainModel::fromText (ChainModel { { added } }.toText());
         check (old.slots.size() == 1 && old.slots[0].param ("circuit", -1.0f) < 0.0f && at >= 0 && fresh.getParam (at) < 0.5f && last
                    && added.on && added.param ("circuit", 0.0f) > 0.5f && again.slots.size() == 1 && again.slots[0].param ("circuit", 0.0f) > 0.5f
-                   && SlotModel::fresh ("ts").params.empty(),
+                   && SlotModel::fresh ("gate").params.empty(),       // (an effect with nothing to say; until 31 Dec 2026 this named a drive, which now gets its bypass level)
                "comp: Circuit starts off in the effect, is the last setting in the list, and a preset saved before it has no line for it, so every saved sound keeps the old compressor; one added to a chain by hand says Circuit on, and keeps saying so when saved and read back");
     }
 

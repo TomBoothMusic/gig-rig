@@ -2176,6 +2176,8 @@ void listenCutChecks (const Check& check)
     }
 }
 
+void levelMatchChecks (const Check&);     // LevelMatchChecks.cpp: swapping drives (bypass levels, the Match button)
+
 void runEffectChecks (const Check& check)
 {
     oversamplerChecks (check);
@@ -2186,6 +2188,9 @@ void runEffectChecks (const Check& check)
     const char* onlyEnv = std::getenv ("GIGRIG_EFFECT");
     const std::string onlyId = onlyEnv != nullptr ? onlyEnv : "";
     const auto wanted = [&onlyId] (const EffectType& t) { return onlyId.empty() || t.id == onlyId; };
+
+    if (onlyId.empty() || onlyId == "match")        // GIGRIG_EFFECT=match: these alone
+        levelMatchChecks (check);
 
     for (const auto& t : effectTypes())
     {

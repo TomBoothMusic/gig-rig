@@ -1215,6 +1215,15 @@ html.rail .screen-switches .pads.brow .pad-who { font-size: 13px; } html.rail .s
 .gf-added .gk-size-M .gk-dial { --d: clamp(54px, 7.5cqi, 64px); }
 .gf-added .gk-cap { color: var(--ink); font-weight: 700; } .gf-added .gk-val { color: var(--ink2); }
 .gf-added.off { opacity: .7; }
+/* Match (31 Dec 2026): the button on a drive's strip, the bar that fills as the playing is heard, and the rig's words. */
+.gf-match { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 96px; max-width: 220px; }
+.gf-match-btn { min-width: 84px; min-height: 44px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.gf-match.busy .gf-match-btn { background: var(--amber, #d9930d); color: #111; }
+.gf-match-bar { width: 84px; height: 4px; border-radius: 2px; background: rgba(128,128,128,.3); overflow: hidden; }
+.gf-match-bar i { display: block; height: 100%; width: 0; background: var(--amber, #d9930d); transition: width .12s linear; }
+.gf-match-say { min-height: 1.2em; font-size: 11px; line-height: 1.25; text-align: center; color: var(--ink2); }
+.gf-match-say.bad { color: var(--red, #d04a3a); }
+
 .gf-added .comp-key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; margin: 0; }
 .gf-added .comp-key label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
 .gf-added .comp-key select { min-width: 140px; min-height: 44px; } .gf-added .comp-key .hint { font-size: 11px; }
@@ -3715,3 +3724,12 @@ div.gx-tbtog span:first-child { display: none; }
 .f-dess .gx-dsfoot span { font-size: calc(4.3 * var(--u)); color: var(--ink); font-weight: 800; letter-spacing: .01em; }
 .f-dess .gx-dsfoot i { position: absolute; left: 50%; bottom: calc(-1 * var(--u)); width: calc(5.4 * var(--u)); height: calc(18 * var(--u)); margin-left: calc(-2.7 * var(--u)); border-radius: calc(1.2 * var(--u)) calc(1.2 * var(--u)) calc(2.6 * var(--u)) calc(2.6 * var(--u));
     background: repeating-linear-gradient(180deg, #1c1c1c 0 2px, #050505 2px 4px), #111; box-shadow: 0 0 0 1px #000, inset 1px 0 0 #ffffff22, 0 2px 4px #000; }
+/* The blue overdrive's name against Tom's photo (31 Dec 2026): wider letters, the first word from a tenth of the body's width,
+   the second ending at 88% and starting under the middle of the first, the lines close together, and the small line half the
+   name's height under the second word's end. Looks only. (gear.js, BLUE_NAME.) */
+.gf-band .gf-roundwords.two.wide-name { width: 86cqi; margin-top: 1.5cqi; }
+.gf-band .gf-roundwords.wide-name b.gf-rname.two { line-height: .84; }
+.gf-band .gf-roundwords.wide-name b.gf-rname.two span { display: inline-block; transform: scaleX(var(--stretch, 1)); }
+.gf-band .gf-roundwords.wide-name b.gf-rname.two span:first-child { transform-origin: 0 50%; }
+.gf-band .gf-roundwords.wide-name b.gf-rname.two span:last-child { transform-origin: 100% 50%; }
+.gf-band .gf-roundwords.wide-name small { font-size: 7cqi; margin-top: .2em; }

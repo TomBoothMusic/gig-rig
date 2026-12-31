@@ -698,6 +698,17 @@ const frame = (t) =>
             if (n.lit !== lit) { n.lit = lit; n.el.classList.toggle ('lit', lit); }
             return;
         }
+        if (n.match)
+        {
+            // A drive's Match button (31 Dec 2026): what the rig says about the match on this slot (live fxMatch), and a bar that fills
+            // as the playing is heard. Nothing said about this slot: the button rests.
+            const m = (GR.live || {}).fxMatch, mine = m && m.c === n.chain && m.i === n.slot ? m : null;
+            const text = mine ? mine.text || '' : '', busy = !! (mine && mine.busy);
+            if (n.text !== text) { n.text = text; n.say.textContent = text; n.say.classList.toggle ('bad', !! (mine && mine.failed)); }
+            if (n.busy !== busy) { n.busy = busy; n.el.classList.toggle ('busy', busy); n.btn.textContent = busy ? 'Stop' : 'Match'; }
+            n.bar.style.width = (busy ? Math.round ((mine.p || 0) * 100) : 0) + '%';
+            return;
+        }
         if (n.reduce)
         {
             // A noise suppressor's REDUCTION lamp: lit while its own meter says it is turning the sound down by more than 1 dB.
@@ -739,8 +750,28 @@ const frame = (t) =>
     else running = false;
 };
 
+/** The drives, boosts and fuzzes: the effects list's "Drive" group (the rig's Match table holds the same ones; a check). */
+const isDrive = (type) => ((GR.state.fxCatalogue || []).find ((e) => e.id === type) || {}).group === 'Drive';
+
 const startNeedles = () => { if (! running && needles.size) { running = true; last = performance.now(); requestAnimationFrame (frame); } };
 document.addEventListener ('visibilitychange', () => { if (! document.hidden) startNeedles(); });
+
+/** Match (Tom, 31 Dec 2026: "Match button would be handy too. Then I can tweak from there"): on the strip under every drive, boost
+    and fuzz in a chain. A press asks the rig to set the drive's level so it is as loud as bypass, judged on what is being played
+    for the next few seconds (order fx.match); while it listens the button says Stop. The words beside it are the rig's (live fxMatch). */
+const matchButton = (key, block) =>
+{
+    const fx = /^fx(\d+)\.(\d+)(?=[a-z]|$)/.exec (key);       // a chain effect's key: fx<chain>.<place><type>
+    if (! fx) return null;
+    const chain = Number (fx[1]), slot = Number (fx[2]);
+    const say = h ('small', { class: 'gf-match-say', 'aria-live': 'polite' }), bar = h ('i');
+    const n = { match: true, chain, slot, block, say, bar, text: '', busy: false, seen: performance.now() };
+    n.btn = h ('button', { class: 'btn tiny gf-match-btn', onclick: () => GR.send (n.busy ? { op: 'fx.match', chain, slot, stop: true } : { op: 'fx.match', chain, slot }, true) }, 'Match');
+    n.el = h ('div', { class: 'gf-match' }, n.btn, h ('div', { class: 'gf-match-bar' }, bar), say);
+    needles.set (key + '.match', n);
+    startNeedles();
+    return n.el;
+};
 
 /** A VU meter that follows one block's gain reduction, with a lamp that is lit while the block is on. With `lvl` it shows a
     level in place of gain reduction: the effect's own meter (meterLevel). */
@@ -949,6 +980,10 @@ const satBar = (key, block, o) =>
     return bar;
 };
 
+/** The blue overdrive's name as its box prints it (31 Dec 2026, against Tom's photo): letters a fifth wider than the round
+    typeface's, the longer word half the body's width (the unit is a little under a hundredth of it), so the second word starts under the middle of the first; the small
+    line under its end is half the name's height. `longer` and `cap` are in container units of the body. */
+const BLUE_NAME = { longer: 56, cap: 14.7, stretch: 1.2 };
 // The settings of the amp's own Reverb and Vibrato: on the combo's face only, left off every other capture's.
 const VIB = ['reverb', 'vibrato', 'speed', 'intensity'];
 const FACES =
@@ -1283,10 +1318,10 @@ const FACES =
     // ---- the drives
     // The compact pedals (redrawn 30 Dec 2026 from photos of the late-1980s boxes): knobs with only a dot at each end, the labels where
     // the box prints them (Tone over its small knob), the name in the round lettering filling the body (roundName).
-    bd: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, noon: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
+    bd: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, noon: true, nameWide: BLUE_NAME, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
           lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone', { cls: 'cap-top', marks: [] })), K ('gain', 'L', 'Gain')]] },
     // The same pedal worked out from its circuit (30 Dec 2026): the same face, the pedal's own three knobs, nothing under it.
-    bluescircuit: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, noon: true, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
+    bluescircuit: { kind: 'compact', cls: 'f-bd', knob: 'boss', title: 'Blues Overdrive', under: true, noon: true, nameWide: BLUE_NAME, m: { k: 'compact', n: ['level', 'tone', 'gain'] },
           lay: [[K ('level', 'L', 'Level'), BOX ('low', K ('tone', 'M', 'Tone', { cls: 'cap-top', marks: [] })), K ('gain', 'L', 'Gain')]] },
     klon: { kind: 'stomp', cls: 'f-klon', knob: 'oxblood', title: 'OVERDRIVE', sub: 'professional', foot: 'metal', under: true, m: { k: 'wide' },
             lay: [[K ('gain', 'L', 'Gain'), K ('treble', 'L', 'Treble'), K ('output', 'L', 'Output')], [X ('horseman')]] },
@@ -1712,9 +1747,10 @@ const roundWidth = (() =>
 }) ();
 /** Font size (container units of the body) for a compact pedal's name: one word about 84% of the body's width, two words
     (stepped, as the box prints them) the longer about 76%, each no taller than the photos show. */
-const roundFit = (words) =>
+const roundFit = (words, wide) =>
 {
     const w = Math.max (...words.map (roundWidth));
+    if (wide && words.length > 1) return Math.min (wide.longer * 100 / (w * wide.stretch), wide.cap);      // a box that prints its name in wider letters (the face's nameWide)
     return words.length > 1 ? Math.min (76 * 100 / w, 12.5) : Math.min (84 * 100 / w, 24);
 };
 
@@ -1785,7 +1821,8 @@ const buildFace = (key, block, o, type, f) =>
         const all = W.title.trim().split (/\s+/), two = all.length === 2, lines = two ? all : [all.join (' ')];
         const b = h ('b', { class: 'gf-rname' + (two ? ' two' : ''), 'aria-label': W.title }, lines.map ((w) => h ('span', { text: w })));
         const block = h ('div', { class: 'gf-words gf-roundwords' + (W.own ? ' own' : '') + (two ? ' two' : '') }, b, W.sub ? h ('small', { text: W.sub }) : null);
-        block.style.setProperty ('--fit', roundFit (lines).toFixed (2) + 'cqi');
+        block.style.setProperty ('--fit', roundFit (lines, f.nameWide).toFixed (2) + 'cqi');
+        if (f.nameWide && two) { block.classList.add ('wide-name'); block.style.setProperty ('--stretch', f.nameWide.stretch); }
         return block;
     };
     /** The rubber pad: the maker's logo pressed into it where Tom's folder has one (Gear logos, by the maker's line), else the word. */
@@ -1916,7 +1953,9 @@ const buildFace = (key, block, o, type, f) =>
     const rest = type.params.filter ((p) => ! named.has (p.id) && (! f.only || f.only (p.id))).map ((p) => K (p.id, f.add ? 'M' : 'S'));
     const rowEls = f.lay.concat (rest.length && ! f.add ? [rest] : []).map (node);
     // The strip under a copy of real gear: what we added, as plain knobs a finger can turn.
-    const added = f.add ? h ('div', { class: 'gf-added' + (on ? '' : ' off') }, f.add.concat (rest).map ((k) => control (Object.assign ({ style: 'flat' }, k)))) : null;
+    // A drive in a chain has Match on that strip too (a face with nothing of ours gets the strip for it alone).
+    const match = isDrive (block.type) ? matchButton (key, block) : null;
+    const added = f.add || match ? h ('div', { class: 'gf-added' + (on ? '' : ' off') }, (f.add ? f.add.concat (rest) : []).map ((k) => control (Object.assign ({ style: 'flat' }, k))), match) : null;
     if (rowEls[0]) rowEls[0].classList.add ('first');
 
     const asSliders = h ('button', { class: 'gf-plain', onclick: () => setPlain (block.type, true) }, 'Sliders');

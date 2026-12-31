@@ -258,7 +258,7 @@ Tom's ask: step through drives and amps with his feet, not only on the screen.
 
 - **next drive** and **previous drive** swap the chain's drive preset for the next or previous one,
   coming round at the ends. The drive preset is the last preset in the chain's list that holds only
-  drives (never the first, which is the chain's base), exactly the one the Drive page's **Preset**
+  drives, and since 31 Dec 2026 a graphic EQ after a drive, the drive's own EQ (never the first, which is the chain's base), exactly the one the Drive page's **Preset**
   buttons swap. The list is the song's `drives =` line, or else every drive preset in the Drive page's
   order. The boost stays on or off as it was, as for a swap by hand on the Drive page (Tom, 1 Dec 2026).
   A chain that was changed by hand since it loaded is built afresh from its presets (on the Drive page

@@ -837,6 +837,18 @@ before, sample for sample** (a check against a kept copy in `VibratoChecks.cpp`:
 same Depth is a third shallower with Circuit on. The pedal's Unlatch mode needs a new "on while held" switch job in `EffectsRack`: not built.
 Ids: never rename.
 
+**Swapping drives: bypass loudness, Match and the drive's own EQ** (31 Dec 2026, Tom: "swap drives and have it sound good straight away", "level match
+at bypass loudness", "Match button would be handy too"; `docs/effects.md`, the section of that name; **not heard by Tom until he says so**): one table,
+`driveLevels()` in `src/effects/LevelMatch.cpp`, names every drive, boost and fuzz, its level setting, its **bypass level** (as loud switched on as off:
+Zwicker loudness on Tom's dry take at the rig's level, as `CircuitWah::evenDb` was) and a 0 to 10 knob's law in dB. `SlotModel::fresh` sets a newly added
+drive to it (and says `circuit=1` on `ts`); **the effects' own starts in code are untouched, so every saved preset and song reads as before** (a check).
+**Match** (on the strip under every drive; order `fx.match`, live `fxMatch`, report `Match:`, never rename): `fx::LevelProbe` inside `Chain` hears the watched
+effect's input and output (loudness by bands, silence left out), `fx::LevelMatcher` on the message thread (`EffectsRack::tick`) moves only that level.
+**Nothing watched, no sample changes and nothing more is worked on; no playing, nothing is changed** (checks, `LevelMatchChecks.cpp`, `GIGRIG_EFFECT=match`).
+**A new drive gets its line in `driveLevels()`, bypass level measured the same way: a check fails if a "Drive" effect is missing from it.** A drive preset
+may hold a graphic EQ after its drive (`SongBook::isDrivePreset`; flat, `eq` is a wire, a check); `tools/drive_eq_into_presets.py` (list, `--go`, `--undo`)
+adds a flat one to Tom's drive presets and is **not run until Tom says so**. The blue overdrive's name on its face follows the photo (`BLUE_NAME` in `remote/gear.js`).
+
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 
 - No crash and no NaN or infinity on silence, full-scale noise, a sine sweep,

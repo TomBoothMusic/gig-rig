@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Effect.h"
+#include "LevelMatch.h"
 #include "BlockLaps.h"
 
 #include <atomic>
@@ -29,7 +30,9 @@ struct SlotModel
         always its own starting settings and nothing more. The exception is a switch that was added to an effect
         later and must read as OFF in every preset and song saved before it, yet should be ON for a new one: the
         FET limiter's Circuit (30 Dec 2026). Such a switch starts off in the effect and is written on here, in so
-        many words, so the choice is saved with the chain. */
+        many words, so the choice is saved with the chain. A drive, boost or fuzz also gets its bypass level (31 Dec
+        2026, Tom: swap drives and have it sound good straight away): as loud switched on as off, from the one
+        table in LevelMatch.cpp. The effect's own start is left alone, so a saved sound reads as before. */
     static SlotModel fresh (const std::string& type);
 };
 
@@ -84,6 +87,13 @@ public:
     void setText (int slot, const std::string& key, const std::string& value);
     /** The effect in a slot as it will run (null if none). Message thread: for reading its settings. */
     Effect* effect (int slot) const;
+    /** The Match button (31 Dec 2026, LevelMatch.h): from now on add up how loud the sound going into this slot and the
+        sound leaving it are, afresh (-1 = stop, which is how every chain starts). It only listens: the chain's sound
+        is the same samples with or without it, and while nothing is watched nothing more is worked on. */
+    void watchSlot (int slot) noexcept              { probe.watch (slot); }
+    int watchedSlot() const noexcept                { return probe.watched(); }
+    /** What has been heard at the watched slot since watchSlot: only while it is fully on and sound is going in. */
+    LevelProbe::Heard slotHeard() const noexcept    { return probe.heard(); }
     /** Frees effect sets the audio thread has finished with. Call often (a timer). */
     void collectGarbage();
     /** Delay through the slots that are on. */
@@ -176,6 +186,7 @@ private:
     // this many samples more, so what they still held of it has died away before they rest: started again later they
     // start clean.
     int sideWarm = 0;
+    LevelProbe probe;               // the Match button's listening (watchSlot)
     BlockLaps* lapsTo = nullptr;    // audio thread (setLaps)
     int lapFirst = 0, lapRest = 0;
 };

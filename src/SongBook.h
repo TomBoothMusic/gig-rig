@@ -203,7 +203,8 @@ ChainEdit swapPreset (const fx::ChainModel& now, const fx::ChainModel& baseline,
     Tube Screamer is. The boost's slot in a list of slots, or -1. */
 int boostSlot (const std::vector<fx::SlotModel>&);
 
-/** True when every effect in a preset is a drive (the "Drive" group: the presets the Drive page swaps). */
+/** True when every effect in a preset is a drive (the "Drive" group: the presets the Drive page swaps), or a graphic EQ
+    that comes after a drive in it (the drive's own EQ, 31 Dec 2026; tools/drive_eq_into_presets.py adds one, flat). */
 bool isDrivePreset (const fx::ChainModel&);
 
 /** Reads presets from a folder by name. */
