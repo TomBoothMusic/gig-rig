@@ -3699,10 +3699,10 @@ div.gx-tbtog span:first-child { display: none; }
 .f-dess .gl-col > .gx-dsbtn:first-child .gx-dsled { margin-top: calc(.4 * var(--u)); }
 
 /* the two knobs: caption under, the panel's own scale */
-.f-dess > .gf-rows > .gf-row:nth-child(3), .f-dess > .gf-rows > .gf-row:nth-child(4) { justify-content: center; height: calc(24 * var(--u)); margin-top: calc(.5 * var(--u)); }
+.f-dess > .gf-rows > .gf-row:nth-child(3), .f-dess > .gf-rows > .gf-row:nth-child(4) { justify-content: center; height: calc(25 * var(--u)); margin-top: calc(.5 * var(--u)); }
 .f-dess > .gf-rows > .gf-row:nth-child(2) { height: calc(46 * var(--u)); }
 .f-dess .gk { gap: 0; }
-.f-dess .gk .gk-cap { order: 3; font-size: calc(3.3 * var(--u)); margin-top: calc(-.6 * var(--u)); }
+.f-dess .gk .gk-cap { order: 3; font-size: calc(3.3 * var(--u)); margin-top: calc(.9 * var(--u)); }     /* clear of the scale's two bottom words (31 Dec 2026: they ran into it) */
 .f-dess .gk .gk-val { display: none; }      /* the panel prints no figure: its marks are the scale */
 .f-dess .gk-dial, .f-dess .gk-size-L .gk-dial { --d: calc(22 * var(--u)); margin: 0; }
 .f-dess .gk-mark { fill: var(--ink); font-weight: 800; }

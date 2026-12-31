@@ -131,8 +131,9 @@ const knob = (p, value, change, o) =>
         }),
         marks.filter ((m) => m.t).map ((m) =>
         {
-            const a = angle (m.f) * Math.PI / 180, r = o.markR || (style === 'skirt' ? 43 : 47);
-            return svgText ({ class: 'gk-mark', x: 50 + r * Math.sin (a), y: 50 - r * Math.cos (a), style: 'font-size:' + fontUnits + 'px' }, m.t);
+            // m.r and m.anchor (31 Dec 2026): one mark further out, or set to one side of its place, so it clears a wedge or a word.
+            const a = angle (m.f) * Math.PI / 180, r = m.r || o.markR || (style === 'skirt' ? 43 : 47);
+            return svgText ({ class: 'gk-mark', x: 50 + r * Math.sin (a), y: 50 - r * Math.cos (a), style: 'font-size:' + fontUnits + 'px' + (m.anchor ? ';text-anchor:' + m.anchor : '') }, m.t);
         }));
 
     const dial = h ('div', { class: 'gk-dial', tabindex: '0', role: 'slider', 'aria-label': o.name || p.label }, ticks, turn);
@@ -1107,7 +1108,7 @@ const FACES =
                   [K ('frequency', 'L', 'FREQUENCY', { style: 'dsyellow', taper: [[800, 0], [1800, 0.3], [2500, 0.5], [4000, 0.7], [8000, 1]],
                                                       marks: [{ f: 0, t: '800Hz' }, { f: 0.3, t: '1.8K' }, { f: 0.5, t: '2.5K' }, { f: 0.7, t: '4K' }, { f: 1, t: '8KHz' }] })],
                   [K ('range', 'L', 'RANGE', { style: 'dsblack', taper: [[0, 0], [10, 0.6], [20, 1]], cls: 'gx-norm',
-                                              marks: [{ f: 0, t: '0dB' }, { f: 0.3, t: 'NORM' }, { f: 0.6, t: '10' }, { f: 1, t: '20dB' }] })],
+                                              marks: [{ f: 0, t: '0dB' }, { f: 0.3, t: 'NORM', r: 58, anchor: 'end' }, { f: 0.6, t: '10' }, { f: 1, t: '20dB' }] })],
                   [X ('dsfoot')]] },
     // ---- the recording mix's master chain (28 Dec 2026). The mastering limiter, as the best-known look-ahead limiter's panel
     // has it: Threshold, Out Ceiling and Release, its Auto release, and the reduction on a row of lamps.
