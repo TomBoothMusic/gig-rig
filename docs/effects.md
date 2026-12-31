@@ -2384,6 +2384,9 @@ under the face, added after `rise`):
   the switch reads as off: Tom's fourteen saved vibratos (0.8 to 1 Hz, Depth 14.5 to 22) sound as they did.
 - **On** is the compact vibrato pedal of 1982 as far as its published figures go. A vibrato newly added to a chain
   says Circuit on (`SlotModel::fresh` in `Chain.cpp`, the same road as the FET limiter's switch).
+  It also starts just audible, Speed 3 Hz and Depth 15 (Tom, 31 Dec 2026: 2 Hz at Depth 10 was barely there).
+  What the ear hears is how far the pitch bends, and that is Speed and Depth together: at the same Depth, twice
+  the Speed bends about twice as far. A saved preset or song keeps its own Speed and Depth.
 
 No maker's name or model number is in the repository; Tom's `Gear names.txt` has the real one.
 
@@ -2968,14 +2971,14 @@ is off, and Tom keeps it at a modest setting all night. If he wants one it is a 
 three ways to run it (a list that changes nothing, `--go`, `--undo`) and a kept copy of every file it changes, in a
 folder "Before amp reverb" beside it. **It has not been run on Tom's files and waits for his pick.**
 
-A `spring` goes into the amp's Reverb only when it comes **straight after** an amp whose capture is drawn as the combo
-(a tremolo may sit between). The knob is set so the reverb is as loud against the amp as the old one was, measured
+A `spring` goes into the amp's Reverb when an amp whose capture is drawn as the combo comes before it in the chain
+(the nearest one). The knob is set so the reverb is as loud against the amp as the old one was, measured
 with both effects' own code on Tom's take. Decay, Tone and Dwell are let go (the amp has one knob; its springs ring
-about 3 seconds where Tom's old settings rang 1.2 to 2.1, so the same loudness is a longer, quieter tail). A spring
-with other effects between it and the amp **stays as it is**, because moving it would put those effects after the
-reverb where they were before it. On the copy of Tom's files of 8 Dec 2026 that means: 8 of the 16 presets with a
-spring would move (to Reverb 1.65 or 2.1), and the 8 built on his full electric chain (flanger, chorus, vibrato, vibe
-and three delays between the amp and the spring) would stay, with the five songs that set that chain's spring.
+about 3 seconds where Tom's old settings rang 1.2 to 2.1, so the same loudness is a longer, quieter tail). Until
+31 Dec 2026 a spring with other effects between it and the amp stayed; Tom's word that day: "This spring should
+definitely move to the AMP, and we'll get rid of the spring reverb out of the chain". So it now moves too, and the
+list says which effects the reverb now comes before. On the copy of Tom's files of 8 Dec 2026 all 16 presets with a
+spring move (to Reverb 1.65 to 3.44), and the songs that set the spring get one amp Reverb line.
 
 ### The other amps
 
@@ -3104,3 +3107,121 @@ Tom listened to the second listening page (fuzz, green overdrive, wah) and picke
 
 The script's loudness tables for the fuzz are at its top, measured with each effect's own code on the same take.
 
+
+## Swapping drives: bypass loudness, Match and the drive's own EQ (31 December 2026)
+
+Tom, 31 Dec 2026: "it'd be really nice just to be able to swap drives and have it sound good straight away",
+"level match at bypass loudness", "Match button would be handy too. Then I can tweak from there", and "maybe we
+do carry the EQ with the drives". Three things were built for it. **None has been heard by Tom until he says so.**
+
+### 1. A drive newly added starts as loud as bypass
+
+Every drive, boost and fuzz on the Add list now arrives in a chain at the level where switching it on makes the
+guitar no louder and no quieter. Before, each arrived at its own factory setting, 6 to 11 dB louder than the dry
+guitar, so the first thing after any swap was hunting for the level knob.
+
+| Drive (its id) | Level setting | Starts at (a new one in a chain) | Its own start, as before, was |
+| --- | --- | --- | --- |
+| Green overdrive (`ts`, Circuit on) | `level` | -8.9 dB | 0 dB: 9.2 dB louder than bypass |
+| Blue overdrive, first copy (`bd`) | `level` | -6.5 dB | 0 dB: 6.4 dB louder |
+| Blue overdrive, circuit (`bluescircuit`) | `level` | 1.45 on the knob | 2: about 2.9 dB louder |
+| Gold overdrive, circuit (`horseman`) | `output` | 1.1 on the knob | 1.5: 4.4 dB louder |
+| Round fuzz, circuit (`facefuzz`) | `volume` | 3.15 on the knob | 6: 7.7 dB louder |
+| Clean boost (`boost`) | `boost` | 0 dB | 9 dB: 8.9 dB louder |
+
+- **How it was measured.** Tom's own dry take (the one the wah's even level was matched on), turned down 24 dB to
+  the rig's real level, played through each effect's own code with every other knob at its start. Loudness is the
+  hearing model used for the wah (time-varying Zwicker loudness, ISO 532-1), not a meter: a drive adds highs, and
+  a plain level match sounded quiet to Tom on the wah. The level was moved until the model's loudness matched
+  the dry take's.
+- **Where it lives.** One table, `driveLevels()` in `src/effects/LevelMatch.cpp`: a line per drive with its id,
+  the id of its level setting, the bypass level and, for a 0 to 10 knob, what each number does in dB (measured
+  from the effect itself; a check holds the table to the effect). `SlotModel::fresh` (`src/effects/Chain.cpp`),
+  the one door the page's Add and the laptop's Add button share, sets the level from that table.
+- **No saved sound changes.** The effects' own starting values in code are untouched, so a preset or song that
+  never wrote the level down reads as it always did (a check). Only a drive added new gets the bypass level.
+- **The green overdrive newly added also says Circuit on**, since the circuit tone stage is Tom's pick (30 Dec)
+  and the -8.9 dB figure is for it. With Circuit off the same loudness is at -11.4 dB.
+- **The clean boost starts at 0 dB**, which is what "as loud as bypass" means for a boost: it does nothing until
+  the Boost knob is turned up. If Tom would rather a boost arrived boosting, that is one number in the table.
+- **The blue circuit overdrive's "Level 2 as loud as the guitar" did not hold** by this measure: Level 2 is
+  about 2.9 dB louder than bypass on Tom's take, and 1.45 is even. Its own start in code stays 2 (saved sounds).
+- **The retired drives** (`klon`, `marshall`, `fuzz`) are in the table for Match only; their starts are left
+  alone, since they can no longer be added from the page.
+- **One thing to listen for: the fuzz.** By a plain meter the fuzz at 3.15 reads about 5 dB under the dry guitar;
+  the hearing model says its buzz makes up the difference. Tom's own by-ear fuzz preset sat about level with
+  bypass on a meter, so he may hear the new start as quiet. Match (below) and the knob are there for that.
+
+### 2. Match
+
+A **Match** button sits on the dark strip under every drive, boost and fuzz in a chain (the strip is drawn for
+it alone on a face that has nothing else of ours). Press it and play:
+
+1. The rig listens to the guitar going into that effect and to what comes out, for three seconds of playing.
+   Silence does not count, so there is no hurry; the bar under the button fills as it hears playing.
+2. It moves the drive's own level knob so the output is as loud as the input.
+3. It listens for another second and a half, three times at most, to trim what is left, and says
+   "Matched: Level -9.2 dB (was 0.0 dB)".
+4. If it hears no playing for ten seconds it says "Match: no playing heard, so nothing was changed. Play, then
+   press Match." and changes nothing. Pressing the button again while it listens (it reads **Stop**) ends it.
+
+Things worth knowing:
+
+- **It matches the drive as it is set.** Gain, tone and every other knob stay where they are; only the level
+  moves. So set the gain first, then Match, then nudge the level to taste. Pressing Match again later is the
+  easy way back to the starting point.
+- **It matches on what is played.** A strummed chord and a single-note lead do not come out of a drive in the
+  same proportion, so match on the kind of playing the sound is for.
+- **The effect and its chain must be switched on**, since it listens to what goes through them. Otherwise the
+  rig says so and nothing happens. If the chain is changed while it listens, it stops and changes nothing more.
+- **If the knob runs out** (a boost cannot go under 0 dB, say) it stops at the end and says so.
+- It works on the retired drives too, and with the carry lock on it is refused like every other control.
+- The app's report has a `Match:` line: listening now, the last outcome, or "not used since the start".
+
+How it works, for whoever maintains it (`src/effects/LevelMatch.h`):
+
+- **The ear** (`LevelProbe`) is inside the chain. While a place is watched it takes the sound before and after
+  that one effect, weights it as loudness meters do (the K filter), splits it into 22 third-octave bands from
+  80 Hz up and adds each band's 50 ms power raised to 0.23, which is roughly how the ear adds bands up. A window
+  where the input is under -60 dBFS is left out. On Tom's take it lands within about 1 dB of the Zwicker
+  figures for the overdrives and boost and within 1.5 dB for the fuzz. **Nothing is watched unless Match is asked for: then not one sample more is worked on, and watched or
+  not, the sound is the same samples** (checks).
+- **The matcher** (`LevelMatcher`) runs on the message thread from `EffectsRack::tick`. It reads the ear's sums
+  through atomics, never touches the sound thread, and moves the knob through the chain's ordinary setting door.
+  It needs no new door into the sound thread's work: the ear is inside `Chain::process`, which already has its
+  watch scope.
+- **Checks** (`src/effects/LevelMatchChecks.cpp`, part `effects`; alone with `GIGRIG_EFFECT=match`): every
+  drive in the effects list is in the table with a level setting that exists and a bypass level on its knob;
+  the table's knob laws agree with the effects; a new drive sits near bypass on a made-up guitar; Match lands
+  within 0.5 dB on every drive from its own start and from a far-off level; silence changes nothing; a chain
+  that is not being matched is the same samples and works on nothing more; 6 dB of clean gain reads as 6 dB.
+  Part `remote` holds the order and its refusals.
+
+**A new drive needs two things, and a check fails if either is missing:** a line in `driveLevels()` naming its
+level setting, with its bypass level measured as above (and its knob's law if the knob is 0 to 10 and not dB).
+`fresh` and Match then both work for it with no other change.
+
+### 3. The drive's own EQ
+
+"Carry the EQ with the drives": a drive preset may now hold a graphic EQ after its drive, so an EQ shaped for
+that drive is swapped in and out with it. Two changes make that work:
+
+- `SongBook::isDrivePreset` accepts an `eq` that comes after a drive (it still refuses a preset with an amp, or
+  an EQ before any drive, which is the chain's own EQ). The Drive page lists such an EQ with the drive's knobs.
+- `tools/drive_eq_into_presets.py` adds a **flat** EQ straight after the last drive of every drive preset in a
+  folder: it lists what it would do by default, `--go` writes the files and keeps the originals in the folder
+  `Before drive EQ`, `--undo` puts them back. **It is not run on Tom's files until he says so**; it was tried on
+  a copy of his backup (four presets would change, ten whole-chain presets with their amp are left alone).
+
+**Which EQ, and why:** the seven-band graphic EQ (`eq`), not the channel EQ (`peq`). With every slider at 0 and
+its level at 0 the graphic EQ is a wire: the output is the input, sample for sample, at 48 and 96 kHz, with no
+delay (a check in `LevelMatchChecks.cpp`), so adding it changes nothing until Tom moves a slider. The channel
+EQ at its starting values is not a wire (its low cut is in). The graphic EQ is also the pedal a guitarist
+puts after a drive, with its bands where a drive needs shaping.
+
+Two cautions:
+
+- A build older than this one does not count a preset with an EQ in it as a drive preset, so on a rollback
+  those presets drop off the Drive page's list (they still load) until `--undo` is run or the newer build is back.
+- A song line that sets `eq` on a chain means the chain's first graphic EQ, which is still the base preset's when
+  that comes before the drive. The script prints every such line it finds so they can be looked at.

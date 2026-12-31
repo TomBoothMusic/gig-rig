@@ -1169,12 +1169,20 @@ bool isDrivePreset (const fx::ChainModel& m)
     if (m.slots.empty())
         return false;
 
+    // Drives, and since 31 Dec 2026 the drive's own EQ (Tom: "carry the EQ with the drives"): a graphic EQ that comes
+    // after a drive in the same preset, so the tone shaping that belongs to one drive is swapped with it. An EQ in front
+    // of every drive, or any other effect, makes it some other kind of preset, as before.
+    bool driveSeen = false;
+
     for (const auto& s : m.slots)
     {
         const auto* t = fx::findEffectType (s.type);
+        const bool drive = t != nullptr && t->group == "Drive";
 
-        if (t == nullptr || t->group != "Drive")
+        if (! drive && ! (driveSeen && s.type == "eq"))
             return false;
+
+        driveSeen = driveSeen || drive;
     }
 
     return true;

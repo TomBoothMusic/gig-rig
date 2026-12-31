@@ -1411,6 +1411,46 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                    "remote: an effect is added where the page says (or at the end), switched on, and a type that does not exist is refused");
 
             {
+                // Swapping drives (31 Dec 2026): the boost just added started at its bypass level, and the Match button's order.
+                const float boostAt = slotsOf()[0].param ("boost", -999.0f);
+                const auto* table = fx::driveLevelFor ("boost");
+                const bool wasEnabled = rack.isEnabled();
+                auto route = rack.routing (0);
+                const bool wasOn = route.on;
+                rack.setEnabled (false);
+                const bool needsChain = ! fine (cmd ("{\"op\":\"fx.match\",\"chain\":0,\"slot\":0}")) && api.live()["fxMatch"].isVoid();
+                rack.setEnabled (true);
+                route.on = true;
+                rack.setRouting (0, route);
+
+                const int n = (int) slotsOf().size();
+                const bool notADrive = ! fine (cmd ("{\"op\":\"fx.match\",\"chain\":0,\"slot\":" + juce::String (n - 1) + "}"));
+                const bool notThere = ! fine (cmd ("{\"op\":\"fx.match\",\"chain\":0,\"slot\":99}")) && ! fine (cmd ("{\"op\":\"fx.match\",\"chain\":50,\"slot\":0}"));
+                const auto asked = cmd ("{\"op\":\"fx.match\",\"chain\":0,\"slot\":0}");
+                const auto m = api.live()["fxMatch"];
+                const bool listening = fine (asked) && (int) m["c"] == 0 && (int) m["i"] == 0 && (int) m["busy"] == 1 && m["text"].toString().startsWith ("Match:")
+                                       && rack.chain (0).watchedSlot() == 0 && rack.reportText().contains ("Match: listening now");
+                const bool stopped = fine (cmd ("{\"op\":\"fx.match\",\"chain\":0,\"slot\":0,\"stop\":true}")) && api.live()["fxMatch"].isVoid()
+                                     && rack.chain (0).watchedSlot() == -1 && slotsOf()[0].param ("boost", -999.0f) == boostAt;
+
+                route.on = wasOn;
+                rack.setRouting (0, route);
+                rack.setEnabled (wasEnabled);
+                check (table != nullptr && boostAt == table->bypass && boostAt == 0.0f,
+                       "remote: a boost added from the page starts at its bypass level (Boost 0 dB), not where the effect itself starts");
+                check (needsChain && notADrive && notThere && listening && stopped,
+                       "remote: Match (fx.match) is refused with the chain off, for an effect that is no drive and for a place that is not there; asked for a drive it listens (live fxMatch, the report's Match line), and stop ends it with the level untouched");
+            }
+
+            {
+                // A drive preset may carry its own EQ (31 Dec 2026): still a drive preset, so the Drive page swaps it and the drive steps find it.
+                const auto is = [] (const char* text) { return isDrivePreset (fx::ChainModel::fromText (text)); };
+                check (is ("slot=bd\non=1\n") && is ("slot=bd\non=1\nslot=klon\non=0\nslot=eq\non=1\nb800=-2\n") && is ("slot=ts\nslot=eq\nslot=boost\nslot=eq\n")
+                       && ! is ("slot=eq\non=1\nslot=bd\non=1\n") && ! is ("slot=eq\non=1\n") && ! is ("slot=bd\nslot=peq\n") && ! is ("slot=bd\nslot=eq\nslot=amp\n") && ! is (""),
+                       "songs: a preset of drives with a graphic EQ after a drive is still a drive preset; an EQ in front of the drives, another kind of EQ or any other effect makes it some other preset");
+            }
+
+            {
                 // The gear faces' VU needles (live "fxm"): one reading per slot, a number for an effect with a meter, empty for one without.
                 const bool addedComp = fine (cmd ("{\"op\":\"fx.add\",\"chain\":0,\"type\":\"comp\"}"));
                 const auto fxm = api.live()["fxm"];

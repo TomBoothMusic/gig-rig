@@ -318,6 +318,24 @@ public:
     /** Frees old effect sets, and saves the rack's state if it changed. Call about 10 times a second. */
     void tick();
 
+    // ---- Match (Tom, 31 Dec 2026; effects/LevelMatch.h; docs/effects.md, "Swapping drives") ----
+    /** Message thread. Sets one drive's level so what leaves it is as loud as what goes in, judged on what is being
+        played now. One match at a time: a new one takes the place of one still listening. An error in plain words,
+        or nothing. The work is done by tick(). */
+    juce::String startMatch (int chain, int slot);
+    void stopMatch();
+    struct MatchNow
+    {
+        int chain = -1, slot = -1;      // -1: nothing to show
+        bool busy = false, failed = false;
+        double progress = 0.0;          // 0 to 1 of this round's listening
+        juce::String text;              // "Match: keep playing... 1.2 of 3 s", "Matched: Level 3.2 (was 5.0)"
+    };
+    /** What the screens show: a match at work, or the last one's outcome for a few seconds after it ended. */
+    MatchNow matchNow() const;
+    /** tick() calls this with the time gone by; the self-test calls it with its own clock. */
+    void matchTick (double seconds);
+
     /** The rack's whole state (routing and every chain) as text, for the app's own memory. */
     juce::String stateText() const;
     void loadStateText (const juce::String& text);
@@ -666,6 +684,12 @@ private:
     std::vector<float> captureOut;
     bool captureBlock = false, capturePair = true;
     int captureFirst = 2;
+
+    // ---- Match (message thread) ----
+    fx::LevelMatcher matcher;
+    int matchChain = -1;
+    double matchShown = 0.0, matchClock = 0.0;      // seconds the outcome has been shown; the clock at the last tick
+    juce::String matchReport;                       // the last match's line for the report
 
     // ---- level match tone ----
     std::atomic<bool> tonePlaying { false }, toneDone { false };

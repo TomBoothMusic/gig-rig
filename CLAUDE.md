@@ -801,7 +801,7 @@ the file's top; **the checks hold the send and return to the circuit's true answ
 move with it.** Above 1 the amp is an effect with a tail (`hasTail`), and **`Effect::restartTail`** (new: an effect with a tail AND something that must
 not restart clears only its tail there; `Chain::resetEach` calls it) clears only the springs, never the amp model. Saved with presets and songs, not
 kept per capture. Only the combo's face shows it (`VIB` in `remote/gear.js`: a new amp face must leave it out too); **no knob on an amp that never had
-this reverb**. No switch job. `tools/spring_to_amp_reverb.py` (list, `--go`, `--undo`) moves a `spring` straight after a combo capture into it and is
+this reverb**. No switch job. `tools/spring_to_amp_reverb.py` (list, `--go`, `--undo`) moves a `spring` after a combo capture into it (effects between too: Tom, 31 Dec 2026, "get rid of the spring reverb out of the chain") and is
 **not run until Tom picks**; `spring` itself is untouched and still offered. No maker's name or model number in its files. Id: never rename.
 **The blue overdrive, from the circuit** (30 Dec 2026, Tom: the first copy's clipping was good but its tone muddy, and a drive should sound good the moment it is
 swapped in; `docs/effects.md`, "The blue overdrive, from the circuit"; **not heard by Tom until he says so**): effect `bluescircuit` (`src/effects/bluescircuit/`),
@@ -832,10 +832,22 @@ the compact vibrato pedal of 1982 from its specification and its chip's data she
 sample comes out 512 turns of the clock after it went in; 4 ms at rest), the 40 Hz to 17 kHz band, Rise Time as a capacitor's curve. **Not the
 circuit part by part** (the schematic could not be read; `vibrato/VibratoCircuit.h` says which figures are published and which are ours: mend
 them when someone can read it). **Off, how it starts and how every preset and song saved before it reads, is the vibrato of every build
-before, sample for sample** (a check against a kept copy in `VibratoChecks.cpp`: never change it); a vibrato newly added says Circuit on
-(`SlotModel::fresh`). `speed` now runs 0.5 to 15 Hz (the pedal's 2 to 15; Tom's saved ones are under 1 Hz), a saved value the same Hz; the
+before, sample for sample** (a check against a kept copy in `VibratoChecks.cpp`: never change it); a vibrato newly added says Circuit on, Speed 3 Hz, Depth 15, just audible
+(`SlotModel::fresh`; Tom 31 Dec 2026, a first guess until he picks from the ladder). `speed` now runs 0.5 to 15 Hz (the pedal's 2 to 15; Tom's saved ones are under 1 Hz), a saved value the same Hz; the
 same Depth is a third shallower with Circuit on. The pedal's Unlatch mode needs a new "on while held" switch job in `EffectsRack`: not built.
 Ids: never rename.
+
+**Swapping drives: bypass loudness, Match and the drive's own EQ** (31 Dec 2026, Tom: "swap drives and have it sound good straight away", "level match
+at bypass loudness", "Match button would be handy too"; `docs/effects.md`, the section of that name; **not heard by Tom until he says so**): one table,
+`driveLevels()` in `src/effects/LevelMatch.cpp`, names every drive, boost and fuzz, its level setting, its **bypass level** (as loud switched on as off:
+Zwicker loudness on Tom's dry take at the rig's level, as `CircuitWah::evenDb` was) and a 0 to 10 knob's law in dB. `SlotModel::fresh` sets a newly added
+drive to it (and says `circuit=1` on `ts`); **the effects' own starts in code are untouched, so every saved preset and song reads as before** (a check).
+**Match** (on the strip under every drive; order `fx.match`, live `fxMatch`, report `Match:`, never rename): `fx::LevelProbe` inside `Chain` hears the watched
+effect's input and output (loudness by bands, silence left out), `fx::LevelMatcher` on the message thread (`EffectsRack::tick`) moves only that level.
+**Nothing watched, no sample changes and nothing more is worked on; no playing, nothing is changed** (checks, `LevelMatchChecks.cpp`, `GIGRIG_EFFECT=match`).
+**A new drive gets its line in `driveLevels()`, bypass level measured the same way: a check fails if a "Drive" effect is missing from it.** A drive preset
+may hold a graphic EQ after its drive (`SongBook::isDrivePreset`; flat, `eq` is a wire, a check); `tools/drive_eq_into_presets.py` (list, `--go`, `--undo`)
+adds a flat one to Tom's drive presets and is **not run until Tom says so**. The blue overdrive's name on its face follows the photo (`BLUE_NAME` in `remote/gear.js`).
 
 **Checks every effect must pass (in the self-test, so CI enforces them)**
 

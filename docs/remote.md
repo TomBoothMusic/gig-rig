@@ -554,6 +554,24 @@ fits the Newhaven's 1024 x 600 at zoom 1 (checked on the demo: nothing scrolls o
 menu. The Remote screen must be switched on in the app. The sound never depends on the page: if the
 browser closed or froze, the audio carries on, and the page picks up again when it comes back.
 
+## Match on a drive's strip (31 Dec 2026)
+
+Tom's ask, 31 Dec 2026. Every drive, boost and fuzz in a chain has a **Match** button on the dark strip under
+its face. Press it and play for about three seconds: the rig sets that effect's own level so it is as loud
+switched on as bypassed, and says what it did ("Matched: Level -9.2 dB (was 0.0 dB)"). The whole story, and how a
+new drive joins in, is `docs/effects.md`, "Swapping drives: bypass loudness, Match and the drive's own EQ".
+
+- The order is `fx.match` with `chain` and `slot`; with `stop: true` it ends a match that is listening. The
+  rig refuses, with words every screen shows, an effect that is not a drive, an empty place, and a chain or
+  effect that is switched off. The carry lock is asked first, as for every order.
+- While a match is listening, and for six seconds after, the live data has `fxMatch`:
+  `{ c, i, busy, failed, p, text }` (the chain, the place, still listening, gave up, how far along from 0 to 1,
+  and the words to show). The button reads **Stop** while `busy`, the bar under it follows `p`.
+- The page knows a drive from the effects list it already has (`fxCatalogue`, group Drive), so the state gained
+  nothing and the demo's data was not captured again. The demo pretends: three seconds, then it says it has no sound.
+- Match only ever moves the one level setting, through the same door as the knob. One match at a time: a new
+  press on another drive takes over.
+
 ## Hold an effect switch to open its page (6 Dec 2026)
 
 Tom's idea, 6 Dec 2026. Hold a footswitch that works an effect for two seconds and the board's screen opens
@@ -864,6 +882,7 @@ The orders (`RemoteApi::command`; the demo answers the same ones in `remote/demo
 | `fx.enabled`, `fx.chainOn` | `on`; `chain`, `on` |
 | `fx.preset` | `chain`, `name` |
 | `fx.slotOn`, `fx.param` | `chain`, `slot`, `on`; `chain`, `slot`, `id`, `value` |
+| `fx.match` | `chain`, `slot`; `stop: true` ends it | Match (31 Dec 2026): listens to that drive, boost or fuzz while Tom plays and sets its level to bypass loudness. Refused with words for an effect that is not a drive, an empty place, or a chain or effect that is off. Progress is the live data's `fxMatch`. |
 | `fx.add` | `chain`, `type` (an `id` from the state's `fxCatalogue`), `at` (the place, 0 first; left out = the end). Refused when the chain holds `fxMaxSlots` |
 | `fx.remove` | `chain`, `slot` |
 | `fx.move` | `chain`, `slot`, `to` (the place it ends up in) |

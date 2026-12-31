@@ -53,8 +53,26 @@ SlotModel SlotModel::fresh (const std::string& type)
     if (type == "comp")
         slot.setParam ("circuit", 1.0f);
 
+    // A newly added vibrato starts just audible (Tom, 31 Dec 2026: 2 Hz at Depth 10 was barely there, the deep ones far
+    // too much). What is heard is how far the pitch bends, Speed and Depth together. A first guess until he picks a
+    // clip off the listening page's ladder; the effect's own start (5 Hz, 40) is untouched, so saved sounds read as before.
     if (type == "vibrato")
+    {
         slot.setParam ("circuit", 1.0f);
+        slot.setParam ("speed", 3.0f);
+        slot.setParam ("depth", 15.0f);
+    }
+
+    // The green overdrive's tone stage from its circuit is Tom's pick (30 Dec 2026): a newly added one says so, as the
+    // starter presets do. The switch still starts off in the effect, so every file saved before it reads as before.
+    if (type == "ts")
+        slot.setParam ("circuit", 1.0f);
+
+    // A drive, boost or fuzz newly added starts as loud as the guitar with it switched off (Tom, 31 Dec 2026: "swap
+    // drives and have it sound good straight away"; the table and how its levels were found: LevelMatch.cpp). Only
+    // here: a saved preset or song keeps the level it was saved with, and the effect's own start is untouched.
+    if (const auto* d = driveLevelFor (type); d != nullptr && d->bypass != DriveLevel::asItIs)
+        slot.setParam (d->id, d->bypass);
 
     return slot;
 }
@@ -235,6 +253,7 @@ void Chain::prepare (double sampleRate, int maxBlockSize)
     wetSide.assign ((size_t) maxBlock, 0.0f);
     splitBase.assign ((size_t) maxBlock, 0.0f);
     splitDi.assign ((size_t) maxBlock, 0.0f);
+    probe->prepare (rate);
 
     freeAll();
     live = latest = build (current);
@@ -420,6 +439,7 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
 {
     const float step = 1.0f / (float) fadeLength;
     const bool tapping = tapTo != nullptr && &b == live;
+    const int probeAt = &b == live ? probe->slotNow() : -1;      // the Match button's slot (-1, nearly always: nothing listens)
     // Each effect of the row in use is timed as its own piece; an old row (fading or ringing out) as the chain's "rest".
     // An effect's lap is pressed as the next one starts (the loop below leaves an effect in three places) and after the last.
     BlockLaps* const laps = lapsTo;
@@ -516,6 +536,10 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
         // cold (a cold start can thump) and the processor load is the same either way.
         if (s.mix == 1.0f && target == 1.0f)
         {
+            const bool probing = probeAt == (int) k;
+            if (probing)
+                probe->hearIn (buffer, n);
+
             if (second)
                 s.fx->processCarrying (buffer, side, n);
             else
@@ -534,6 +558,9 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
                         side[i] += sd[i];
                     sideHeard = true;
                 }
+
+            if (probing)
+                probe->hearOut (buffer, n);
 
             continue;
         }

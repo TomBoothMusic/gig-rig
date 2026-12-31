@@ -1218,10 +1218,78 @@ EffectsRack::Levels EffectsRack::takeLevels (int c) noexcept
     return l;
 }
 
+juce::String EffectsRack::startMatch (int c, int slot)
+{
+    if (c < 0 || c >= numChains)
+        return "There is no such chain.";
+
+    if (! enabled.load() || ! chains[(size_t) c].on.load())
+        return "Switch the chain on first: Match listens to what is played through it.";
+
+    matcher.cancel();
+
+    if (const auto error = matcher.start (chains[(size_t) c].chain, slot); ! error.empty())
+        return juce::String (error);
+
+    matchChain = c;
+    matchShown = 0.0;
+    matchClock = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    return {};
+}
+
+void EffectsRack::stopMatch()
+{
+    matcher.cancel();
+    matchChain = -1;
+}
+
+EffectsRack::MatchNow EffectsRack::matchNow() const
+{
+    MatchNow m;
+
+    if (matchChain < 0 || matcher.state() == fx::LevelMatcher::State::idle)
+        return m;
+
+    m.chain = matchChain;
+    m.slot = matcher.slot();
+    m.busy = matcher.busy();
+    m.failed = matcher.state() == fx::LevelMatcher::State::failed;
+    m.progress = matcher.progress();
+    m.text = juce::String (matcher.text());
+    return m;
+}
+
+void EffectsRack::matchTick (double seconds)
+{
+    if (matchChain < 0)
+        return;
+
+    if (matcher.busy())
+    {
+        if (matcher.tick (seconds))
+            markChanged();              // the level moved: saved with the rack like a knob turned by hand
+
+        if (! matcher.busy())
+        {
+            matchShown = 0.0;
+            matchReport = "chain " + juce::String (matchChain + 1) + ", place " + juce::String (matcher.slot() + 1) + ": " + juce::String (matcher.lastLine())
+                          + " Last heard " + juce::String (matcher.lastDb(), 1) + " dB against bypass, in " + juce::String (matcher.round()) + (matcher.round() == 1 ? " round." : " rounds.");
+        }
+    }
+    else if ((matchShown += seconds) > 6.0)
+        matchChain = -1;                // the outcome has been on the screens long enough
+}
+
 void EffectsRack::tick()
 {
     for (auto& s : chains)
         s.chain.collectGarbage();
+
+    {
+        const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        matchTick (juce::jlimit (0.0, 0.5, now - matchClock));
+        matchClock = now;
+    }
 
     applyBass();        // a song that loaded or a chain renamed can change which chain is the bass
 
@@ -2538,6 +2606,10 @@ juce::String EffectsRack::reportText() const
             t << "\n";
         }
     }
+
+    // The Match button (31 Dec 2026): never rename the word "Match:" here, Tom pastes it back.
+    t << "Match: " << (matcher.busy() ? "listening now (chain " + juce::String (matchChain + 1) + ", place " + juce::String (matcher.slot() + 1) + ")"
+                                      : matchReport.isNotEmpty() ? matchReport : juce::String ("not used since the start")) << "\n";
 
     t << pedalText();
     t << takeText() << "\n";

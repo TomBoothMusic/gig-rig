@@ -557,6 +557,7 @@ GR.makeDemoRig = (data) =>
     const feet = { down: new Set(), presses: Array (18).fill (0), taken: Array (18).fill (false), pickUntil: 0 };     // what the rig's live "feet" says (a finger on a pad is a foot)
 
     const tapped = { last: -1e9, gaps: [], bpm: 0 };
+    let fxMatch = null;             // a drive's Match being pretended (fx.match): { c, i, since }
     let bassPlaying = false;        // the BASS switch (SW 7): the demo plays no sound, it only remembers
     const pedal = (sw, down) =>
     {
@@ -763,6 +764,14 @@ GR.makeDemoRig = (data) =>
             rig.changed = true;
         }
 
+        // Match on a drive (fx.match): the demo has no guitar, so it pretends three seconds of playing and then a level found.
+        if (fxMatch)
+        {
+            const gone = (t - fxMatch.since) / 1000;
+            if (gone < 3) live.fxMatch = { c: fxMatch.c, i: fxMatch.i, busy: 1, failed: 0, p: gone / 3, text: 'Match: keep playing... ' + gone.toFixed (1) + ' of 3 s' };
+            else if (gone < 9) live.fxMatch = { c: fxMatch.c, i: fxMatch.i, busy: 0, failed: 0, p: 0, text: 'Matched (the demo only pretends: it has no sound).' };
+            else fxMatch = null;
+        }
         live.backup = { on: bk.on, done: bk.on ? Math.min (1, (t - bk.since) / bk.ms) : 0, now: bk.on ? (bk.kind === 'make' ? 'Backing up to "' + bk.place + '"' : 'Reading "' + bk.name + '"') : '', result: bk.result, failed: false };
         live.recover = { back: false, text: '', keep: keepLoops, kept: 0, can: true, done: true };     // crash recovery: the demo never crashes
         // The spare drive: the demo pretends one is fitted, and a copy takes twelve seconds.
@@ -1529,6 +1538,17 @@ GR.makeDemoRig = (data) =>
                 delete perSong[s.current].fxSwitches;
                 fxSwitchesFor (s.current);
                 return ok ('"' + s.songs[s.current].name + '" follows the default\'s switches.');
+            case 'fx.match':
+            {
+                // A drive's level matched to bypass loudness on what is played: only pretended here (see live.fxMatch).
+                const slot = (fx.chains[c.chain] || { slots: [] }).slots[c.slot];
+                if (! slot) return fail ('That effect is not there any more.');
+                if (c.stop) { fxMatch = null; return ok(); }
+                if ((s.fxCatalogue.find ((e) => e.id === slot.type) || {}).group !== 'Drive') return fail ('Match is for the drives, boosts and fuzzes: this effect has no level for it to set.');
+                if (! slot.on) return fail ('Switch the effect on first: Match listens to what leaves it.');
+                fxMatch = { c: c.chain, i: c.slot, since: now() };
+                return ok ('Match: play now...');
+            }
             case 'fx.slotOn':           return setBlock ((fx.chains[c.chain] || { slots: [] }).slots[c.slot], 'on', c.on);
             case 'fx.param':            return setBlock ((fx.chains[c.chain] || { slots: [] }).slots[c.slot], c.id, c.value);
             case 'fx.text':

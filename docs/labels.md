@@ -221,6 +221,7 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Meter: GR, OFF** | The peak limiter's in/out switch, as that unit has it: GR is in (the meter shows gain reduction), OFF is out. |
 | **Engage** | The source enhancer's in/out button. |
 | **Time Constant** | The source enhancer's Time, as a stepped switch (A to F, fast to slow): the unit's own times since 28 Dec 2026 (above). |
+| **Match** | On the strip under every drive, boost and fuzz in a chain (31 Dec 2026): press it and play, and the rig sets that effect's level so it is as loud switched on as bypassed. It reads **Stop** while it listens. `docs/effects.md`, "Swapping drives". |
 | **SC HPF** | On the strip under three compressors (peak limiter, levelling amplifier, channel compressor): their side-chain high-pass. Bass below it does not make it compress. Fully down is Off. |
 | **HPF** (bus compressor) | The same side-chain high-pass, on the bus compressor's face under its original's own word: that unit has it on its panel. |
 | **Below**, **Above** | The channel compressor's two lamps under the word Threshold: Above lights while it is turning the sound down. |

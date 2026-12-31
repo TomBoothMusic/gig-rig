@@ -178,7 +178,10 @@ function drivePage (root, c)
     const drives = (s.fxDrives || []);
     const parts = chain.recipe.map ((name, i) => ({ name, i })).filter ((p) => p.i > 0 && drives.includes (p.name));
     const colour = chainColour (c);
-    const slots = chain.slots.map ((slot, i) => ({ slot, i })).filter ((x) => isDriveType (x.slot.type));
+    // The drives, and each drive's own EQ (a graphic EQ straight after a drive, or after such an EQ: it came with the drive preset, 31 Dec 2026).
+    const own = [];
+    chain.slots.forEach ((slot, i) => own.push (isDriveType (slot.type) || (slot.type === 'eq' && i > 0 && own[i - 1])));
+    const slots = chain.slots.map ((slot, i) => ({ slot, i })).filter ((x) => own[x.i]);
     const base = 'Electric Base 1';     // Tom's electric chain with no drive, built into the app (30 Nov 2026)
     const canSplit = fx.presets.includes (base) && /electric/i.test (chain.name) && drives.length > 0;
 

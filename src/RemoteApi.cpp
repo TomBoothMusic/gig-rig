@@ -2215,6 +2215,19 @@ juce::var RemoteApi::live()
 
         l->setProperty ("fxm", chains);
 
+        // The Match button (31 Dec 2026): only while a match listens, and for a few seconds after with its outcome.
+        if (const auto m = rack.matchNow(); m.chain >= 0)
+        {
+            auto* mo = obj();
+            mo->setProperty ("c", m.chain);
+            mo->setProperty ("i", m.slot);
+            mo->setProperty ("busy", m.busy ? 1 : 0);
+            mo->setProperty ("failed", m.failed ? 1 : 0);
+            mo->setProperty ("p", tidy (m.progress));
+            mo->setProperty ("text", m.text);
+            l->setProperty ("fxMatch", juce::var (mo));
+        }
+
         // Each chain effect's lamp that the sound lights (the source enhancer's Active, 28 Dec 2026): listed only while some
         // chain holds an effect that has one, 1 or 0 for those, null for the rest.
         {
@@ -3349,6 +3362,23 @@ juce::String RemoteApi::doEffects (const juce::String& op, const juce::var& c, j
 
     if (slot < 0 || slot >= (int) model.slots.size())
         return "That effect is not there any more.";
+
+    // Match (Tom, 31 Dec 2026): a drive's level set so it is as loud as bypass, judged on what is played now. The rack does the
+    // listening over the next few seconds (live "fxMatch" shows it); "stop" gives it up with the level where it is.
+    if (op == "fx.match")
+    {
+        if ((bool) c.getProperty ("stop", false))
+        {
+            rack.stopMatch();
+            return {};
+        }
+
+        if (const auto error = rack.startMatch (chain, slot); error.isNotEmpty())
+            return error;
+
+        answer = "Match: play now...";
+        return {};
+    }
 
     if (op == "fx.slotOn")
     {
