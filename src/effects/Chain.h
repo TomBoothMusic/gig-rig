@@ -90,10 +90,10 @@ public:
     /** The Match button (31 Dec 2026, LevelMatch.h): from now on add up how loud the sound going into this slot and the
         sound leaving it are, afresh (-1 = stop, which is how every chain starts). It only listens: the chain's sound
         is the same samples with or without it, and while nothing is watched nothing more is worked on. */
-    void watchSlot (int slot) noexcept              { probe.watch (slot); }
-    int watchedSlot() const noexcept                { return probe.watched(); }
+    void watchSlot (int slot) noexcept              { probe->watch (slot); }
+    int watchedSlot() const noexcept                { return probe->watched(); }
     /** What has been heard at the watched slot since watchSlot: only while it is fully on and sound is going in. */
-    LevelProbe::Heard slotHeard() const noexcept    { return probe.heard(); }
+    LevelProbe::Heard slotHeard() const noexcept    { return probe->heard(); }
     /** Frees effect sets the audio thread has finished with. Call often (a timer). */
     void collectGarbage();
     /** Delay through the slots that are on. */
@@ -186,7 +186,9 @@ private:
     // this many samples more, so what they still held of it has died away before they rest: started again later they
     // start clean.
     int sideWarm = 0;
-    LevelProbe probe;               // the Match button's listening (watchSlot)
+    // The Match button's listening (watchSlot). On the heap: a probe is about 3 KB and the mixer holds over a hundred chains, which
+    // doubled an AudioEngine and overflowed the 1 MB stack of a Windows self-test that keeps one as a local (31 Dec 2026).
+    std::unique_ptr<LevelProbe> probe { std::make_unique<LevelProbe>() };
     BlockLaps* lapsTo = nullptr;    // audio thread (setLaps)
     int lapFirst = 0, lapRest = 0;
 };

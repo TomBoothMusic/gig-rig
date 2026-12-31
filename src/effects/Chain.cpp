@@ -253,7 +253,7 @@ void Chain::prepare (double sampleRate, int maxBlockSize)
     wetSide.assign ((size_t) maxBlock, 0.0f);
     splitBase.assign ((size_t) maxBlock, 0.0f);
     splitDi.assign ((size_t) maxBlock, 0.0f);
-    probe.prepare (rate);
+    probe->prepare (rate);
 
     freeAll();
     live = latest = build (current);
@@ -439,7 +439,7 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
 {
     const float step = 1.0f / (float) fadeLength;
     const bool tapping = tapTo != nullptr && &b == live;
-    const int probeAt = &b == live ? probe.slotNow() : -1;      // the Match button's slot (-1, nearly always: nothing listens)
+    const int probeAt = &b == live ? probe->slotNow() : -1;      // the Match button's slot (-1, nearly always: nothing listens)
     // Each effect of the row in use is timed as its own piece; an old row (fading or ringing out) as the chain's "rest".
     // An effect's lap is pressed as the next one starts (the loop below leaves an effect in three places) and after the last.
     BlockLaps* const laps = lapsTo;
@@ -538,7 +538,7 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
         {
             const bool probing = probeAt == (int) k;
             if (probing)
-                probe.hearIn (buffer, n);
+                probe->hearIn (buffer, n);
 
             if (second)
                 s.fx->processCarrying (buffer, side, n);
@@ -560,7 +560,7 @@ void Chain::runBuilt (Built& b, float* buffer, int n, int from, float* side) noe
                 }
 
             if (probing)
-                probe.hearOut (buffer, n);
+                probe->hearOut (buffer, n);
 
             continue;
         }
