@@ -50,17 +50,30 @@ SlotModel SlotModel::fresh (const std::string& type)
 {
     SlotModel slot { type, true, {}, {} };
 
+    // A newly added FET limiter starts on its circuit at Tom's own electric setting (31 Dec 2026: "New circuit with
+    // same input setting at ratio of 4 for a starting point but level match the input"): Input 4.4, Attack 2.55,
+    // Release 5, Ratio 4, Mix 82.7, and the Output that makes it as loud switched on as switched off. That Output was
+    // found as the drives' bypass levels were (LevelMatch.cpp: Zwicker loudness on his dry take at the rig's level; at
+    // -3.75 dB the two are within a fiftieth of a dB). The effect's own starts are untouched: saved sounds read as before.
     if (type == "comp")
+    {
         slot.setParam ("circuit", 1.0f);
+        slot.setParam ("input", 4.4f);
+        slot.setParam ("output", -3.75f);
+        slot.setParam ("attack", 2.55f);
+        slot.setParam ("release", 5.0f);
+        slot.setParam ("ratio", 0.0f);
+        slot.setParam ("mix", 82.7f);
+    }
 
-    // A newly added vibrato starts just audible (Tom, 31 Dec 2026: 2 Hz at Depth 10 was barely there, the deep ones far
-    // too much). What is heard is how far the pitch bends, Speed and Depth together. A first guess until he picks a
-    // clip off the listening page's ladder; the effect's own start (5 Hz, 40) is untouched, so saved sounds read as before.
+    // A newly added vibrato starts just audible: Speed 3 Hz, Depth 10, Tom's pick off the listening page (31 Dec 2026;
+    // 2 Hz at Depth 10 was barely there, the deep ones far too much). What is heard is how far the pitch
+    // bends, Speed and Depth together. The effect's own start (5 Hz, 40) is untouched, so saved sounds read as before.
     if (type == "vibrato")
     {
         slot.setParam ("circuit", 1.0f);
         slot.setParam ("speed", 3.0f);
-        slot.setParam ("depth", 15.0f);
+        slot.setParam ("depth", 10.0f);
     }
 
     // The green overdrive's tone stage from its circuit is Tom's pick (30 Dec 2026): a newly added one says so, as the

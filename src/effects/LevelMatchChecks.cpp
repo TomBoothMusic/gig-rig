@@ -196,7 +196,8 @@ void levelMatchChecks (const Check& check)
                 othersOk = othersOk && fresh.param (d->id, -999.0f) == -999.0f;
             else
                 for (const auto& [k, v] : fresh.params)
-                    othersOk = othersOk && (k == "circuit" || (t.id == "vibrato" && (k == "speed" || k == "depth")));   // the only other things fresh() writes
+                    othersOk = othersOk && (k == "circuit" || (t.id == "vibrato" && (k == "speed" || k == "depth"))
+                                             || (t.id == "comp" && (k == "input" || k == "output" || k == "attack" || k == "release" || k == "ratio" || k == "mix")));   // the only other things fresh() writes
         }
 
         check (freshOk, "swapping drives: a drive newly added to a chain starts at its bypass level");
