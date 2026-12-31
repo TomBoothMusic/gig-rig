@@ -53,8 +53,15 @@ SlotModel SlotModel::fresh (const std::string& type)
     if (type == "comp")
         slot.setParam ("circuit", 1.0f);
 
+    // A newly added vibrato starts just audible (Tom, 31 Dec 2026: 2 Hz at Depth 10 was barely there, the deep ones far
+    // too much). What is heard is how far the pitch bends, Speed and Depth together. A first guess until he picks a
+    // clip off the listening page's ladder; the effect's own start (5 Hz, 40) is untouched, so saved sounds read as before.
     if (type == "vibrato")
+    {
         slot.setParam ("circuit", 1.0f);
+        slot.setParam ("speed", 3.0f);
+        slot.setParam ("depth", 15.0f);
+    }
 
     // The green overdrive's tone stage from its circuit is Tom's pick (30 Dec 2026): a newly added one says so, as the
     // starter presets do. The switch still starts off in the effect, so every file saved before it reads as before.

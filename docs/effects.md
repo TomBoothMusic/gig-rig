@@ -2384,6 +2384,9 @@ under the face, added after `rise`):
   the switch reads as off: Tom's fourteen saved vibratos (0.8 to 1 Hz, Depth 14.5 to 22) sound as they did.
 - **On** is the compact vibrato pedal of 1982 as far as its published figures go. A vibrato newly added to a chain
   says Circuit on (`SlotModel::fresh` in `Chain.cpp`, the same road as the FET limiter's switch).
+  It also starts just audible, Speed 3 Hz and Depth 15 (Tom, 31 Dec 2026: 2 Hz at Depth 10 was barely there).
+  What the ear hears is how far the pitch bends, and that is Speed and Depth together: at the same Depth, twice
+  the Speed bends about twice as far. A saved preset or song keeps its own Speed and Depth.
 
 No maker's name or model number is in the repository; Tom's `Gear names.txt` has the real one.
 
