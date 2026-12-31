@@ -2968,14 +2968,14 @@ is off, and Tom keeps it at a modest setting all night. If he wants one it is a 
 three ways to run it (a list that changes nothing, `--go`, `--undo`) and a kept copy of every file it changes, in a
 folder "Before amp reverb" beside it. **It has not been run on Tom's files and waits for his pick.**
 
-A `spring` goes into the amp's Reverb only when it comes **straight after** an amp whose capture is drawn as the combo
-(a tremolo may sit between). The knob is set so the reverb is as loud against the amp as the old one was, measured
+A `spring` goes into the amp's Reverb when an amp whose capture is drawn as the combo comes before it in the chain
+(the nearest one). The knob is set so the reverb is as loud against the amp as the old one was, measured
 with both effects' own code on Tom's take. Decay, Tone and Dwell are let go (the amp has one knob; its springs ring
-about 3 seconds where Tom's old settings rang 1.2 to 2.1, so the same loudness is a longer, quieter tail). A spring
-with other effects between it and the amp **stays as it is**, because moving it would put those effects after the
-reverb where they were before it. On the copy of Tom's files of 8 Dec 2026 that means: 8 of the 16 presets with a
-spring would move (to Reverb 1.65 or 2.1), and the 8 built on his full electric chain (flanger, chorus, vibrato, vibe
-and three delays between the amp and the spring) would stay, with the five songs that set that chain's spring.
+about 3 seconds where Tom's old settings rang 1.2 to 2.1, so the same loudness is a longer, quieter tail). Until
+31 Dec 2026 a spring with other effects between it and the amp stayed; Tom's word that day: "This spring should
+definitely move to the AMP, and we'll get rid of the spring reverb out of the chain". So it now moves too, and the
+list says which effects the reverb now comes before. On the copy of Tom's files of 8 Dec 2026 all 16 presets with a
+spring move (to Reverb 1.65 to 3.44), and the songs that set the spring get one amp Reverb line.
 
 ### The other amps
 

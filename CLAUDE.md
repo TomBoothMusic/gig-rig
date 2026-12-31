@@ -801,7 +801,7 @@ the file's top; **the checks hold the send and return to the circuit's true answ
 move with it.** Above 1 the amp is an effect with a tail (`hasTail`), and **`Effect::restartTail`** (new: an effect with a tail AND something that must
 not restart clears only its tail there; `Chain::resetEach` calls it) clears only the springs, never the amp model. Saved with presets and songs, not
 kept per capture. Only the combo's face shows it (`VIB` in `remote/gear.js`: a new amp face must leave it out too); **no knob on an amp that never had
-this reverb**. No switch job. `tools/spring_to_amp_reverb.py` (list, `--go`, `--undo`) moves a `spring` straight after a combo capture into it and is
+this reverb**. No switch job. `tools/spring_to_amp_reverb.py` (list, `--go`, `--undo`) moves a `spring` after a combo capture into it (effects between too: Tom, 31 Dec 2026, "get rid of the spring reverb out of the chain") and is
 **not run until Tom picks**; `spring` itself is untouched and still offered. No maker's name or model number in its files. Id: never rename.
 **The blue overdrive, from the circuit** (30 Dec 2026, Tom: the first copy's clipping was good but its tone muddy, and a drive should sound good the moment it is
 swapped in; `docs/effects.md`, "The blue overdrive, from the circuit"; **not heard by Tom until he says so**): effect `bluescircuit` (`src/effects/bluescircuit/`),
