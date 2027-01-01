@@ -1177,7 +1177,9 @@ GR.watchScrolling = (main) =>
     if (window.ResizeObserver)
     {
         let looking = false;
-        const look = () => { if (looking) return; looking = true; requestAnimationFrame (() => { looking = false; GR.fitStrip(); }); };
+        // --main-h: the page's own height, so a chain's list of blocks (.rail) can keep to it and scroll by itself (Tom, 1 Jan 2027).
+        const look = () => { main.style.setProperty ('--main-h', main.clientHeight + 'px');
+            if (looking) return; looking = true; requestAnimationFrame (() => { looking = false; GR.fitStrip(); }); };
         const ro = new ResizeObserver (look);
         ro.observe (main);
         new MutationObserver (() => { const root = main.querySelector (':scope > .screen'); if (root) ro.observe (root); }).observe (main, { childList: true });
@@ -1190,6 +1192,14 @@ GR.watchScrolling = (main) =>
     strip-fit has it only while it scrolls (the Looper, Switches, Build and the mixer's faders: on a tablet, and on a phone
     upright, they fit, and the strip only took room). Every other screen keeps it. Looked at again whenever the page or the
     screen changes size. */
+// A page with a chain of blocks down its side (the Rec mix, the Remaster window, a mixer channel, effect or output) opens on its
+// FIRST block when it is come into from anywhere else (Tom, 1 Jan 2027: "you're sort of entering randomly, not going back to where
+// you were"); redrawn, or stepped to the next channel of the same kind, it stays on the block it was on. A jump straight to one
+// block (Room EQ, Order's way back) says so with GR.keepBlock() first.
+let chainWas = null, chainNow = null, chainKeep = false;
+GR.cameInto = (key) => { const fresh = chainWas !== key && ! chainKeep; chainNow = key; chainKeep = false; return fresh; };
+GR.keepBlock = () => { chainKeep = true; };
+
 GR.fitStrip = () =>
 {
     const main = document.getElementById ('main'), root = main && main.querySelector (':scope > .screen');
@@ -1228,6 +1238,7 @@ GR.render = (force) =>
     const top = main.scrollTop;
     const sides = [...main.querySelectorAll ('[data-keep-scroll]')].map ((e) => [e.dataset.keepScroll, e.scrollLeft, e.scrollTop]);
     GR.onLive = null;
+    chainWas = chainNow; chainNow = null;
     const root = h ('div', { class: 'screen screen-' + GR.ui.tab });
     root.append = (...kids) => kids.flat (Infinity).forEach ((k) => { if (k !== null && k !== undefined && k !== false) Element.prototype.append.call (root, k); });    // a screen may hand over nothing, or a list
     (GR.screens[GR.ui.tab] || GR.screens.looper) (root);
