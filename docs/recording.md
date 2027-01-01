@@ -691,7 +691,9 @@ gave before, and nothing is heard differently.
   (`main { overscroll-behavior: none }`): the wiggle Tom saw at the bottom.
 - **The block list stands still** (the same evening, Tom: on the Rec mix the chips scrolled away with a long block's page):
   a chain's list down the left (the Rec mix, the Remaster window, the mixer's channel and output pages) keeps to the page's
-  height and scrolls by itself when it is longer; a block picked there opens at the top of its page.
+  height and scrolls by itself when it is longer; a block picked there opens at the top of its page. Come into from
+  anywhere else, such a page opens on its FIRST block (Balance on the Rec mix, Input on a channel); redrawn, or stepped to
+  the next channel, it stays where it was (`GR.cameInto`, `GR.keepBlock` in `remote/core.js`).
 
 ## The client copy
 

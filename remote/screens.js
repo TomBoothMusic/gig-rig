@@ -1520,6 +1520,7 @@ function mixPage (root, page)
     // same block even where that channel's blocks are in another order.
     GR.ui.mixRail = GR.ui.mixRail || {};
     GR.ui.mixRailName = GR.ui.mixRailName || {};
+    if (GR.cameInto ('mix:' + kind)) { GR.ui.mixRail[kind] = 0; GR.ui.mixRailName[kind] = null; }     // from another screen: the first block
     const named = items.findIndex ((it) => it.label === GR.ui.mixRailName[kind]);
     const picked = named >= 0 ? named : GR.clamp (GR.ui.mixRail[kind] || 0, 0, items.length - 1);
 
@@ -1551,7 +1552,7 @@ function mixOrderPage (root, c)
     {
         GR.ui.mixMoving = null;
         GR.ui.mixPage = { kind: 'ch', i: c };
-        if (label) { GR.ui.mixRailName = GR.ui.mixRailName || {}; GR.ui.mixRailName.ch = label; }
+        if (label) { GR.ui.mixRailName = GR.ui.mixRailName || {}; GR.ui.mixRailName.ch = label; GR.keepBlock(); }
         GR.render();
     };
     const setOrder = async (next) =>
@@ -1617,6 +1618,7 @@ function venueSheet()
             .sort ((x, y) => outputRun.indexOf (x.b.type) - outputRun.indexOf (y.b.type));
         GR.ui.mixRail.out = Math.max (0, shown.findIndex ((x) => x.i === block));
         GR.ui.mixRailName.out = null;
+        GR.keepBlock();
         GR.ui.eqFull = full ? 'out0.0' : null;
         GR.renderSheets();
         GR.render();
@@ -2601,6 +2603,7 @@ GR.screens.record = (root) =>
     {
         const mp = (GR.live && GR.live.master) || {}, studio = (GR.live && GR.live.studio) || { on: false, db: -20 };
         const items = recMixItems().filter ((x) => x.label !== 'Balance' && x.label !== 'Pan' && x.label !== 'Phone');
+        if (GR.cameInto ('master')) GR.ui.masterRail = 0;
         const picked = GR.clamp (GR.ui.masterRail || 0, 0, items.length - 1);
         const spk = (by) => GR.send ({ op: 'rec.set', key: 'studioDb', value: GR.clamp (Math.round (studio.db) + by, -60, 6) }, true).then (() => GR.render());
         const exit = () => GR.send ({ op: 'master.close' }, true).then (() => go ({ kind: 'recs' }));
@@ -2631,6 +2634,7 @@ GR.screens.record = (root) =>
     if (page && page.kind === 'mix')
     {
         const items = recMixItems();
+        if (GR.cameInto ('rec')) GR.ui.recRail = 0;
         const picked = GR.clamp (GR.ui.recRail || 0, 0, items.length - 1);
         root.append (
             pageHead (() => go (null), 'Record', 'Rec mix', r.hear ? 'On main' : 'File only'),
