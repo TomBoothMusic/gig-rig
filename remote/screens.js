@@ -2699,14 +2699,14 @@ GR.screens.record = (root) =>
         root.append (
             pageHead (() => go ({ kind: 'recs' }), 'Recordings', x.name, facts (x)),
             line,
-            group ('Play it back', '#ff5a52',
+            group ('Playback', '#ff5a52',
                 playing
                     ? h ('button', { class: 'choice on', onclick: () => order ({ op: 'check.stop' }) }, h ('b', { text: 'Stop soundcheck' }), h ('small', { text: 'Back to live inputs.' }))
                     : h ('button', { class: 'choice', disabled: ! (x.check > 0), onclick: () => order ({ op: 'check.start', name: x.name, loop: true, loops: withLoops }) }, h ('b', { text: 'Soundcheck' }),
                         h ('small', { text: x.check > 0 ? 'The night through the rig as it is now. Live sound, round and round.' : 'No raw files.' })),
                 h ('button', { class: 'choice' + (withLoops ? ' on' : ''), 'aria-pressed': withLoops ? 'true' : 'false', disabled: playing || ! (x.check > 0), onclick: () => { GR.ui.recLoops = ! withLoops; GR.render(); } },
                     h ('b', { text: withLoops ? 'Footwork: on' : 'Footwork: off' }), h ('small', { text: 'Looper, kicks, FX switches, pedal, as played.' }))),
-            group ('Make a new mix', '#f2a93b',
+            group ('Post production', '#f2a93b',
                 h ('button', { class: 'choice', disabled: ! (x.check > 0) || playing || !! liveMaster.on, onclick: () => go ({ kind: 'tune', name: x.name }) },
                     h ('b', { text: '1  Tune vocal' }), h ('small', { text: x.check > 0 ? 'Optional. Gentle pitch fix of a raw vocal.' : 'No raw files.' })),
                 h ('button', { class: 'choice', disabled: ! (x.check > 0) || !! liveMaster.on,
@@ -2723,7 +2723,7 @@ GR.screens.record = (root) =>
                     h ('b', { text: '4  Client copy' }),
                     h ('small', { text: liveClient.on ? liveClient.now + ' (' + Math.round ((liveClient.done || 0) * 100) + '%)'
                                        : ! newest ? 'No master yet.' : newest.client ? 'Made: ' + newest.client : 'MP3 of the master to send, named by song.' }))),
-            group ('Look after it', '#8a96a8',
+            group ('Manage', '#8a96a8',
                 h ('button', { class: 'choice' + (x.kept ? ' on' : ''), 'aria-pressed': x.kept ? 'true' : 'false', onclick: () => order ({ op: 'recs.keep', name: x.name, on: ! x.kept }) },
                     h ('b', { text: x.kept ? 'Kept' : 'Keep' }), h ('small', { text: 'Safe from Clear.' })),
                 h ('button', { class: 'choice', disabled: ! recs.drives.length || !! liveCopy.on, onclick: () => copyTo ([x.name]) }, h ('b', { text: 'Copy to USB' }),
@@ -2777,7 +2777,7 @@ GR.screens.record = (root) =>
     root.append (
         h ('section', { class: 'card rec-card' + (live0.on ? ' now' : '') },
             h ('div', { class: 'rec-top' }, button, h ('div', { class: 'rec-read' }, clock, h ('div', { class: 'rec-meters', 'aria-hidden': 'true' }, meters.map ((i) => h ('div', { class: 'meter flat' }, i))), line, room))),
-        group ('Tonight: what is recorded', '#ff5a52',
+        group ('Record setup', '#ff5a52',
             h ('div', { class: 'choices' },
                 h ('button', { class: 'choice go', disabled: !! live0.on, onclick: () => go ({ kind: 'channels' }) }, h ('b', { text: 'Channels' }),
                     h ('small', { text: listed.filter ((x) => x.ch.rec !== 'none').length + '/' + listed.length + ' recorded' + (unused.length ? ', ' + unused.length + ' off' : '') + '. Rec point each.' })),
@@ -2786,7 +2786,7 @@ GR.screens.record = (root) =>
             h ('div', { class: 'choices' },
                 h ('button', { class: 'choice go', onclick: () => go ({ kind: 'files' }) }, h ('b', { text: 'Files' }),
                     h ('small', { text: r.files.length + (r.files.length === 1 ? ' file: ' : ' files: ') + ([r.mix ? 'rec mix' : null, r.main ? 'main' : null, r.fx ? 'FX' : null, r.check ? 'raw' : null].filter (Boolean).join (', ') || 'none') + (m.on ? '' : '. Mixer off: raw only') })))),
-        group ('After the gig', '#f2a93b',
+        group ('Post production', '#f2a93b',
             h ('div', { class: 'choices' },
                 h ('button', { class: 'choice go' + (checkOn ? ' on' : ''), onclick: () => go ({ kind: 'recs' }) }, h ('b', { text: 'Recordings' }),
                     h ('small', { text: checkOn ? 'Soundcheck: ' + GR.live.check.name : ((GR.state.recordings || { list: [] }).list.length) + ' on the rig. Soundcheck, tune, remix, remaster, copy.' })))));

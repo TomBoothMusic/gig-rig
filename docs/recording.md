@@ -246,7 +246,7 @@ heard as it would be live.
 
 1. Open the **Recordings** tab (on the phone: **Record**, then **Recordings**).
 2. Click a recording. Its line says how many sockets it can play, or "no raw files".
-3. Click **Play as a soundcheck** (on the phone: **Soundcheck**, under **Play it back**). Click it again to stop.
+3. Click **Play as a soundcheck** (on the phone: **Soundcheck**, under **Playback**). Click it again to stop.
 
 What to know:
 
@@ -670,13 +670,13 @@ Tidied 29 December 2026 (Tom: "I've already lost track of everything that I've b
 review page). **Not tried by Tom until he says so.** Only buttons moved and words changed: every button gives the order it
 gave before, and nothing is heard differently.
 
-- **The front page** has the Record button, then two groups in fixed colours. **Tonight: what is recorded** (red):
+- **The front page** has the Record button, then two groups in fixed colours. **Record setup** (red):
   **Channels** (each channel's Rec point), **Rec mix** (the client's stereo mix: Balance, Pan, the master chain) and
   **Files** (which files a recording writes, and the list of them; until that day the four switches and the list were on
-  the front page). **After the gig** (amber): **Recordings**.
-- **A recording's page** has three groups. **Play it back** (red): **Soundcheck** (was Virtual soundcheck) with its
-  **Footwork** switch (was Replay footwork) beside it. **Make a new mix** (amber), in the order the work is done:
-  **1 Tune vocal**, **2 Remix**, **3 Remaster** (was Master again), **4 Client copy** (29 Dec 2026, "The client copy" below). **Look after it** (grey): **Keep**, **Copy to USB**,
+  the front page). **Post production** (amber): **Recordings**.
+- **A recording's page** has three groups. **Playback** (red): **Soundcheck** (was Virtual soundcheck) with its
+  **Footwork** switch (was Replay footwork) beside it. **Post production** (amber), in the order the work is done:
+  **1 Tune vocal**, **2 Remix**, **3 Remaster** (was Master again), **4 Client copy** (29 Dec 2026, "The client copy" below). **Manage** (grey): **Keep**, **Copy to USB**,
   **Delete**. The page's own **Stems** switch has gone: it is in Rec's pop-up, where it does its job.
 - **One name for the chain:** the recording mix's row of effects is the **master chain** on every page; the Remix
   window's button to it says **Chain** (was Master).
@@ -685,6 +685,10 @@ gave before, and nothing is heard differently.
 - **Colours follow the mixer:** every channel on the Record screen (Channels, Balance, Pan, the Remix faders, and the vocals
   to pick from in Tune vocal) is drawn in its mixer channel's colour, and every effect in its slot's colour, so a colour
   changed on the Mixer screen changes here too.
+- **Desk words and a fit for the board** (1 January 2027, Tom on the board's screen): the groups are named as a desk names
+  them (Record setup, Post production; Playback, Post production, Manage) and the Record screen's buttons are a little
+  shorter, so every Record page but the Rec mix's fits a 1024 x 600 screen with no scroll. No page bounces at its end any more
+  (`main { overscroll-behavior: none }`): the wiggle Tom saw at the bottom.
 
 ## The client copy
 
@@ -692,7 +696,7 @@ Built 29 Dec 2026 (Tom's yes to "one button that takes a finished master, names 
 to send"). **Not tried by Tom until he says so.**
 
 A master is a 24-bit WAV at the recordings' rate: right for you, too big to send. **4 Client copy** on a recording's page
-(Make a new mix) makes the same sound as an **MP3 at 320 kbps**, about 2.4 MB a minute, which plays on every phone and
+(Post production) makes the same sound as an **MP3 at 320 kbps**, about 2.4 MB a minute, which plays on every phone and
 computer. With one master it starts at once; with several it asks which. The Remaster window's Keep step also has
 **Keep + client copy**, which keeps the master and makes its copy straight away.
 
