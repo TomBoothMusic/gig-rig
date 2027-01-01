@@ -241,8 +241,8 @@ void bluesCircuitChecks (const Check& check)
             fresh.setParam ("level", 10.0f);
             fresh.prepare (96000.0, 64);
             run (fresh, std::vector<float> (3 * 96000, 0.0f));
-            const auto a = run (hot, sine (440.0, 0.2, 0.1, 96000.0)), b = run (fresh, sine (440.0, 0.2, 0.1, 96000.0));
-            for (size_t i = 0; i < a.size(); ++i) noteDiff = std::max (noteDiff, (double) std::abs (a[i] - b[i]));
+            const auto hotNote = run (hot, sine (440.0, 0.2, 0.1, 96000.0)), freshNote = run (fresh, sine (440.0, 0.2, 0.1, 96000.0));
+            for (size_t i = 0; i < hotNote.size(); ++i) noteDiff = std::max (noteDiff, (double) std::abs (hotNote[i] - freshNote[i]));
         }
         check (hotFine && hotWorst < 40 && hotAfter < 1.0e-4 && noteDiff < 0.05,
                "bluescircuit: a sound 40 and 100 dB over full scale is solved at every sample (most steps " + std::to_string (hotWorst) + "), stays in reach,"
