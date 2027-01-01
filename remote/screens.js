@@ -3007,7 +3007,7 @@ GR.screens.rig = (root) =>
         return;
     }
 
-    GR.ui.rigPage = null;
+    if (! (page && page.kind === 'card')) GR.ui.rigPage = null;
 
     // ---- the health list: green, amber or red, one line each ----
     const healthList = h ('ul', { class: 'health' });
@@ -3285,22 +3285,12 @@ GR.screens.rig = (root) =>
     // The Board check's door: the plywood test board, part by part (boardcheck.js). A workshop tool, so it sits low on the screen.
     const bringDoor = GR.boardCheckDoor();
 
-    root.append (
-        GR.demo ? h ('section', { class: 'card demo-card' },
+    const demoCard = GR.demo ? h ('section', { class: 'card demo-card' },
             h ('h2', { text: 'This is the demo' }),
             h ('p', { text: 'Nothing here is connected to the rig, so nothing can break. The songs, sounds and mixer are a copy of Tom\'s laptop set-up. The looper is a simple stand-in that follows the switches, so the loops are pretend and the meters are made up.' }),
             h ('p', { class: 'hint', text: 'Loading a preset or a mixer set-up only says what would happen, because the demo does not have those files. Everything else can be changed, built, tried and saved, and is forgotten when the demo starts again.' }),
-            h ('button', { class: 'btn', onclick: () => GR.ask ('Start the demo again from the beginning?', 'Start again', () => { GR.demoRig.reset(); GR.toast ('The demo is back at the start.'); }) }, 'Start the demo again')) : null,
-        startButton,
-        offButton,
-        gigCard,
-        h ('section', { class: 'card' }, healthHead, healthList),
-        histCard,
-        backupCard,
-        recoverCard,
-        spareCard,
-        wifiCard,
-        h ('section', { class: 'card' },
+            h ('button', { class: 'btn', onclick: () => GR.ask ('Start the demo again from the beginning?', 'Start again', () => { GR.demoRig.reset(); GR.toast ('The demo is back at the start.'); }) }, 'Start the demo again')) : null;
+    const factsCard = h ('section', { class: 'card' },
             h ('h2', { text: 'Rig' }),
             h ('dl', { class: 'facts' },
                 h ('dt', { text: 'Audio' }), h ('dd', { text: r.open ? r.device : 'No audio device is open' }),
@@ -3308,17 +3298,46 @@ GR.screens.rig = (root) =>
                 r.pedal ? h ('dt', { text: 'RC-600' }) : null, r.pedal ? h ('dd', { text: 'Connected' }) : null,     // only while plugged in (14 Dec 2026)
                 h ('dt', { text: 'DSP peak' }), h ('dd', {}, load),
                 h ('dt', { text: 'Late' }), h ('dd', {}, late),
-                h ('dt', { text: 'Build' }), h ('dd', { text: s.build }))),
-        audioCard,
-        dimCard,
-        clockCard,
-        bringDoor.el,
-        notesCard,
-        r.warnings.map ((w) => h ('div', { class: 'note warn', text: w })),
-        h ('section', { class: 'card' },
+                h ('dt', { text: 'Build' }), h ('dd', { text: s.build })));
+    const reportCard = h ('section', { class: 'card' },
             h ('h2', { text: 'Report' }),
             h ('button', { class: 'btn primary', onclick: copyReport }, 'Copy report'),
-            reportBox));
+            reportBox);
+
+    // The Rig screen as a front page of doors, like Record (UI sweep, 1 Jan 2027, Trial R2): the start-up check, Shut down, Gig mode
+    // and the health list stay on the front; every other card has a page of its own, whole, with Back. Only where a card is reached
+    // from changes.
+    const doors = [
+        { id: 'backup',  label: 'Backup',         cards: [backupCard] },
+        { id: 'wifi',    label: 'Wi-Fi',          cards: [wifiCard] },
+        { id: 'dim',     label: 'Brightness',     cards: [dimCard] },
+        { id: 'clock',   label: 'Clock',          cards: [clockCard] },
+        { id: 'hist',    label: 'History',        cards: [histCard] },
+        { id: 'audio',   label: 'Audio',          cards: [factsCard, audioCard] },
+        { id: 'spare',   label: 'Spare drive',    cards: [spareCard] },
+        { id: 'recover', label: 'Crash recovery', cards: [recoverCard] },
+        { id: 'notes',   label: 'Report',         cards: [reportCard, notesCard] },
+        { id: 'demo',    label: 'Demo',           cards: [demoCard] },
+    ].filter ((d) => d.cards[0]);
+    const door = page && page.kind === 'card' ? doors.find ((d) => d.id === page.id) : null;
+    if (page && ! door) GR.ui.rigPage = null;
+
+    if (door)
+    {
+        root.classList.add ('rig-card', 'rig-card-' + door.id);
+        root.append (pageHead (() => { GR.rigGo (null); }, 'Rig', door.label), door.cards);
+    }
+    else
+    {
+        root.classList.add ('rig-front');
+        root.append (
+            h ('div', { class: 'rig-top' }, startButton, offButton, gigCard),
+            r.warnings.map ((w) => h ('div', { class: 'note warn', text: w })),
+            h ('section', { class: 'card rig-health' }, healthHead, healthList),
+            h ('div', { class: 'choices rig-doors' },
+                doors.map ((d) => h ('button', { class: 'choice go', onclick: () => { GR.rigGo ({ kind: 'card', id: d.id }); } }, h ('b', { text: d.label }))),
+                bringDoor.el));
+    }
 
     watchBackup (backupLine, (l) =>
     {
@@ -3351,8 +3370,8 @@ function startCheck (root)
     // Where a tap on a tile goes: the place that fixes it.
     const goes = {
         song: () => GR.go ('songs', true),
-        backup: back,
-        restore: back,
+        backup: () => { GR.rigGo ({ kind: 'card', id: 'backup' }); },      // the Backup card's own page (Trial R2)
+        restore: () => { GR.rigGo ({ kind: 'card', id: 'backup' }); },
     };
 
     const tileFor = (x) =>

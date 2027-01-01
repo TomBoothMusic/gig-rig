@@ -4190,3 +4190,22 @@ html.rail .screen-mixer .pane-eq .eq-box { height: clamp(220px, calc(100dvh - 36
 }
 /* The Level knob a little smaller on a short screen (the board's), so the page fits under the meters */
 @media (min-height: 500px) and (max-height: 640px) { .screen-record.recmix .rec-master { gap: 6px; padding: 2px 0; } .screen-record.recmix .rec-master .mk-dial { --d: 150px; margin-top: 30px; margin-bottom: 4px; } }
+
+/* ===== Trial R2 (UI sweep proposals, 1 Jan 2027): the Rig screen as a front page of doors, like Record. The front: the start-up
+   check, Shut down and Gig mode in a row, the health list, and a door for every other card; each card on a page of its own. */
+.screen-rig.rig-front .rig-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; align-items: stretch; }
+.screen-rig.rig-front .rig-top > * { margin: 0; }
+.screen-rig.rig-front .rig-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; }
+.screen-rig.rig-front .rig-doors .choice { min-height: 52px; padding-top: 8px; padding-bottom: 8px; }
+.screen-rig.rig-front .gig-card .hint { margin: 4px 0 0; }
+html.rail .screen-rig.rig-front { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+html.rail .screen-rig.rig-front > .rig-top { grid-column: 1 / -1; grid-template-columns: 1fr 1fr 1.3fr; }
+html.rail .screen-rig.rig-front > .rig-doors { grid-column: 2; grid-row: span 2; }
+html.rail .screen-rig.rig-front > .rig-health { grid-column: 1; }
+/* A card's own page: one column, the card at its natural size */
+html.rail .screen-rig.rig-card { display: flex; flex-direction: column; max-width: 900px; }
+html.rail .screen-rig.rig-card { align-items: stretch; }
+/* Brightness on its own page, wide: the knobs and set-ups on the left, how each screen dims on the right */
+@media (min-width: 900px) {
+    .screen-rig.rig-card-dim > .card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 24px; align-items: center; }
+    .screen-rig.rig-card-dim > .card > h2, .screen-rig.rig-card-dim > .card > .note { grid-column: 1 / -1; } }
