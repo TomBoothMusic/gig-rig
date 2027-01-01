@@ -447,7 +447,7 @@ const railSetBy = (el) => !! (el && el.classList && el.classList.contains ('rail
     one row less to scroll on the board's screen; they are gone, but a page that still has an .eq-readout gets it there.) */
 const paneOf = (it) =>
 {
-    const body = it.build();
+    let body = it.build();
     const title = h ('h3', { class: 'pane-title', text: it.title || it.label });
     let readout = null;
     [].concat (body).forEach ((el) => { if (! readout && el && el.querySelector) readout = el.querySelector ('.eq-wrap:not(.eq-full) > .eq-readout'); });
@@ -457,6 +457,24 @@ const paneOf = (it) =>
     let eqHead = null;
     [].concat (body).forEach ((el) => { if (! eqHead && el && el.matches && el.matches ('.eq-wrap:not(.eq-full)')) eqHead = el.querySelector (':scope > .eq-head'); });
     if (eqHead) eqHead.classList.add ('eq-head-up');
+    // Trial M3 (UI sweep, 1 Jan 2027): on the Mixer's pages a block's on switch (and an effect slot's Type) go up on the title's
+    // row and the block's own head row (its group word and the switch) goes, so the face is a row higher; a channel's Input page
+    // takes its From / Name / Colour / On row up beside the title the same way. Only where things sit: the same controls.
+    let up = null;
+    if (GR.ui.tab === 'mixer' && ! eqHead && ! head && ! readout)
+    {
+        const els = [].concat (body).filter ((el) => el && el.querySelector);
+        const blockHead = els.map ((el) => el.matches ('.blocks.solo') ? el.querySelector (':scope > .block > .block-head') : null).find (Boolean);
+        const chTop = els.find ((el) => el.matches ('.ch-top'));
+        if (blockHead && ! blockHead.closest ('.block').querySelector ('.f-sat'))
+        {
+            const sw = blockHead.querySelector (':scope > .toggle');
+            const type = els.map ((el) => el.matches ('.fx-after') ? el : el.querySelector ('.fx-after')).find (Boolean);
+            if (sw) { blockHead.classList.add ('moved-up'); up = h ('div', { class: 'pane-up' }, type, sw); body = [].concat (body).filter ((el) => el !== type); }
+        }
+        else if (chTop) { chTop.classList.add ('ch-top-up'); up = chTop; body = [].concat (body).filter ((el) => el !== chTop); }
+    }
+    if (up) return h ('div', { class: 'pane pane-m3' }, h ('div', { class: 'pane-head' }, title, up), body);
     return h ('div', { class: 'pane' + (eqHead ? ' pane-eq' : '') }, readout || head || eqHead ? h ('div', { class: 'pane-head' }, title, head, eqHead, readout) : title, body);
 };
 

@@ -4110,3 +4110,16 @@ html.rail .screen-mixer .pane-eq .pane-head::after { content: ""; order: 4; flex
 html.rail .screen-mixer .pane-eq .pane-head .eq-head-up > label.inline { order: 5; }
 html.rail .screen-mixer .pane-eq .pane-head .eq-bands { order: 6; flex: 1 1 0; min-width: 0; justify-content: flex-start; }
 html.rail .screen-mixer .pane-eq .eq-box { height: clamp(220px, calc(100dvh - 366px), 400px); }
+
+/* ---- Trial M3 (UI sweep, 1 Jan 2027): a mixer block's on switch (and an effect slot's Type) up on the title's row; the block's
+   own head row (group word and switch) is gone. A channel's Input page has its From / Name / Colour / On row beside the title. ---- */
+.pane-m3 > .pane-head { flex-wrap: nowrap; align-items: center; }
+.pane-m3 > .pane-head > .pane-title { flex: none; margin: 0; }
+.pane-m3 .pane-up { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: 1 1 auto; min-width: 0; }
+.pane-m3 .pane-up .fx-after { margin: 0; flex: 0 1 240px; min-width: 0; }
+.pane-m3 .pane-up .fx-after .fx-type { flex-direction: row; align-items: center; gap: 8px; min-width: 0; width: 100%; font-size: 12px; }
+.pane-m3 .pane-up .fx-after .fx-type select { min-height: 40px; min-width: 0; flex: 1 1 auto; }
+.pane-m3 .block-head.moved-up { display: none; }
+.pane-m3 .blocks.solo .block-head.moved-up + .block-body { padding-top: 0; border-top: 0; }
+.pane-m3 > .pane-head > .ch-top-up { flex: 1 1 auto; min-width: 0; margin: 0; }
+@media (max-width: 520px) { .pane-m3 > .pane-head { flex-wrap: wrap; } .pane-m3 > .pane-head > .ch-top-up { flex-basis: 100%; } }
