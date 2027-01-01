@@ -885,6 +885,18 @@ juce::var RemoteApi::mixerJson()
         auto* o = obj();
         o->setProperty ("name", e.name.isNotEmpty() ? e.name : "Effect " + juce::String (f + 1));
         o->setProperty ("on", e.on);
+        // Its own level in each monitor's in-ears (1 Jan 2027); null = never set, the monitor's send feeds them.
+        {
+            juce::Array<juce::var> ears;
+            for (int m = 0; m < numMixMonitors; ++m)
+                ears.add (e.earDb[(size_t) m] < earsAsMonitor ? juce::var (tidy (e.earDb[(size_t) m])) : juce::var());
+            o->setProperty ("ear", ears);
+        }
+        // Duck (1 Jan 2027): the key channel's number (0 = none), how far it dips, the key's threshold and the release.
+        o->setProperty ("duckKey", e.duckKey + 1);
+        o->setProperty ("duck", tidy (e.duckDb));
+        o->setProperty ("duckThresh", tidy (e.duckThreshDb));
+        o->setProperty ("duckRelease", tidy (e.duckReleaseMs));
         // Slots 5 to 8 (28 Dec 2026), and any slot Tom removed (1 Jan 2027): the screens leave one out until + FX switches it on.
         o->setProperty ("spare", f >= firstSpareFx || e.removed);
         o->setProperty ("ret", tidy (e.returnDb));
@@ -2320,6 +2332,17 @@ juce::var RemoteApi::live()
 
             if (any)
                 mo->setProperty ("fxm", fxm);
+
+            // How far each ducked effect slot is turned down right now, in dB (1 Jan 2027): sent only while a slot has a key.
+            juce::Array<juce::var> ducks;
+            bool ducking = false;
+            for (int f = 0; f < numMixFx; ++f)
+            {
+                ducking = ducking || mixer.setup().fx[(size_t) f].duckKey >= 0;
+                ducks.add (tidy ((double) mixer.fxDuckDb (f)));
+            }
+            if (ducking)
+                mo->setProperty ("duck", ducks);
         }
 
         mo->setProperty ("limit", tidy ((double) mixer.outputLimiterDb (0)));
@@ -4521,6 +4544,25 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
             mixer.clearSongFx (i);
             answer = "FX " + juce::String (i + 1) + " removed. Save the act to keep it that way.";
         }
+        else if (key == "ear0" || key == "ear1")
+        {
+            // The effect's own level in that monitor's in-ears; the word "monitor" hands it back to the monitor's send.
+            e.earDb[(size_t) (key[3] - '0')] = value.isString() ? earsAsMonitor : db (mixOffDb, 10.0f);
+            if (value.isString() && value.toString() != "monitor")
+                return "An effect's in-ear level is a number of dB, or \"monitor\" to follow the monitor's send.";
+        }
+        else if (key == "duckKey")
+        {
+            // Duck's key: a channel's number, or 0 for none.
+            const int k = (int) value;
+            if (k < 0 || k > numMixChannels)
+                return "An effect's duck key is a channel's number, or 0 for none.";
+
+            e.duckKey = k - 1;
+        }
+        else if (key == "duck")         e.duckDb = db (0.0f, duckMaxDb);
+        else if (key == "duckThresh")   e.duckThreshDb = db (-60.0f, 0.0f);
+        else if (key == "duckRelease")  e.duckReleaseMs = db (50.0f, 2000.0f);
         else if (key == "reset")
         {
             // Back to how a fresh slot starts (Tom, 1 Jan 2027: start each effect from scratch, then name it once it sounds right):
@@ -4532,6 +4574,7 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
             e.removed = was.removed && ! was.on;
             e.returnDb = was.returnDb;
             e.monDb = was.monDb;
+            e.earDb = was.earDb;
             e.fillDb = was.fillDb;
             e.recDb = was.recDb;
             answer = "FX " + juce::String (i + 1) + " is as a fresh slot starts. Save the act to keep it that way.";

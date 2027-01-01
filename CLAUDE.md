@@ -288,6 +288,11 @@ is one tab that turns its page (FX 1/2): never add a tab or a row there** (Tom: 
 Save as default, **Reset** (`mix.fx` key `reset`: name, colour, effect and EQ to a fresh slot's; on, levels and sends stay), **Remove FX**), Feeds (every channel's send to it: the channels' own sends, `mix.ch` key `fxN`), EQ, the effect, Sends. `mix.fx` key `remove`:
 the slot back to how one starts, off, every send to it gone, `MixFxSetup::removed` (act key `removed=` in `[fx N]`, written only when set, never rename; **a
 slot that is on is never removed**; state `spare` is true for it, so the page's `hiddenFx` needs nothing more). Its level into the main mix is the venue's and stays.
+**Duck and an effect's in-ear level** (Tom, 1 Jan 2027; `docs/mixer.md`, "A slot's pages"; **not heard by Tom until he says so**): `MixFxSetup::duckKey` (a channel, -1
+none; `duckDb`, `duckThreshDb`, `duckReleaseMs`; act keys `duckkey=`, `duck=`, `duckthresh=`, `duckrelease=`, written only with a key): the key channel, after its processing
+and before its fader, turns the slot's whole wet sound down in `Mixer::process`. **No key, or a silent key, changes no sample** (a check). `MixFxSetup::earDb`
+(`earsAsMonitor` = never set = the monitor's send feeds its in-ears, as before; act keys `ears1=`, `ears2=`): the effect's own level in a live In-ears output; **set, it
+changes that in-ears output only** (a check). Never rename the keys. The same day the Bluetooth fader moved from the FX bank to the end of the Inputs (page only).
 **The effect slots** (Tom, 28 Dec 2026; `docs/mixer.md`, "The effect slots"; **not seen by Tom until he says so**): the mixer effects belong to no job.
 A fresh rig names them FX 1 to FX 4 with a flat EQ in front; `MixFxSetup::name` and `colour` are Tom's own (the act's: `[fx N]` keys `name=`, `colour=`, never
 rename; orders `mix.name` with `f`, `mix.fx` key `colour`; **looks only, a check**). **What a slot may hold is every effect whose line in
@@ -512,7 +517,7 @@ expression pedal is in `docs/mixer.md`. Keep them true.**
 - **Bluetooth on its own fader** (`src/BluetoothChannel.*`, 5 Dec 2026, Tom's ask; unproven on hardware; `docs/break-music.md`):
   a second player that only plays the phone's pipe, a plain fader (**it never fades by itself**: Tom's decision,
   5 Dec 2026), off at every start, level kept in `bluetooth.txt` (on Tom's disk: never rename). It rides the break music's road
-  into the main output. **Off, it must add nothing**; one pipe has one reader (`BreakMusic::pipeReader`). Page: Mixer, FX bank,
+  into the main output. **Off, it must add nothing**; one pipe has one reader (`BreakMusic::pipeReader`). Page: Mixer, the end of the Inputs (in the FX bank until 1 Jan 2027),
   strip **BT** (state and live `bt`, orders `bt.on`, `bt.level`); shown only where the phone's sound can be played (Linux).
 - **The tuner** (`src/Tuner.*`, full-screen strobe `src/StrobeTuner.*`, header strip `src/TunerStrip.*`,
   checks `src/TunerSelfTest.cpp`): listens to one socket before any effect; the note is worked out on

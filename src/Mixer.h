@@ -296,6 +296,9 @@ struct MixChannelSetup
     float recPan = 0.0f;                // its own pan, -1 left .. 1 right
 };
 
+/** MixFxSetup::earDb: this effect's level in a monitor's in-ears was never set, so it is the monitor's own send there, as before 1 Jan 2027. */
+constexpr float earsAsMonitor = 1000.0f;
+
 struct MixFxSetup
 {
     juce::String name;                  // Tom's own name for the slot ("FX 1" until he gives one); saved with the act
@@ -318,7 +321,22 @@ struct MixFxSetup
         no screen until + FX adds it again, the way FX 5 to FX 8 start. Only ever true while the slot is off; switching it on
         clears it. Saved with the act, key removed= in [fx N], written only when set, so every older act has none removed. */
     bool removed = false;
+    /** Duck (Tom, 1 Jan 2027: "the reverb or delay dips while you sing and comes up in the gaps"): the channel whose sound
+        turns this effect down, or -1 for none. It is heard after that channel's own processing and before its fader, loops
+        with it. The whole wet sound dips, everywhere it goes (main mix, monitors, in-ears, fills, the recording mix).
+        duckDb is how far it dips at most, duckThreshDb the level the key must reach, duckReleaseMs how long it takes to
+        come back. No key = not there at all, sample for sample. Saved with the act in [fx N], keys duckkey= (a channel
+        number), duck=, duckthresh=, duckrelease=, written only while there is a key: never rename. */
+    /** The effect's own level in each monitor's in-ears (Tom, 1 Jan 2027: "separate IEM send levels for FX"; more reverb in
+        the ears than in the wedge). earsAsMonitor = never set = the monitor's send feeds its in-ears too, as every build
+        before and every older act. Heard only while that monitor's In-ears output is live. Saved with the act in [fx N], keys
+        ears1=, ears2=, written only once set: never rename. */
+    std::array<float, numMixMonitors> earDb { earsAsMonitor, earsAsMonitor };
+    int duckKey = -1;
+    float duckDb = 6.0f, duckThreshDb = -40.0f, duckReleaseMs = 300.0f;
 };
+
+constexpr float duckMaxDb = 24.0f, duckKneeDb = 6.0f;
 
 /** MixOutputSetup::rigSocket: this output's socket on the rig was never chosen, so it is where it was before 9 Dec 2026
     (the main mix on Out 1 and Out 2, a monitor on its Aux socket, a fill on no socket). */
@@ -854,6 +872,13 @@ public:
         mark the unit calls 0. False when the effect in that slot has no meter. A slot switched off reads far down.
         Message thread; it only reads the figure the effect already keeps. */
     bool fxMeterDb (int f, float& db) const;
+    /** How far effect slot f is ducked right now, in dB (0 or less); 0 with no key. Reads one number the sound thread keeps. */
+    float fxDuckDb (int f) const noexcept
+    {
+        if (f < 0 || f >= numMixFx || now.fx[(size_t) f].duckKey < 0)
+            return 0.0f;
+        return 20.0f * std::log10 (juce::jmax (1.0e-3f, fxs[(size_t) f].duckShown.load (std::memory_order_relaxed)));
+    }
     /** Loudest the loops with no channel of their own got since the last call. */
     float takeStrayPeak() noexcept                      { return strayPeak.exchange (0.0f); }
     bool guardTripped() const noexcept                  { return guard.load(); }
@@ -1112,10 +1137,18 @@ private:
         std::atomic<bool> on { true };
         std::atomic<float> ret { 1.0f };
         std::array<std::atomic<float>, numMixMonitors> mon {};
+        std::array<std::atomic<float>, numMixMonitors> ear { -1.0f, -1.0f };     // its own level in that monitor's in-ears; below 0 = the monitor's send
         std::array<std::atomic<float>, numMixFills> fill {};
         std::atomic<float> peak { 0.0f };
 
         std::atomic<float> recGain { 1.0f };
+
+        // Duck (MixFxSetup::duckKey): the key channel or -1, the gain at full dip, the key's threshold and the release, and
+        // what the sound thread keeps between blocks: how loud the key has been, and the gain the wet sound is at now.
+        std::atomic<int> duckKey { -1 };
+        std::atomic<float> duckFloor { 1.0f }, duckThresh { 0.01f }, duckRelease { 0.3f };
+        float duckHeard = 0.0f, duckNow = 1.0f;
+        std::atomic<float> duckShown { 1.0f };      // for the screens: the gain now
 
         Glide retG, recG;
         std::array<Glide, numMixMonitors> monG, earG;

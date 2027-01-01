@@ -522,7 +522,7 @@ channel is until you switch it on.
   whatever was sent to it stays in the act for the next time it is switched on. To clear it
   as well, use **Remove FX** (next section).
 - **On an upright phone** the FX bank shows five faders at a time. With more than five to
-  show (the slots in use, and **BT** on the rig computer) the **FX** tab reads **FX 1/2**; tap
+  show the **FX** tab reads **FX 1/2**; tap
   it again while it is lit to turn to the second page, and again to come back. There is still
   one FX tab, so no tab gets narrower and no fader gets shorter.
 - **A channel's Sends page** shows a send for every slot in use, in rows.
@@ -593,6 +593,10 @@ For developers: `spatialRoleOf` and `startSpatialReverb` in `src/Mixer.cpp` (the
 
 ### A slot's pages: Setup, Feeds, EQ, the effect, Sends (1 January 2027)
 
+The same day the **Bluetooth fader (BT) moved to the end of the Inputs** (Tom: "that Bluetooth
+fader should probably go in the input section"): the phone's sound is a source, like a channel.
+It is drawn only while the faders show the main mix, because that is the only place it goes.
+
 Tom, 1 Jan 2027, after a first look on his phone: one slot was drawn grey and "there was no
 difference" inside it; he "couldn't find a way to delete" a slot; and a slot "needs its own
 input page ... a little bit more cohesive with the channel faders". **Not seen by Tom until he
@@ -626,10 +630,40 @@ takes:
 5. **Sends**: where the effect goes, its level into the main mix and into each monitor and fill.
 
 **The effect in the monitors** is set in two places that move the same faders: the slot's
-**Sends** page, and the FX faders with a monitor's chip picked above them. A monitor's send is
-its in-ears' send too (an In-ears output takes its monitor's sends), so while that person's
-in-ears are live the fader reads **Tom + IEM**. There is no separate level for the effect in the
-wedge and in the in-ears.
+**Sends** page, and the FX faders with a monitor's chip picked above them.
+
+**The effect in the in-ears** (Tom, 1 Jan 2027: "separate IEM send levels for FX"; **not heard
+by Tom until he says so**). While a person's in-ears are live, the slot's Sends page has two
+faders for them: **Tom** (the wedge) and **Tom IEM**. Until the IEM fader is moved it sits at
+the wedge's level and follows it, as every build before did, and the wedge's fader reads
+**Tom + IEM**. Move the IEM fader and the effect has its own level in the in-ears; the wedge is
+not touched. It is saved with the act (`ears1=`, `ears2=` in `[fx N]`, written only once set: on
+Tom's disk, never rename); an older act has none, so its in-ears follow the wedge's send. The
+order `mix.fx` with key `ear0` or `ear1` takes a level, or the word `monitor` to follow again.
+A check holds that setting it changes the in-ears output only, by exactly the difference in
+level.
+
+**Duck** (Tom, 1 Jan 2027; **not heard by Tom until he says so**) is on the Setup page. It turns
+the whole effect down while one channel sounds and lets it back up in the gaps, so a reverb or
+delay stays out of the way of the words and blooms between the lines.
+
+- **Duck key**: the channel that does the ducking, usually your vocal. **None** is no ducking,
+  and then the other three are not drawn.
+- **Depth**: how far the effect dips, 0 to 24 dB (6 to start).
+- **Thresh**: how loud the key must be before the effect dips (-40 dB to start). The dip comes
+  in over the 6 dB above it.
+- **Rel**: how long the effect takes to come back, 50 to 2000 ms (300 to start). It goes down
+  in about 10 ms.
+- The small figure beside them is how far the effect is down right now.
+
+The key is heard after that channel's own processing and before its fader, with its loops, so
+turning the vocal down in the mix does not change the ducking. The dip is on the whole wet
+sound, everywhere it goes: main mix, wedges, in-ears, fills and the recording mix. It is saved
+with the act (`duckkey=`, `duck=`, `duckthresh=`, `duckrelease=` in `[fx N]`, written only
+while there is a key: never rename). **With no key, or with a key that stays silent, not one
+sample changes** (a check); the same check holds the dip to the Depth and that it comes all
+the way back. **Reset** and **Remove FX** take the key away. One of the studio delays has
+ducking of its own inside it; this one works on any effect in any slot.
 
 **Remove FX** works on any of the eight slots. The rig asks first and says how many channels
 send to the slot. Then:

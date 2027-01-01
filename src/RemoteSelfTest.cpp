@@ -758,6 +758,33 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                        "remote: removing an effect slot switches it off, clears it and every channel's send to it and takes it off the screens, nothing else moves, and + FX brings it back; Reset puts a slot's name, effect and EQ back to a fresh slot's and leaves its levels and every send; the slot's first page, Setup, has its name, colour, On / Off, both saves and Remove, its Feeds page has every channel's send, and every page of the slot says so while it is off");
             }
 
+            // Duck (1 Jan 2027): the page sets an effect's key channel and its three settings, the state says them back, a
+            // number that is no channel is refused, and Reset takes the key away again.
+            {
+                const bool mixerWasOn = mixer.isOn();
+                mixer.setOn (true);         // the live part has the mixer's figures only while the mixer is on
+                const bool set = fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"duckKey\",\"value\":1}")) && fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"duck\",\"value\":9}"))
+                                   && fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"duckThresh\",\"value\":-30}")) && fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"duckRelease\",\"value\":500}"));
+                const auto& e = mixer.setup().fx[2];
+                const auto st = api.state()["mixer"]["fx"][2];
+                const bool said = set && e.duckKey == 0 && std::abs (e.duckDb - 9.0f) < 0.01f && std::abs (e.duckThreshDb + 30.0f) < 0.01f && std::abs (e.duckReleaseMs - 500.0f) < 0.01f
+                                    && (int) st["duckKey"] == 1 && std::abs ((double) st["duck"] - 9.0) < 0.01 && (int) api.state()["mixer"]["fx"][0]["duckKey"] == 0
+                                    && api.live()["mix"].hasProperty ("duck") && api.live()["mix"]["duck"].size() == numMixFx;
+                const bool refused = ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"duckKey\",\"value\":99}"));
+                // The effect's own level in a monitor's in-ears (the same day): a number sets it, "monitor" hands it back.
+                const bool earSet = api.state()["mixer"]["fx"][2]["ear"].size() == numMixMonitors && api.state()["mixer"]["fx"][2]["ear"][1].isVoid()
+                                      && fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"ear1\",\"value\":-9}")) && std::abs (mixer.setup().fx[2].earDb[1] + 9.0f) < 0.01f
+                                      && std::abs ((double) api.state()["mixer"]["fx"][2]["ear"][1] + 9.0) < 0.01 && mixer.setup().fx[2].earDb[0] >= earsAsMonitor
+                                      && ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"ear1\",\"value\":\"loud\"}"))
+                                      && fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"ear1\",\"value\":\"monitor\"}")) && mixer.setup().fx[2].earDb[1] >= earsAsMonitor;
+                const bool cleared = fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"reset\",\"value\":true}")) && mixer.setup().fx[2].duckKey == -1
+                                       && ! api.live()["mix"].hasProperty ("duck");
+                mixer.setFx (2, before.fx[2]);
+                mixer.setOn (mixerWasOn);
+                check (said && refused && earSet && cleared && screens.contains ("fxDuckRow") && screens.contains ("' IEM'") && screens.contains ("x.bt"),
+                       "remote: an effect's Duck key, Depth, Thresh and Rel are set from the page and said back, the live data gives each slot's dip only while one has a key, a number that is no channel is refused, and Reset takes the key away; an effect's own in-ear level is set by a number and handed back by the word monitor; the page has the in-ear fader and Bluetooth among the inputs");
+            }
+
             // Tom's front, middle, back and room reverbs (28 Dec 2026): a slot set up as one becomes the classic reverb with E/L on
             // and that one's settings, the EQ in front gets its HPF and LPF, an "FX N" name becomes the role's; its sends, return and
             // on switch stay as they were. A name of Tom's own is kept, and a word that is no role is refused.

@@ -2167,8 +2167,11 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 .fx-off-note { margin: 6px 0 0; }
 .fx-setup-save { gap: 10px; flex-wrap: wrap; margin-top: 18px; } .fx-setup-save .btn { min-height: 44px; }
 .send.feed-off .send-name { opacity: .55; }
+.fx-duck { margin-top: 18px; } .fx-duck-top { align-items: flex-end; gap: 12px; }
+.fx-duck .fx-duck-key { min-width: 150px; margin: 0; } .fx-duck .fx-duck-key select { min-height: 44px; }
+.fx-duck .fx-duck-now { min-width: 58px; text-align: center; margin-bottom: 10px; } .fx-duck-faders { margin-top: 10px; }
 .fx-setup-end { justify-content: flex-end; gap: 10px; margin-top: 28px; } .fx-setup-end .btn { min-height: 44px; } .fx-setup-end .btn.fx-remove { min-height: 44px; }
-.strip.fxret.dim .strip-name { opacity: 1; } .strip.fxret.dim .strip-name small { color: #b3261e; font-weight: 700; }
+.strip.fxret:not(.bt).dim .strip-name { opacity: 1; } .strip.fxret:not(.bt).dim .strip-name small { color: #b3261e; font-weight: 700; }
 
 /* An upright tablet, and a phone on its side (a face of 400 to 740 points) */
 @container (max-width: 740px) {
