@@ -91,15 +91,23 @@ function orderPage (root, c)
             h ('button', { class: 'btn tiny ghost forder-open', 'aria-label': 'Open ' + type.name, onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.toTop(); GR.render(); } }, 'Edit'));
     };
 
+    // On the board and a landscape tablet (Trial E6, UI sweep 1 Jan 2027): the chain chips up in the head line and the effects in
+    // two columns, still read top to bottom (first half left, second half right). Elsewhere as before.
+    const rail = document.documentElement.classList.contains ('rail');
+    const head = GR.pageHead (back, 'Pedalboard', 'Order', chain.name + ' · ' + chain.slots.length + ' FX');
+    if (rail) { head.classList.add ('forder-head'); head.append (chainChips (c, () => GR.render())); }
+    const rows = h ('div', { class: 'forder-rows' }, chain.slots.length ? chain.slots.map (row) : h ('p', { class: 'hint', text: 'Empty chain.' }));
+    rows.style.setProperty ('--rows', String (Math.max (1, Math.ceil (chain.slots.length / 2))));
+
     paint (root, chainColour (c));
     root.append (
-        GR.pageHead (back, 'Pedalboard', 'Order', chain.name + ' · ' + chain.slots.length + ' FX'),
-        chainChips (c, () => GR.render()),
+        head,
+        rail ? null : chainChips (c, () => GR.render()),
         moving !== null && moving !== undefined && chain.slots[moving]
             ? h ('div', { class: 'note forder-note', text: 'Moving ' + GR.shortName (GR.typeOf (chain.slots[moving].type).name) + ': tap its new place.' }) : null,
         h ('div', { class: 'forder' },
             h ('div', { class: 'forder-jack', text: 'IN · ' + GR.inName (chain.socket) }),
-            chain.slots.length ? chain.slots.map (row) : h ('p', { class: 'hint', text: 'Empty chain.' }),
+            rows,
             h ('div', { class: 'forder-jack', text: 'OUT · mixer' })));
 }
 

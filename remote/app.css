@@ -4069,3 +4069,11 @@ html.rail .fx-foot .bnav small { overflow: hidden; white-space: nowrap; text-ove
 html.rail .amp-chiprow { flex-direction: row; align-items: center; gap: 14px; }
 html.rail .amp-chiprow > .chips.scroll { margin: 0; padding: 2px 0; flex: 0 1 auto; min-width: 0; }
 html.rail .amp-chiprow > .amp-chips { border-left: 1px solid var(--line); padding-left: 14px; }
+
+/* ---- Trial E6 (UI sweep, 1 Jan 2027): the Order page on the board and a landscape tablet. The chain chips in the head line,
+   the effects in two columns read top to bottom (the first half on the left), rows a little lower on a short screen. */
+.forder-rows { display: contents; }
+html.rail .forder-rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 1), auto); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+html.rail .page-head.forder-head > .chips { margin: 0 0 0 auto; padding: 2px 0; flex: 0 1 auto; min-width: 0; }
+html.rail .page-head.forder-head .page-title { flex: 0 1 auto; }
+@media (max-height: 720px) { html.rail .forder-rows .forder-main, html.rail .forder-rows .forder-open { min-height: 46px; } html.rail .forder-rows .forder-main { padding-top: 3px; padding-bottom: 3px; } }
