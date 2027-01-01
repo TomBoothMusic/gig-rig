@@ -507,7 +507,7 @@ EOF
 watch_plugs() {
     exec 9> "$LOCK"
     flock -n 9 || { log "already watching"; exit 0; }
-    local was had now touchnow layout laidnow
+    local was had now touchnow layout laidnow rounds=0
     was="$(board_screen | awk '{ print $1 }' || true)"
     had="$(touch_devices | md5sum)"
     layout="$(screens | awk '{ print $1 }' | sort | md5sum)"
@@ -538,6 +538,11 @@ watch_plugs() {
                     log "board screen gone for a moment: $now"
                     cover_on; set_up_screen || true; turn_settled
                     if page_running; then cover_off; else open_page || true; fi
+                    # The screens and touch are read again now it is back: the readings at the top of this round were
+                    # taken while it was missing, and kept they made the next round see "another screen" and open the
+                    # page a second time, the loading screen coming back after the page had shown (W1, 1 Jan 2027).
+                    laidnow="$(screens | awk '{ print $1 }' | sort | md5sum)"
+                    touchnow="$(touch_devices | md5sum)"
                 else
                     log "board screen unplugged: page closed, desktop left"
                     close_page; cover_off
@@ -553,7 +558,8 @@ watch_plugs() {
             set_up_screen || true
         fi
         was="$now"; had="$touchnow"; layout="$laidnow"
-        [ -z "${GIGRIG_BOARD_WATCH_ONCE:-}" ] || break
+        rounds=$((rounds + 1))   # the test's GIGRIG_BOARD_WATCH_ONCE: how many rounds to watch (1 = one)
+        [ -z "${GIGRIG_BOARD_WATCH_ONCE:-}" ] || [ "$rounds" -lt "$GIGRIG_BOARD_WATCH_ONCE" ] || break
     done
 }
 

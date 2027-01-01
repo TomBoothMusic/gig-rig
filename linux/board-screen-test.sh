@@ -56,7 +56,8 @@ X
 cat > "$BIN/sleep" << 'X'
 #!/usr/bin/env bash
 # the watcher's pause: runs the test's next plug change, once
-if [ -f "$FAKE/on-sleep" ]; then bash "$FAKE/on-sleep"; rm -f "$FAKE/on-sleep"; fi
+# (moved aside first, so a change may leave the next one in its place)
+if [ -f "$FAKE/on-sleep" ]; then mv "$FAKE/on-sleep" "$FAKE/on-sleep.now"; bash "$FAKE/on-sleep.now"; rm -f "$FAKE/on-sleep.now"; fi
 X
 chmod +x "$BIN"/*
 export PATH="$BIN:$PATH"
@@ -176,6 +177,20 @@ GIGRIG_BOARD_WATCH_ONCE=1 "$SCRIPT" --watch > /dev/null
 wait_for browser || true
 check "a monitor plugged in beside it: the page opens again on the board's screen" 'grep -q -- "--window-position=3440,0" "$FAKE/browser"'
 check "and its touch is put on the board's screen again" 'grep -qx "11 HDMI-A-0" "$FAKE/mapped"'
+
+# ---- 5c. The board's screen's own power pulled and put back, a monitor beside it (W1, 1 Jan 2027) ----
+# The board's screen is missing for one look and back at the next: one round puts it right, and the round after must
+# not take it for another screen plugged in and open the page again (the loading screen came back after the page showed).
+fresh "$BOTH"
+"$SCRIPT" > /dev/null; wait_for browser || true
+rm -f "$FAKE/browser" "$HOME/gigrig/board-screen.log"
+MONITOR_ONLY="$(printf '%s\n' "$BOTH" | sed -E 's/^HDMI-A-0 connected 1024x600\+3440\+0/HDMI-A-0 disconnected/; /^   1024x600/d')"
+printf 'printf "%%s\\n" "%s" > "$FAKE/screens"\n' "$BOTH" > "$FAKE/back"
+{ printf 'printf "%%s\\n" "%s" > "$FAKE/screens"\n' "$MONITOR_ONLY"; echo 'cp "$FAKE/back" "$FAKE/on-sleep"'; } > "$FAKE/on-sleep"
+GIGRIG_BOARD_WATCH_ONCE=3 "$SCRIPT" --watch > /dev/null
+/bin/sleep 0.3
+check "power back on the board's screen: it is put right once" '[ "$(grep -c "gone for a moment" "$HOME/gigrig/board-screen.log")" = 1 ]'
+check "and the next look does not take it for another screen and open the page again" '! grep -q "another screen" "$HOME/gigrig/board-screen.log" && [ ! -s "$FAKE/browser" ]'
 
 # ---- 6. The desktop turns it back: put right again ----
 fresh "$NEWHAVEN_ALONE"
