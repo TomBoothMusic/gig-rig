@@ -49,6 +49,17 @@ namespace gigrig::fx
     (1 to 10, as the panel), added after every older setting and saved with presets and songs. At 1, how it starts and how
     every older file reads, it is the amp as before, sample for sample. With Reverb up the amp has a tail (hasTail).
 
+    The bass head's own tone controls (1 Jan 2027, Tom: "building the EQ into the amp, the SVT"): the 1970s-style valve
+    bass head's panel as its manual gives it, six more settings after "reverb": "hbass" (Bass, 12 dB of cut or boost at
+    40 Hz), "hmid" (Midrange, 20 dB of cut or 10 dB of boost) at "hfreq" (Frequency, the five-way switch: 220 Hz, 450 Hz,
+    800 Hz, 1.6 kHz, 3 kHz), "htreble" (Treble, 20 dB of cut or 15 dB of boost at 4 kHz), and the two buttons "ultrahi"
+    (9 dB up at 8 kHz) and "ultralo" (2 dB up at 40 Hz and 10 dB down at 500 Hz). Knobs 0 to 10, 5 = flat. They sit where
+    the tone knobs sit (after the capture, before its cab) and are kept per capture with them, in "Amp tones.txt" (the
+    line's fifth to tenth figures; a line of four reads them as flat, 800 Hz, both buttons out). Only the bass head's face
+    shows them. Every knob at 5 and both buttons out (how they start, and how every older file reads) is the amp as
+    before, sample for sample: the filters are not run. The knobs' law (straight in dB each side of 5) and the curves'
+    widths are ours; the figures at the named frequencies are the manual's.
+
     Loading happens on the message thread; the audio thread only swaps pointers. */
 class NamAmp final : public Effect
 {
@@ -77,6 +88,15 @@ public:
     static constexpr const char* toneFileName = "Amp tones.txt";
     static std::array<float, 4> tonesFor (const std::string& modelFolder, const std::string& modelName);
     static bool keepTones (const std::string& modelFolder, const std::string& modelName, const std::array<float, 4>& tones);
+    /** The whole line (1 Jan 2027): the four tone knobs, then the bass head's Bass, Midrange, Treble, Frequency (0 to 4),
+        Ultra Hi and Ultra Lo (0 or 1). A line of four figures reads the last six as flat, 800 Hz, both out. */
+    static constexpr int toneFigures = 10;
+    using ToneLine = std::array<float, toneFigures>;
+    static ToneLine flatTones() noexcept        { return { 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 2.0f, 0.0f, 0.0f }; }
+    static ToneLine toneLineFor (const std::string& modelFolder, const std::string& modelName);
+    static bool keepToneLine (const std::string& modelFolder, const std::string& modelName, const ToneLine& tones);
+    /** The Frequency switch's five places, in Hz, left to right as on the panel. */
+    static constexpr float headMidHz[5] { 220.0f, 450.0f, 800.0f, 1600.0f, 3000.0f };
 
     /** Where model file names are looked up (Documents/GigRig/Amp models). Set once at start. */
     static void setModelFolder (const std::string& folder);
@@ -123,10 +143,18 @@ private:
     static bool loadCab (Model& m, const std::string& modelFolder, std::string& note);
 
     void updateTone() noexcept;
+    void updateGuitarTone() noexcept;
+    void updateHead (double modelRate) noexcept;
     void runVibrato (float* x, int n) noexcept;
     void runReverb (float* x, int n) noexcept;
 
     int pInput, pOutput, pBass = -1, pMiddle = -1, pTreble = -1, pPresence = -1;
+    int pHBass = -1, pHMid = -1, pHTreble = -1, pHFreq = -1, pUltraHi = -1, pUltraLo = -1;
+    int toneIndex[toneFigures] {};              // each figure of a tones line: its setting
+    static constexpr int headBands = 6;         // the bass head's: Bass, Midrange, Treble, Ultra Hi, Ultra Lo's shelf and its dip
+    float headCoef[headBands][5] {};
+    float headKnob[6] { 5.0f, 5.0f, 5.0f, 2.0f, 0.0f, 0.0f };
+    bool headOn = false;
     static constexpr int toneBands = 4;
     float toneCoef[toneBands][5] {};            // audio thread: the tone knobs' filters (b0 b1 b2 a1 a2)
     float toneKnob[toneBands] { 5.0f, 5.0f, 5.0f, 5.0f };

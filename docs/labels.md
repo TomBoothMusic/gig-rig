@@ -89,6 +89,13 @@ all four). **They are kept per capture, not per song**: set once, they come back
 OD2 row for an OD2 capture) has **Gain** and **Volume** the same way. **Power** is the on switch; every other knob, button and jack is
 printed only. The maker's logo is drawn from Tom's own folder (`docs/remote.md`, "The makers' logos").
 
+**The bass head** (amp face `amp.head`; its tone controls 1 Jan 2027, Tom: "building the EQ into the amp"; `docs/effects.md`, "The bass head's
+own tone controls") prints its panel's words, left to right: **Gain** (how hard the capture is hit, the amp's Input), **Ultra Hi** (a button: 9 dB
+up at 8 kHz), **Ultra Lo** (a button: 2 dB up at 40 Hz and 10 dB down at 500 Hz, the scooped sound), **Bass** (12 dB either way at 40 Hz),
+**Midrange** (10 dB up or 20 dB down at the Frequency switch's place), **Frequency** (five places: 220, 450, 800, 1.6k, 3k), **Treble** (15 dB
+up or 20 dB down at 4 kHz) and **Master** (its level after, the amp's Output). Knobs at 5 are flat, as on the real head. Like the tone knobs
+above they are **kept per capture** in `Amp tones.txt`, not per song. Nothing of ours is on it.
+
 **The two studio equalisers** (28 Dec 2026; `docs/effects.md`, "The two studio equalisers") keep their panels' own words:
 
 | On the face | Means |

@@ -1357,6 +1357,63 @@ void ampChecks (const Check& check)
                + " dB) and put back to 5 the capture is as it was, to the last sample (off by " + num (worst, 9) + ")");
     }
 
+    // The bass head's own tone controls (1 Jan 2027, Tom: the EQ built into the SVT): each gives the manual's figure at its
+    // named frequency (Bass 12 dB either way at 40 Hz; Midrange 10 up and 20 down at the Frequency switch's place; Treble 15
+    // up and 20 down at 4 kHz; Ultra Hi 9 dB up at 8 kHz; Ultra Lo 2 dB up at 40 Hz and 10 down at 500 Hz), leaves what it
+    // should not touch alone, and all of them flat, or put back, is the capture as it is, to the last sample.
+    {
+        using Sets = std::vector<std::pair<const char*, float>>;
+        auto band = [&] (const Sets& sets, double hz)
+        {
+            auto plain = makeEffect ("amp"), turned = makeEffect ("amp");
+            plain->prepare (rate, 64); turned->prepare (rate, 64);
+            for (const auto& [id, to] : sets) turned->setParam (id, to);
+            const auto x = sine (hz, 0.6, 0.02, rate);
+            const auto a = run (*plain, x), b = run (*turned, x);
+            return 20.0 * std::log10 (strength (b, from, hz, rate) / std::max (strength (a, from, hz, rate), 1.0e-12));
+        };
+        const double bassUp = band ({ { "hbass", 10.0f } }, 40.0), bassDown = band ({ { "hbass", 0.0f } }, 40.0),
+                     bassAt4k = band ({ { "hbass", 10.0f } }, 4000.0),
+                     midUp = band ({ { "hmid", 10.0f }, { "hfreq", 0.0f } }, 220.0), midDown = band ({ { "hmid", 0.0f }, { "hfreq", 4.0f } }, 3000.0),
+                     mid800 = band ({ { "hmid", 0.0f } }, 800.0), midElsewhere = band ({ { "hmid", 0.0f }, { "hfreq", 4.0f } }, 220.0),
+                     trebleUp = band ({ { "htreble", 10.0f } }, 4000.0), trebleDown = band ({ { "htreble", 0.0f } }, 4000.0),
+                     trebleAt100 = band ({ { "htreble", 0.0f } }, 100.0),
+                     hiUp = band ({ { "ultrahi", 1.0f } }, 8000.0), loUp = band ({ { "ultralo", 1.0f } }, 40.0), loDip = band ({ { "ultralo", 1.0f } }, 500.0);
+        auto near = [] (double got, double want) { return std::abs (got - want) < 0.75; };
+
+        // Moved, then put back flat mid-note (the Frequency switch left on another place): the capture as it is.
+        auto plain = makeEffect ("amp"), back = makeEffect ("amp");
+        plain->prepare (rate, 64); back->prepare (rate, 64);
+        for (const char* id : { "hbass", "hmid", "htreble" }) back->setParam (id, 8.0f);
+        back->setParam ("hfreq", 4.0f); back->setParam ("ultrahi", 1.0f); back->setParam ("ultralo", 1.0f);
+        const auto x = sine (110.0, 0.5, 1.2, rate);
+        std::vector<float> a (x), b (x);
+        const int half = (int) (0.3 * rate);
+        auto runPart = [] (fx::Effect& e, std::vector<float>& v, int at, int count)
+        {
+            for (int i = at; i < at + count; i += 64) { float* c[1] = { v.data() + i }; e.process (c, 1, std::min (64, at + count - i)); }
+        };
+        runPart (*plain, a, 0, half); runPart (*back, b, 0, half);
+        float movedApart = 0.0f;
+        for (int i = half / 2; i < half; ++i) movedApart = std::max (movedApart, std::abs (a[(size_t) i] - b[(size_t) i]));
+        for (const char* id : { "hbass", "hmid", "htreble" }) back->setParam (id, 5.0f);
+        back->setParam ("ultrahi", 0.0f); back->setParam ("ultralo", 0.0f);
+        runPart (*plain, a, half, (int) x.size() - half); runPart (*back, b, half, (int) x.size() - half);
+        double worst = 0.0;
+        for (size_t i = (size_t) (0.8 * rate); i < x.size(); ++i) worst = std::max (worst, (double) std::abs (a[i] - b[i]));
+
+        check (near (bassUp, 12.0) && near (bassDown, -12.0) && std::abs (bassAt4k) < 0.5 && near (midUp, 10.0) && near (midDown, -20.0)
+                 && near (mid800, -20.0) && std::abs (midElsewhere) < 3.0 && near (trebleUp, 15.0) && near (trebleDown, -20.0)
+                 && std::abs (trebleAt100) < 0.5 && near (hiUp, 9.0) && near (loUp, 2.0) && near (loDip, -10.0),
+               "amp: the bass head's tone controls give the manual's figures (Bass " + num (bassUp) + " / " + num (bassDown) + " dB at 40 Hz, "
+               + num (bassAt4k) + " at 4 kHz; Midrange " + num (midUp) + " at 220 Hz, " + num (midDown) + " at 3 kHz, " + num (mid800)
+               + " at 800 Hz where it starts, " + num (midElsewhere) + " at 220 Hz set to 3 kHz; Treble " + num (trebleUp) + " / " + num (trebleDown)
+               + " at 4 kHz, " + num (trebleAt100) + " at 100 Hz; Ultra Hi " + num (hiUp) + " at 8 kHz; Ultra Lo " + num (loUp) + " at 40 Hz, "
+               + num (loDip) + " at 500 Hz)");
+        check (movedApart > 1.0e-4f && worst == 0.0,
+               "amp: the bass head's tone controls put back flat are the capture as it was, to the last sample (off by " + num (worst, 9) + ")");
+    }
+
     // The model is handed a whole block in one piece (10 Dec 2026, for the W1's headroom). However the sound is cut
     // up on its way in, the same sound must come out.
     {
@@ -1692,6 +1749,27 @@ void ampChecks (const Check& check)
                    "amp: a byte order mark in front of Cabs.txt and Amp tones.txt is passed over, and a kept line keeps the file's other lines, its mark and its line ends");
             check (! lockedKept && leftNothing,
                    "amp: a tones file that is there but can't be read is not written over");
+
+            // The bass head's six figures (1 Jan 2027): after the four, written only once one is away from flat; a line of four
+            // reads them flat; keeping a tone knob keeps them; a figure past its end is held to it.
+            {
+                const auto head = dir / "head";
+                fs::create_directories (head, ec);
+                { std::ofstream t (head / fx::NamAmp::toneFileName); t << "Four = 6 5 5 5\nTen = 5 5 5 5 7 2 9 4 1 0\nWild = 5 5 5 5 99 -3 5 7.6 3 1\n"; }
+                const auto four = fx::NamAmp::toneLineFor (head.string(), "Four"), ten = fx::NamAmp::toneLineFor (head.string(), "Ten"),
+                           wild = fx::NamAmp::toneLineFor (head.string(), "Wild");
+                fx::NamAmp::keepTones (head.string(), "Ten", { 4.0f, 5.0f, 5.0f, 5.0f });
+                auto keptTen = fx::NamAmp::toneLineFor (head.string(), "Ten");
+                auto fourLine = fx::NamAmp::flatTones(); fourLine[0] = 6.0f;
+                std::string text;
+                { std::ifstream in (head / fx::NamAmp::toneFileName); std::stringstream ss; ss << in.rdbuf(); text = ss.str(); }
+                check (four == fourLine && ten[4] == 7.0f && ten[5] == 2.0f && ten[6] == 9.0f && ten[7] == 4.0f && ten[8] == 1.0f && ten[9] == 0.0f
+                         && keptTen[0] == 4.0f && keptTen[4] == 7.0f && keptTen[7] == 4.0f
+                         && text.find ("Ten = 4.00 5.00 5.00 5.00 7.00 2.00 9.00 4 1 0") != std::string::npos
+                         && text.find ("Four = 6 5 5 5") != std::string::npos
+                         && wild[4] == 10.0f && wild[5] == 0.0f && wild[7] == 4.0f && wild[8] == 1.0f,
+                       "amp: the bass head's figures in Amp tones.txt are read, kept with the tone knobs, and a line of four reads them flat");
+            }
         }
 
         const bool tidy = fs::remove_all (dir, ec) > 0;
