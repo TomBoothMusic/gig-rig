@@ -4089,3 +4089,24 @@ html.rail .page-head.forder-head .page-title { flex: 0 1 auto; }
 .in-stereo .in-under .hint { font-size: 11px; text-align: center; }
 @media (max-width: 520px) { .in-stereo.in-side { padding: 0; margin-top: -14px; border: 0; background: none; min-width: 0; flex: 1 1 100%; align-items: stretch; } }   /* an upright phone: an in-ear channel's IEM as the plain row it was */
 @media (min-width: 900px) and (max-height: 640px) { .in-gain .gk.gk-size-L .gk-dial { --d: 124px; } }   /* the board: the Gain dial a little smaller, so 48V to Auto fit under it */
+
+/* ---- Trial M2 (UI sweep, 1 Jan 2027): a mixer EQ's page. Row 1: title, Curve / Console / Program, RTA, Flat, Full.
+   Row 2: EQ on and the band chips. Row 3: Freq, Gain, Q and the Dyn knobs. The curve takes the rest of the screen. ---- */
+.screen-mixer .eq-top.eq-top-dyn { max-width: none; justify-content: center; flex-wrap: wrap; gap: 4px 14px; }
+.screen-mixer .eq-top-dyn .eq-dyn-band { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 4px 6px; padding-left: 10px; border-left: 1px solid var(--line); }
+.screen-mixer .eq-top-dyn .eq-dyn-band > .hint { flex: none; align-self: center; writing-mode: vertical-rl; transform: rotate(180deg); text-transform: uppercase; letter-spacing: .1em; font-size: 11px; }
+html.rail .screen-mixer .eq-head .eq-rta { flex-wrap: nowrap; gap: 6px; }
+html.rail .screen-mixer .eq-head .eq-rta .chips { flex-wrap: nowrap; gap: 4px; }
+html.rail .screen-mixer .pane-eq .pane-head { row-gap: 8px; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-head-up { display: contents; }
+html.rail .screen-mixer .pane-eq .pane-head > .pane-title { order: 0; }
+html.rail .screen-mixer .pane-eq .pane-head > .eq-kinds { order: 1; flex: 0 1 250px; margin: 0 auto 0 4px; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-rta { order: 2; margin-left: auto; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-acts { order: 3; gap: 6px; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-acts .btn { padding-left: 10px; padding-right: 10px; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-rta > .hint { font-size: 12px; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-rta .chip { padding: 6px 8px; min-height: 40px; font-size: 13px; }
+html.rail .screen-mixer .pane-eq .pane-head::after { content: ""; order: 4; flex: 1 0 100%; height: 0; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-head-up > label.inline { order: 5; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-bands { order: 6; flex: 1 1 0; min-width: 0; justify-content: flex-start; }
+html.rail .screen-mixer .pane-eq .eq-box { height: clamp(220px, calc(100dvh - 366px), 400px); }
