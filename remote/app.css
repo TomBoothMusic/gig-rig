@@ -4001,6 +4001,8 @@ html.rail .bt-right .fader-side > .btn { padding-left: 0; padding-right: 0; }
 @media (max-width: 520px) {
     .now-buttons { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .now-buttons > .btn { min-height: 44px; padding-left: 6px; padding-right: 6px; }
+}
+
 /* ---- Trial E1 (UI sweep, 1 Jan 2027): an effect's page carries its on switch and Move / Remove in the page head, and the
    block's own head line (the name again with its switch) is not drawn: 108 points back on every effect's page. */
 .page-head.fx-head.lifted .fx-tools { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -4145,7 +4147,8 @@ html.rail .screen-mixer .pane-eq .eq-box { height: clamp(220px, calc(100dvh - 36
     .screen-mixer .mix-bar-up .sends { min-width: 0; } .screen-mixer .mix-bar-up .chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     .screen-mixer .mix-bar-up .chip { flex: none; }
     .screen-mixer.faders { padding-bottom: 8px; }
-    .screen-mixer.faders .strips { min-height: 240px; height: calc(100dvh - 114px); flex: none; }
+    /* Tom, 1 Jan 2027, on keeping M4: the faders longer here for good use, the page may scroll to them. */
+    .screen-mixer.faders .strips { min-height: 240px; height: max(400px, calc(100dvh - 114px)); flex: none; }
     .screen-mixer.faders .mute { min-height: 36px; } .screen-mixer.faders .strip-open { min-height: 32px; }
     .screen-mixer.faders .strip .fader-well { min-height: 0; flex: 1 1 0; padding-top: 8px; padding-bottom: 6px; }
 }
