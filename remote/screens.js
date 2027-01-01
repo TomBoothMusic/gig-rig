@@ -2527,7 +2527,7 @@ function recMixItems()
             const put = (o) => { r.order = o; r.orderStd = false; GR.send ({ op: 'rec.set', key: 'order', value: o }, true).then (() => GR.render()); GR.render(); };
             const move = (at, by) => { const o = order.slice(), to = at + by; if (to < 0 || to >= o.length) return; [o[at], o[to]] = [o[to], o[at]]; put (o); };
             return [
-                h ('div', { class: 'rec-order' }, order.map ((i, at) => h ('div', { class: 'rec-order-row' + (r.chain[i].on ? ' on' : '') },
+                h ('div', { class: 'rec-order', style: { '--rows': String (Math.ceil (order.length / 2)) } }, order.map ((i, at) => h ('div', { class: 'rec-order-row' + (r.chain[i].on ? ' on' : '') },
                     h ('span', { class: 'rec-order-n', text: String (at + 1) }), h ('b', { text: name (i) }),
                     h ('button', { class: 'btn', disabled: at === 0, 'aria-label': 'Earlier', onclick: () => move (at, -1) }, '\u25B2'),
                     h ('button', { class: 'btn', disabled: at === order.length - 1, 'aria-label': 'Later', onclick: () => move (at, 1) }, '\u25BC')))),
@@ -2745,6 +2745,9 @@ GR.screens.record = (root) =>
         const items = recMixItems();
         if (GR.cameInto ('rec')) GR.ui.recRail = 0;
         const picked = GR.clamp (GR.ui.recRail || 0, 0, items.length - 1);
+        // Laid out as the Remaster window (UI sweep, 1 Jan 2027, Trial R1): the title and meters stand still, the list of blocks
+        // and the block's page each scroll on their own (app.css, "Trial R1").
+        root.classList.add ('recmix');
         root.append (
             // Opened from the Remix window's Chain, Back goes back there (Tom found it went to the Record front page).
             page.from === 'remix' ? pageHead (() => go ({ kind: 'remix' }), 'Remix', 'Rec mix', r.hear ? 'On main' : 'File only')
