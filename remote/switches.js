@@ -184,10 +184,15 @@ function bassPage (root, sw)
     const order = GR.padOrder();
     paint (root, bassColour);
 
-    root.append (
-        GR.pageHead (() => go (null), 'Switches', GR.padName (sw) || 'SW 7', 'Every song',
-            [GR.feetChip()].concat (GR.stepButtons (Math.max (0, order.indexOf (sw)), order.length, (to) => go ({ sw: order[to] }), 'switch'))),
+    // Two columns on the board and a landscape tablet (Trial S1): the switch's job on the left, the chains on the right.
+    // Upright and on a phone the page reads top to bottom as before: Job, Bass, Pedal, Now, Switch.
+    const left = [
         section ('Job', picks ('jobs', [pick ('Bass', true, () => {}, { colour: bassColour, sub: 'Every song' })])),
+        late (section ('Now', picks ('', [pick ((GR.live && GR.live.bass) ? 'Bass on' : 'Bass off', !! (GR.live && GR.live.bass), () => GR.send ({ op: 'fx.bass' }).then (() => GR.render()), { colour: bassColour })]))),
+        late (section ('Switch', picks ('', [pick ('BASS', true, () => {}, { colour: bassColour }),
+            pick ('Off', false, () => GR.ask ('Give SW 7 back to the songs? Each song\'s own CTL3 rows work again.', 'Turn off', () => set ('on', false)))]))),
+    ];
+    const right = [
         b.bassAt < 0 ? h ('p', { class: 'hint warn', text: 'No bass chain found. Name a chain Bass, or put the Bass9 copy in one.' }) : null,
         section ('Bass', picks ('', [pick ('Auto', b.chain === -2, () => set ('chain', -2), { sub: b.chain === -2 ? chainName (b.bassAt) : '' })]
             .concat (chains.map ((ch, c) => pick (chainName (c), b.chain === c, () => set ('chain', c)))))),
@@ -196,10 +201,24 @@ function bassPage (root, sw)
             pick ('None', b.blend === -1, () => set ('blend', -1))]
             .concat (chains.map ((ch, c) => c === b.bassAt ? null : pick (chainName (c), b.blend === c, () => set ('blend', c)))))),
         h ('p', { class: 'hint', text: 'Heel: bass alone. Toe: ' + chainName (b.blendAt) + ' full.' }),
-        section ('Now', picks ('', [pick ((GR.live && GR.live.bass) ? 'Bass on' : 'Bass off', !! (GR.live && GR.live.bass), () => GR.send ({ op: 'fx.bass' }).then (() => GR.render()), { colour: bassColour })])),
-        section ('Switch', picks ('', [pick ('BASS', true, () => {}, { colour: bassColour }),
-            pick ('Off', false, () => GR.ask ('Give SW 7 back to the songs? Each song\'s own CTL3 rows work again.', 'Turn off', () => set ('on', false)))])));
+    ];
+    root.append (
+        GR.pageHead (() => go (null), 'Switches', GR.padName (sw) || 'SW 7', 'Every song',
+            [GR.feetChip()].concat (GR.stepButtons (Math.max (0, order.indexOf (sw)), order.length, (to) => go ({ sw: order[to] }), 'switch'))),
+        columns (left, right));
 }
+
+/** A switch's page in two columns on the board and a landscape tablet (Trial S1; html.rail in app.css): what the switch is for on
+    the left, what it does on the right. Elsewhere the two columns are not boxes at all (display: contents), so the cards keep their
+    one column, in the order of before: a card marked late() comes after the right column's cards. No right column, one column. */
+function columns (left, right)
+{
+    const l = left.flat (3).filter (Boolean), r = right.flat (3).filter (Boolean);
+    return h ('div', { class: 'sw-cols' + (r.length ? '' : ' single') },
+        h ('div', { class: 'sw-col sw-left' }, l), h ('div', { class: 'sw-col sw-right' }, r));
+}
+const late = (e) => { if (e) e.classList.add ('sw-late'); return e; };
+const last = (e) => { if (e) e.classList.add ('sw-last'); return e; };
 
 function switchPage (root, d, sw)
 {
@@ -244,9 +263,13 @@ function switchPage (root, d, sw)
     paint (root, jobColour);
 
     const order = GR.padOrder();
+    // Two columns on the board and a landscape tablet (Trial S1, columns()): Job, Bank 2 FX and Also on the left, the job's own
+    // picks (Does, Hold / 2x, Track, or the effect row) on the right. Upright and on a phone: one column, in the order of before.
+    const left = [], right = [];
     root.append (
         GR.pageHead (() => go (null), 'Switches', name, GR.looperOff() ? '' : 'Bank ' + (b + 1),
-            [GR.feetChip()].concat (GR.stepButtons (Math.max (0, order.indexOf (sw)), order.length, (to) => go ({ sw: order[to] }), 'switch'))),
+            [GR.feetChip()].concat (GR.stepButtons (Math.max (0, order.indexOf (sw)), order.length, (to) => go ({ sw: order[to] }), 'switch'))));
+    left.push (
         section ('Job', picks ('jobs', [
             // A switch with a job of its own (SW 8 Tuner, SW 9 Tap) keeps it under a looper combo, so it has no Looper job.
             own ? null : pick ('Looper', job === 'looper', toLooper, { colour: L().pageColours.switches, cls: GR.looperOff() ? 'dim' : '', sub: GR.looperOff() ? 'Off in song' : '' }),
@@ -256,18 +279,18 @@ function switchPage (root, d, sw)
 
     // Bank 2's FX: the same as Bank 1, or its own (Tom, 27 Dec 2026).
     if (b === 1 && (ownB2 (sw) || rowsOf (sw, 0).length))
-        root.append (section ('Bank 2 FX', picks ('', [
+        left.push (section ('Bank 2 FX', picks ('', [
             pick ('Same as B1', ! ownB2 (sw), () => sameAsBank1 (sw)),
             pick ('Own', ownB2 (sw), () => { if (! ownB2 (sw)) setRows (sw, 1, rowsOf (sw, 0).map ((x) => x.r)); }, { colour: '#c08cff' }),
         ])));
 
     // The picks for the main job.
     if (job === 'looper' && ! comboOnly (sw))
-        root.append (L().loopPicks (d, b, sw, loopChange));
+        right.push (L().loopPicks (d, b, sw, loopChange));
     else if (job === 'looper' && comboOnly (sw) && links[0])
-        root.append (section ('Looper', L().targetPicks (links[0].l.tgt, (tgt) => loopChange ((x) => { x.links[links[0].i].tgt = tgt; }))));
+        right.push (section ('Looper', L().targetPicks (links[0].l.tgt, (tgt) => loopChange ((x) => { x.links[links[0].i].tgt = tgt; }))));
     else if (job === 'fx')
-        root.append (F().rowPicks (rows[0].r, (row) => { const list = rows.map ((x) => x.r); list[0] = row; setRows (sw, b, list); }, false));
+        right.push (F().rowPicks (rows[0].r, (row) => { const list = rows.map ((x) => x.r); list[0] = row; setRows (sw, b, list); }, false));
 
     // Everything else on this press: more effects (only with an effect job) and looper combos.
     const extraFx = job === 'fx' ? rows.slice (1) : [];
@@ -303,13 +326,14 @@ function switchPage (root, d, sw)
         items.length ? h ('div', { class: 'blinks' }, items) : h ('p', { class: 'hint', text: 'Nothing else.' }),
         h ('button', { class: 'btn', onclick: add }, '+ Add'));
     if (! items.length) also.classList.add ('also-none');      // on the board's screen: one line (app.css, "the shell")
-    root.append (also);
+    left.push (late (also));
 
     // What waits under an effect job, and what the looper does when the effects let go.
     if (job === 'fx' && waiting && ! GR.looperOff())
-        root.append (h ('p', { class: 'hint', text: 'Looper job waiting under the FX: ' + waiting + '. Pick Looper to bring it back.' }));
+        right.push (last (h ('p', { class: 'hint', text: 'Looper job waiting under the FX: ' + waiting + '. Pick Looper to bring it back.' })));
     if (job === 'own' && links.length)
-        root.append (h ('p', { class: 'hint', text: own + ' stays on this switch. The looper combo fires as well.' }));
+        right.push (last (h ('p', { class: 'hint', text: own + ' stays on this switch. The looper combo fires as well.' })));
+    root.append (columns (left, right));
 }
 
 /** An extra effect row's sheet (the switch's k-th row in this bank): what it does, or take it off. */

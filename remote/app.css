@@ -3949,3 +3949,21 @@ html.work-full .remaster > .chain-page > .rail { max-height: none; }
    a channel's Rec point fit with no scroll. */
 @media (max-width: 520px) { .rec-files { gap: 0 24px; line-height: 1.25; } }
 @media (max-height: 420px) { .screen-record .choice { min-height: 48px; padding-top: 6px; padding-bottom: 6px; } .screen-record .card { padding-top: 8px; padding-bottom: 8px; } }
+
+/* ---------------------------------------------------------------- Trial S1 (UI sweep, 1 Jan 2027): a switch's page in two columns */
+/* On the board and a landscape tablet (html.rail): Job, Bank 2 FX, Also (and the BASS switch's Now and Switch) down the left, the
+   job's own picks down the right, each column as tall as it needs. Everywhere else the columns are no boxes at all, so the cards stand
+   in one column in the order of before (a late card after the right column's cards, the last hints after that). */
+.sw-cols, .sw-col { display: contents; }
+/* the cards in the columns keep the page's tint, as cards straight on the page have it */
+.bpage .sw-col > .card:not(.bbar) { border-color: color-mix(in srgb, var(--page) 20%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--page) 5%, var(--panel)), var(--panel) 60%); }
+.bpage .sw-col > .card .label { color: color-mix(in srgb, var(--page) 55%, var(--muted)); }
+.sw-cols .sw-late { order: 1; }
+.sw-cols .sw-last { order: 2; }
+html.rail .sw-cols:not(.single) { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 10px; align-items: start; }
+/* the left column is narrow: Looper / FX / Free one under another, Also's hint over its button */
+html.rail .sw-cols:not(.single) .sw-left .picks { grid-template-columns: minmax(0, 1fr); }
+html.rail .sw-cols:not(.single) .sw-left .card.also-none { flex-direction: column; align-items: stretch; gap: 6px; }
+html.rail .sw-cols:not(.single) > .sw-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+html.rail .sw-cols:not(.single) .sw-late, html.rail .sw-cols:not(.single) .sw-last { order: 0; }
+html.rail .sw-cols:not(.single) .hint { margin: 0; }
