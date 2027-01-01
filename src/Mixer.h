@@ -314,6 +314,10 @@ struct MixFxSetup
         gives it, as before, or the screens' plain one); else an index into channelColourWords. Looks only: it changes nothing
         that is heard. Saved with the act, key colour= in [fx N], written only once picked. */
     int colour = -1;
+    /** Removed (Tom, 1 Jan 2027: "couldn't find a way to delete them"): the slot is off, nothing is sent to it and it is on
+        no screen until + FX adds it again, the way FX 5 to FX 8 start. Only ever true while the slot is off; switching it on
+        clears it. Saved with the act, key removed= in [fx N], written only when set, so every older act has none removed. */
+    bool removed = false;
 };
 
 /** MixOutputSetup::rigSocket: this output's socket on the rig was never chosen, so it is where it was before 9 Dec 2026

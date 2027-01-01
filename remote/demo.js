@@ -2370,7 +2370,16 @@ GR.makeDemoRig = (data) =>
             {
                 const e = m.fx[c.f], k = c.key;
                 if (! e) return fail ('There is no mixer effect with that number.');
-                if (k === 'ret') e.ret = level (c.value); else if (k === 'on') e.on = !! c.value; else if (/^mon[01]$/.test (k)) e.mon[Number (k[3])] = level (c.value);
+                if (k === 'ret') e.ret = level (c.value); else if (k === 'on') { e.on = !! c.value; if (e.on && c.f < 4) e.spare = false; }
+                else if (k === 'reset') { e.name = 'FX ' + (c.f + 1); e.colour = ''; return ok ('FX ' + (c.f + 1) + ' is as a fresh slot starts. Save the act to keep it that way.'); }
+                else if (k === 'remove')
+                {
+                    // Removed (1 Jan 2027): off, nothing sent to it, a plain slot again, and on no screen until + FX adds it.
+                    e.on = false; e.spare = true; e.name = 'FX ' + (c.f + 1); e.colour = ''; e.song = false;
+                    m.channels.forEach ((ch) => { ch.fx[c.f] = m.offDb; if (ch.fxSong) ch.fxSong[c.f] = false; });
+                    return ok ('FX ' + (c.f + 1) + ' removed. Save the act to keep it that way.');
+                }
+                else if (/^mon[01]$/.test (k)) e.mon[Number (k[3])] = level (c.value);
                 else if (/^fill[0-3]$/.test (k)) { e.fill = e.fill || []; while (e.fill.length < 4) e.fill.push (m.offDb); e.fill[Number (k[4])] = level (c.value); }
                 else if (k === 'lowCut') e.lowCut = num (c.value, 20, 2000); else if (k === 'highCut') e.highCut = num (c.value, 1000, 20000);
                 else if (k === 'recLevel') e.recLevel = num (c.value, m.offDb, 12);
@@ -2474,7 +2483,8 @@ GR.makeDemoRig = (data) =>
                     return ok ('Venue \'' + c.name + '\' loaded' + (c.last ? ' as it was left last time (not saved yet).' : '.') + ' (The demo does not have the files, so the sound settings did not change.)');
                 }
                 return ok ('On the rig this loads the ' + c.kind + ' set-up "' + c.name + '". The demo does not have the files, so nothing changed.');
-            case 'mix.keepFx':          if (m.fx[c.f]) m.fx[c.f].song = true; return ok ('Kept for this song. (In the demo it lasts until the demo starts again.)');
+            case 'mix.keepFx':          if (c.default) return ok ('Kept as the default. (In the demo nothing is written.)');
+                                        if (m.fx[c.f]) m.fx[c.f].song = true; return ok ('Kept for this song. (In the demo it lasts until the demo starts again.)');
             default:                    commands--; return fail ('This build of the rig does not know "' + op + '". The page may be newer than the rig.');
         }
     };

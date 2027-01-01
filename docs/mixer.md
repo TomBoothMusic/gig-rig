@@ -518,8 +518,9 @@ channel is until you switch it on.
   box after the last fader (it says how many are spare); on an upright phone it is the small
   button at the right of the row of chips above the faders. The next spare slot is switched
   on and its page opens, ready for a **Type**, a **Name** and a **Colour**.
-- **To put one away again:** switch it **Off** on its own page. It leaves every screen, and
-  whatever was sent to it stays in the act for the next time it is switched on.
+- **To put one away again:** switch it **Off** on its **Setup** page. It leaves every screen, and
+  whatever was sent to it stays in the act for the next time it is switched on. To clear it
+  as well, use **Remove FX** (next section).
 - **On an upright phone** the FX bank shows five faders at a time. With more than five to
   show (the slots in use, and **BT** on the rig computer) the **FX** tab reads **FX 1/2**; tap
   it again while it is lit to turn to the second page, and again to come back. There is still
@@ -589,6 +590,62 @@ and perhaps live.
 
 For developers: `spatialRoleOf` and `startSpatialReverb` in `src/Mixer.cpp` (the recipe), order
 `mix.fx` key `spatial` (words `front`, `mid`, `back`, `room`: the page's, never rename).
+
+### A slot's pages: Setup, Feeds, EQ, the effect, Sends (1 January 2027)
+
+Tom, 1 Jan 2027, after a first look on his phone: one slot was drawn grey and "there was no
+difference" inside it; he "couldn't find a way to delete" a slot; and a slot "needs its own
+input page ... a little bit more cohesive with the channel faders". **Not seen by Tom until he
+says so.**
+
+**What the grey fader means.** A slot drawn grey on the FX faders is switched **off**. A fresh
+rig's **FX 4** starts off. The fader now says **OFF** in red under the slot's name, and every
+page inside an off slot has a line under its heading that says so.
+
+Open a slot (Mixer, **FX**, **Open**) and its pages run down the left in the order the sound
+takes:
+
+1. **Setup**, the first page, laid out like a channel's Input page.
+   - **Name** and **Colour**: the slot's own, saved with the act.
+   - **On / Off**: the whole slot.
+   - **Save to song**: which reverb or delay the slot holds and every setting of it, into the
+     loaded song's file.
+   - **Save as default**: the same into Default sounds, which every song with no effect of its
+     own in this slot uses.
+   - **Reset**: the slot's name, colour, effect and EQ go back to how a fresh slot starts (FX 1,
+     FX 2 and so on, with a flat EQ). Whether it is on, its levels and every channel's send to it
+     stay. It is how to start an older act's effects from scratch: reset, dial it in, then give
+     it its name and save the act.
+   - **Remove FX**: see below.
+2. **Feeds**: every channel's send to this effect, one fader each, so you can bring an effect
+   into a mix that is already balanced without opening each channel. These are the very sends on
+   each channel's own Sends page. A fader fully down is no send. Channels that are switched off
+   are listed too, with their names drawn dim; in-ear channels are not (they never feed an effect).
+3. **EQ**: the EQ in front of the effect.
+4. **The effect itself**, with its **Type** drop-down under its face.
+5. **Sends**: where the effect goes, its level into the main mix and into each monitor and fill.
+
+**The effect in the monitors** is set in two places that move the same faders: the slot's
+**Sends** page, and the FX faders with a monitor's chip picked above them. A monitor's send is
+its in-ears' send too (an In-ears output takes its monitor's sends), so while that person's
+in-ears are live the fader reads **Tom + IEM**. There is no separate level for the effect in the
+wedge and in the in-ears.
+
+**Remove FX** works on any of the eight slots. The rig asks first and says how many channels
+send to the slot. Then:
+
+- the slot is switched off and goes back to how a slot starts (name, colour, effect, EQ, its
+  sends to the monitors and fills); its level into the main mix stays, because that is the
+  venue's;
+- every channel's send to it is taken away;
+- it leaves every screen, and **+ FX** brings it back as a fresh slot;
+- **Save the act** to keep it that way. An act saved before still has the slot when it is loaded.
+
+A **song** that names the slot keeps its lines in its own file. They do nothing while the slot is
+off, and work again when the slot is added back. No **footswitch** job uses a mixer slot, so
+none is affected. In the act file a removed slot has the line `removed=1` in its `[fx N]`
+section (on Tom's disk: never rename); it is only written for a removed slot, and a slot that
+is on is never a removed one.
 
 ### The studio-style blocks
 

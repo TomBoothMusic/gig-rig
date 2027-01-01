@@ -247,6 +247,8 @@ namespace
         t << "[fx " << (f + 1) << "]\n";
         t << "name=" << s.name << "\n";
         t << "on=" << (s.on ? 1 : 0) << "\n";
+        if (s.removed && ! s.on)                                // a slot Tom removed (1 Jan 2027): written only when set
+            t << "removed=1\n";
         if (s.colour >= 0 && s.colour < numChannelColours)     // the slot's own colour (28 Dec 2026): written only when picked
             t << "colour=" << channelColourWords[s.colour] << "\n";
         t << "lowcut=" << num (s.lowCutHz) << "\n";
@@ -683,6 +685,8 @@ namespace
 
                 if (has ("name"))    fxs.name = sec.values["name"];
                 if (has ("on"))      fxs.on = b ("on");
+                // A slot Tom removed (1 Jan 2027) is off and on no screen: an act that says nothing of it (every older one) has none.
+                if (has ("on"))      fxs.removed = has ("removed") && b ("removed") && ! fxs.on;
                 // The slot's own colour (28 Dec 2026), the act's: a section that names the slot but no colour (every older act) is no colour.
                 if (has ("name"))    fxs.colour = has ("colour") ? channelColourIndex (sec.values["colour"].trim()) : -1;
                 if (has ("lowcut"))  fxs.lowCutHz = juce::jlimit (20.0f, 1000.0f, f ("lowcut"));
