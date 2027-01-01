@@ -4223,3 +4223,23 @@ html.rail .screen-tools.tools-paged { display: flex; flex-direction: column; ali
 .screen-tools .tuner-card .tuner-words { min-height: 0; }
 .screen-tools .tuner-card .field { white-space: nowrap; }
 .screen-tools.tools-paged > .card > .row.wrap > select { flex: 1 1 260px; width: auto; min-width: 0; }
+
+/* ===== Trial R4 (UI sweep proposals, 1 Jan 2027): the Remix window on an upright phone. The Speakers knob, OUT 1+2 and the meters
+   in a row over the faders, and every fader in one row that goes sideways (as the mixer's banks) and takes the height that is
+   left, in place of three faders a row and 900 px of scroll. Only an upright phone; every other size is as before. */
+@media (max-width: 640px) and (orientation: portrait) {
+    html.work-full .screen-record.remix { height: var(--main-h, 100%); min-height: 0; overflow: hidden; padding-bottom: 8px; }
+    html.work-full .screen-record.remix > * { flex: none; }
+    html.work-full .screen-record.remix > .remix-body { flex: 1 1 auto; min-height: 0; flex-direction: column; gap: 8px; }
+    .screen-record.remix .remix-side { order: -1; width: auto; flex: none; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 12px;
+        border-top: 0; border-bottom: 1px solid var(--line); padding: 0 0 6px; }
+    .screen-record.remix .remix-side > .btn { flex: none; }
+    .screen-record.remix .remix-side > .rec-meters { flex: 1 1 auto; min-width: 0; }
+    .screen-record.remix .remix-speakers { width: auto; flex: none; }
+    .screen-record.remix .remix-speakers .mk-dial { --d: 72px; margin: 26px 34px 20px; }
+    .screen-record.remix .remix-speakers .mk-mark { font-size: 9px; }
+    .screen-record.remix .remix-speakers .mk-val { min-width: 70px; font-size: 14px; padding: 2px 6px; }
+    html.work-full .screen-record.remix .remix-faders { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 64px;
+        grid-template-rows: minmax(0, 1fr); gap: 0 8px; flex: 1 1 auto; min-height: 220px; overflow-x: auto; overflow-y: hidden; align-content: stretch; }
+    html.work-full .screen-record.remix .remix-faders > .rec-send { height: auto; }
+}
