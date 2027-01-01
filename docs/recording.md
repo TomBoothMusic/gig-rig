@@ -176,6 +176,10 @@ stays off if it was off); its limiter becomes the mastering limiter at the same 
 nothing up (Thresh 0); the new blocks come in with their starting settings. An older build reading
 a newer act finds the EQ and bus compressor, and an ordinary limiter at -1 dB.
 
+**The page's layout** (1 Jan 2027): the Rec mix page is laid out like the Remaster window. The title and the meters stay put, and the
+list of blocks and the block's page each scroll on their own. **Balance** is every fader in one row, and **Pan** and **Order** are
+in two columns where there is room. A phone on its side still scrolls as one page.
+
 ### The meters over every page
 
 Over every page of the Rec mix (Tom, 28 Dec 2026: "a loudness meter and a VU meter. Visible
@@ -388,6 +392,8 @@ shows only what changes the stereo file:
   and the effects.
 - The pedalboard's effects are not here (Tom: he sets those in an ordinary soundcheck first). **A song load during the replay
   brings back that song's saved sounds, so a pedalboard change must be saved to the song before a remix pass.**
+- **On a phone held upright** (1 Jan 2027) the Speakers knob, **OUT 1+2** and the meters are in one row above the faders, and all
+  the faders are in one row that slides sideways.
 
 **● Rec** on the player bar asks **From here**, **This song** or **Whole recording**, with **Stems** as a switch. **From here**
 (Tom: "hit play and then wait until about 5 seconds before the song actually starts and then hit record") starts nothing again:
