@@ -178,6 +178,14 @@ bool LevelMatcher::tick (double seconds)
         return false;
     }
 
+    // The level moved by something else (Tom's knob, or a song or preset of the same shape loaded over it): stop and leave it
+    // there. Worked on from the old figure, the next move would undo his and be saved.
+    if (const auto* fx = on->effect (at); fx == nullptr || std::abs (fx->getParam (param) - is) > 1.0e-4f)
+    {
+        finish (State::failed, "Match stopped: the level was moved, so Match left it there. Press Match again to match from it.");
+        return false;
+    }
+
     waited += std::max (0.0, seconds);
 
     if (now == State::settling)
@@ -256,8 +264,8 @@ bool LevelMatcher::tick (double seconds)
         return false;
     }
 
-    is = next;
     on->setParam (at, param, next);
+    is = on->effect (at) != nullptr ? on->effect (at)->getParam (param) : next;     // as the effect holds it, so the test above is exact
     now = State::settling;
     waited = 0.0;
     fraction = 0.0;

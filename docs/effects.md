@@ -1890,6 +1890,14 @@ instances in the app"). **Not run on the rig until Tom says so.** It works like 
    beside it.
 3. `--undo` puts every copy back.
 
+**How every move script's `--undo` works** (1 Jan 2027; `tools/_keep.py`, shared by all of them): the files are read and
+written byte for byte, so a line the script did not touch keeps its line end and any odd character. `--go` notes a
+fingerprint of each file it wrote. `--undo` first copies each file it is about to write over into `Before undo <time>`
+inside the kept folder, puts the kept copies back, lists every file that was changed after `--go` (those later changes
+are in that folder), and renames the kept folder `... (undone <time>)`, so the next `--go` starts afresh. Nothing is
+deleted. `pedals_to_circuit.py` and `bd_to_circuit.py` also move `bank 2 switch` rows now; a fuzz preset with no
+`fuzz=` line is worked out at the old fuzz's own start (7), and the old wah's Glide and Level carry over.
+
 - Every `comp` in **Effect presets** that does not already say `circuit=1` gets it, every knob kept.
 - **Output is moved so the compressor is as loud as it was**, so the balance of his sounds holds. The circuit and
   the first compressor do not turn the sound down by exactly the same amount at the same knobs. The script holds a
@@ -2388,6 +2396,13 @@ rate (48 kHz inside 96): bass a low shelf at 110 Hz (2.4 dB a step), middle a be
   the amp switch, the page) reads its line, or 5 5 5 5 when it has none. A song file that still names `bass =` for an amp is passed
   over. Checks in `ampChecks`: the knobs do what they say, 5 is the capture untouched, and the per-capture file (a song's line ignored,
   the amp switch bringing each capture's own back).
+- **Never in a song or preset file either** (1 Jan 2027): the chain's model mirrors the knobs, so `ChainModel::toText`,
+  `describeChain` (a song's own lines) and Update its presets (`saveBackToPresets`, both ways) pass over every `kept` setting.
+  Before, a kept song wrote `set = chain N / amp / bass = 7` lines and Update its presets rewrote the amp's preset each time.
+- **Only the knob that moved is kept** (1 Jan 2027): the amp reads the capture's line afresh and changes that one figure, so two
+  amps playing one capture never write each other's older knobs back. A line is found by the whole capture name, so a name with
+  `=` in it works (in `Cabs.txt` too); a byte order mark a Windows editor put in front of either file is passed over; a tones file
+  that is there but can't be read is never written over. Checks in `ampChecks`.
 - The file's name and layout are on Tom's disk: never rename, only add. A later effect may use `kept` the same way.
 - Captures and cab files that are not Tom's own are kept out of the repository (their licences differ). The first ones, a
   GPL collection of Marshall and Vox captures and two open cab files, are in the project files under `amp-models/`.
@@ -3000,9 +3015,14 @@ difference between one tank and the next.
 
 **The tail.** With Reverb above 1 the amp counts as an effect with a tail: when the amp is switched off, or a song
 changes the chain, the reverb rings out as a delay's or reverb's tail does, and when a chain that was switched off
-comes back only the springs are cleared (`Effect::restartTail`), never the amp model. One cost to know: while the old
-chain rings out the old amp model runs on beside the new one for that second or two. With Reverb at 1 nothing of this
-applies and the amp behaves as before.
+comes back only the springs are cleared (`Effect::restartTail`), never the amp model. While the old chain rings out
+it is fed nothing but silence, so its amp model **rests** (1 Jan 2027, after a review found two models running at once
+for the springs' three seconds on every song change): once the amp has had a tenth of a second of exact silence in and
+its model has put out under a millionth all that while, the model is not worked on and puts out silence, and the
+springs and Vibrato carry on. The first sample that is not silence wakes it where it was. A check holds the sound to
+an amp that never rests (no difference was measured on the three Dream captures) and the work while it rests to under
+half (a quarter at 96 kHz, a twentieth at 48). With Reverb at 1 the model never rests, and nothing of this applies: the
+amp behaves as before.
 
 **The cost** is small: the springs are worked out at an eighth of the rig's rate (they carry nothing above 4.3 kHz), about
 0.6% of a block at 96 kHz against the amp model's 10%.
@@ -3220,6 +3240,9 @@ Things worth knowing:
   same proportion, so match on the kind of playing the sound is for.
 - **The effect and its chain must be switched on**, since it listens to what goes through them. Otherwise the
   rig says so and nothing happens. If the chain is changed while it listens, it stops and changes nothing more.
+- **If the level is moved while it works** (you turn the knob, or a song or preset with the same effects loads), it
+  stops, says "Match stopped: the level was moved, so Match left it there", and leaves the level where it was put.
+  Press Match again to match from there.
 - **If the knob runs out** (a boost cannot go under 0 dB, say) it stops at the end and says so.
 - It works on the retired drives too, and with the carry lock on it is refused like every other control.
 - The app's report has a `Match:` line: listening now, the last outcome, or "not used since the start".
@@ -3258,6 +3281,9 @@ that drive is swapped in and out with it. Two changes make that work:
   folder: it lists what it would do by default, `--go` writes the files and keeps the originals in the folder
   `Before drive EQ`, `--undo` puts them back. **It is not run on Tom's files until he says so**; it was tried on
   a copy of his backup (four presets would change, ten whole-chain presets with their amp are left alone).
+  Since 1 Jan 2027 it takes a drive preset exactly as the app does (only drives, and EQs after one), leaves alone
+  (and lists) a preset whose EQ would take a song's chain past 18 effects, and lists the presets that already
+  are a drive with a graphic EQ (this build's Drive page and NEXT DRIVE take them; an older build did not).
 
 **Which EQ, and why:** the seven-band graphic EQ (`eq`), not the channel EQ (`peq`). With every slider at 0 and
 its level at 0 the graphic EQ is a wire: the output is the input, sample for sample, at 48 and 96 kHz, with no

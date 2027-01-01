@@ -27,7 +27,9 @@ Folders it reads (give the GigRig documents folder, ~/Documents/GigRig):
                          song's own Gain change for that effect if it has one, else with the Gain of 3 (said in the list).
 
 A copy of each file it changes goes first into "Before circuit pedals" beside it (the app does not list that folder),
-never over a copy already there. --undo puts the copies back.
+never over a copy already there. --undo puts the copies back
+(tools/_keep.py: what it would write over is kept first in "Before undo <time>", a file changed after --go is
+listed, and the folder is renamed "... (undone <time>)" so a later --go starts afresh).
 
   python3 tools/pedals_to_circuit.py ~/Documents/GigRig            (says what it would do, changes nothing)
   python3 tools/pedals_to_circuit.py ~/Documents/GigRig --go       (does it)
@@ -38,9 +40,10 @@ effects (build 862 or later; the fuzz, wah and green overdrive's switch need the
 an older build reports the new ids as effects it does not know.
 """
 import re
-import shutil
 import sys
 from pathlib import Path
+
+import _keep
 
 KEPT = 'Before circuit pedals'
 
@@ -80,6 +83,15 @@ OLDFUZZ_B0 = [[-40.0, -40.0, -40.0], [-15.07, -12.38, -8.02], [6.29, 8.04, 10.93
 # The circuit fuzz's loudness at Volume 10, by Fuzz 0..10 (its own knob law). Its Volume pot is after everything and
 # logarithmic: 20 log10 of FaceFuzz::volumeTaper.
 FACE = [16.39, 18.85, 20.88, 22.47, 23.66, 24.53, 25.14, 25.58, 25.89, 26.11, 26.25]
+
+
+# The old fuzz's own starting settings (src/effects/fuzz/Fuzz.cpp): a preset or song holds only what was touched.
+OLD_FUZZ_START = {'fuzz': 7.0, 'volume': 0.0, 'bias': 5.0, 'tone': 5.0}
+# Settings the first wah and the circuit wah share, with the same meaning and range (src/effects/wah/Wah.cpp,
+# src/effects/circuitwah/CircuitWah.cpp): carried over as they are.
+WAH_CARRIED = [('glide', 20.0, 2000.0), ('level', -12.0, 12.0)]
+# A song's own wah lines that stay: the pedal, those two, and a hand-written switch (`set = chain 2 / wah / on = 1`).
+WAH_SONG_KEYS = ('pedal', 'glide', 'level', 'on')
 
 
 def clamp(v, lo, hi):
@@ -212,16 +224,26 @@ def move_preset(text):
             out += keep + ['gain=' + fmt(g), 'treble=5', 'output=' + fmt(new)]
             notes.append('gold overdrive: gain %s, treble %s -> 5, output %s dB -> %s' % (fmt(g), fmt(t), fmt(o), fmt(new)))
         elif kind == 'fuzz':
-            fz = clamp(number(v.get('fuzz'), 5.0), 0, 10)
-            t, b, vd = number(v.get('tone'), 5.0), number(v.get('bias'), 10.0), number(v.get('volume'), 0.0)
+            # A preset holds only the settings that were touched: a missing one is at the old fuzz's own start
+            # (src/effects/fuzz/Fuzz.cpp: Fuzz 7, Volume 0 dB, Bias 5, Tone 5).
+            fz = clamp(number(v.get('fuzz'), OLD_FUZZ_START['fuzz']), 0, 10)
+            t, b = number(v.get('tone'), OLD_FUZZ_START['tone']), number(v.get('bias'), OLD_FUZZ_START['bias'])
+            vd = number(v.get('volume'), OLD_FUZZ_START['volume'])
             vol = face_volume(fz, t, b, vd)
             out.append('slot=facefuzz')
             out += keep + ['fuzz=' + fmt(fz), 'volume=' + fmt(vol)]
             notes.append('fuzz: fuzz %s kept, tone %s and bias %s gone, volume %s dB -> %s' % (fmt(fz), fmt(t), fmt(b), fmt(vd), fmt(vol)))
         elif kind == 'wah':
+            # Glide and Level are the same settings on both wahs (ms 20 to 2000; dB -12 to 12, 0 where each starts):
+            # they carry over. Heel, toe, Q and depth mean other things on the circuit.
+            carried = []
+            for k, lo, hi in WAH_CARRIED:
+                if k in v:
+                    carried.append('%s=%s' % (k, fmt(clamp(number(v[k], 0.0 if k == 'level' else 30.0), lo, hi))))
             out.append('slot=circuitwah')
-            out += keep + ['model=1']
-            notes.append('wah: the Sixties wah at its own settings (the first wah\'s heel, toe, Q and depth do not carry over)')
+            out += keep + ['model=1'] + carried
+            notes.append('wah: the Sixties wah at its own settings (the first wah\'s heel, toe, Q and depth do not carry over%s)'
+                         % ('; ' + ', '.join(carried) + ' kept' if carried else ''))
         else:
             s = clamp(number(v.get('speed'), 2.2), 0.5, 7.6)
             n = clamp(number(v.get('intensity'), 7.0), 0, 10)
@@ -269,12 +291,14 @@ def move_song(text):
                     continue
                 if key == 'volume':
                     f_ = here('fuzz', None)
-                    note = '' if f_ is not None else ' (the song sets no Fuzz: worked out at 5, check by ear)'
-                    val = fmt(face_volume(f_ if f_ is not None else 5.0, here('tone', 5.0), here('bias', 10.0), number(val, 0)))
+                    note = '' if f_ is not None else \
+                        ' (the song sets no Fuzz: worked out at the old fuzz\'s start, %s, check by ear)' % fmt(OLD_FUZZ_START['fuzz'])
+                    val = fmt(face_volume(f_ if f_ is not None else OLD_FUZZ_START['fuzz'], here('tone', OLD_FUZZ_START['tone']),
+                                          here('bias', OLD_FUZZ_START['bias']), number(val, 0)))
                     notes.append('song fuzz volume -> %s%s' % (val, note))
                 new = 'set = %s / facefuzz%s / %s = %s' % (chain, word, key, val)
             elif eff.startswith('wah'):
-                if key != 'pedal':
+                if key not in WAH_SONG_KEYS:
                     notes.append('%s  ->  (dropped: the Sixties wah keeps its own %s)' % (line.strip(), key))
                     continue
                 new = 'set = %s / circuitwah%s / %s = %s' % (chain, word, key, val)
@@ -294,7 +318,7 @@ def move_song(text):
                 elif key == 'speed':
                     val = fmt(clamp(number(val, 2.2), 0.5, 7.6))
                 new = 'set = %s / lampvibe%s / %s = %s' % (chain, word, key, val)
-        elif re.match(r'^\s*(set|switch)\b', line, re.I):
+        elif re.match(r'^\s*(set|(?:bank\s+\d+\s+)?switch)\b', line, re.I):   # bank 2 rows too
             new = re.sub(r'(/\s*)' + KLON_WORDS + r'(?=(\s*#\d+)?\s*(/|on off|$))', r'\1horseman', line, flags=re.I)
             new = re.sub(r'(/\s*)' + VIBE_WORDS + r'(?=(\s*#\d+)?\s*(/|on off|$))', r'\1lampvibe', new, flags=re.I)
             new = re.sub(r'(/\s*)' + FUZZ_WORDS + r'(?=(\s*#\d+)?\s*(/|on off|$))', r'\1facefuzz', new, flags=re.I)
@@ -323,16 +347,11 @@ def main():
         print('No "Effect presets" or "Songs" folder in', root)
         return 1
     if undo:
-        for sub in ('Effect presets', 'Songs'):
-            kept = root / sub / KEPT
-            if kept.is_dir():
-                for f in sorted(kept.glob('*.txt')):
-                    shutil.copy2(f, root / sub / f.name)
-                    print('put back', sub + '/' + f.name)
+        _keep.undo([root / 'Effect presets', root / 'Songs'], KEPT)
         return 0
     changed = 0
     for folder, f, mover in files(root):
-        text = f.read_text(encoding='utf-8', errors='replace')
+        text, form = _keep.read(f)                           # line ends, byte order mark and every byte kept
         new, notes = mover(text)
         if new == text:
             continue
@@ -341,11 +360,7 @@ def main():
         for n in notes:
             print('    ' + n)
         if go:
-            kept = folder / KEPT
-            kept.mkdir(exist_ok=True)
-            if not (kept / f.name).exists():
-                shutil.copy2(f, kept / f.name)
-            f.write_text(new, encoding='utf-8')
+            _keep.write(folder, KEPT, f, new, form)
     print('%d file(s) %s.' % (changed, 'moved' if go else 'would change (nothing written: add --go)'))
     return 0
 

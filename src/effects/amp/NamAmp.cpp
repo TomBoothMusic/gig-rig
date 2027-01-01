@@ -42,6 +42,40 @@ namespace
     bool quickCurve = true;
 
     constexpr int maxInner = 128;    // most samples the model is given at once (a piece is up to 128: NamAmp::pieceSize)
+
+    // A line of Cabs.txt or Amp tones.txt ("<capture name> = ..."): is it this capture's, and what follows its '='? The name
+    // is matched whole, whatever its capitals, so a capture with '=' in its own name still finds its line; a UTF-8 byte order
+    // mark in front of the file's first line (a Windows editor's) is passed over; '#' starts a note.
+    std::string trimmed (const std::string& t)
+    {
+        const auto a = t.find_first_not_of (" \t\r\n"), b = t.find_last_not_of (" \t\r\n");
+        return a == std::string::npos ? std::string() : t.substr (a, b - a + 1);
+    }
+
+    std::string lowered (std::string t)
+    {
+        for (auto& c : t) c = (char) std::tolower ((unsigned char) c);
+        return t;
+    }
+
+    std::string withoutMark (const std::string& line)
+    {
+        return line.rfind ("\xEF\xBB\xBF", 0) == 0 ? line.substr (3) : line;
+    }
+
+    bool lineFor (const std::string& rawLine, const std::string& name, std::string* after = nullptr)
+    {
+        const auto line = trimmed (withoutMark (rawLine));
+        const auto want = lowered (trimmed (name));
+        if (line.empty() || line[0] == '#' || want.empty() || line.size() <= want.size() || lowered (line.substr (0, want.size())) != want)
+            return false;
+        const auto eq = line.find_first_not_of (" \t", want.size());
+        if (eq == std::string::npos || line[eq] != '=')
+            return false;
+        if (after != nullptr)
+            *after = line.substr (eq + 1);
+        return true;
+    }
 }
 
 struct NamAmp::Model
@@ -76,27 +110,18 @@ NamAmp::CabLine NamAmp::cabFor (const std::string& modelFolderPath, const std::s
     // '#' starts a note. A name is matched whatever its capitals; the last line for a model wins.
     CabLine found;
     std::ifstream in (std::filesystem::path (modelFolderPath) / "Cabs.txt");
-    const auto trim = [] (std::string t)
-    {
-        const auto a = t.find_first_not_of (" \t\r\n"), b = t.find_last_not_of (" \t\r\n");
-        return a == std::string::npos ? std::string() : t.substr (a, b - a + 1);
-    };
-    const auto lower = [] (std::string t) { for (auto& c : t) c = (char) std::tolower ((unsigned char) c); return t; };
-    std::string line;
+    const auto trim = [] (std::string t) { return trimmed (t); };
+    const auto lower = [] (std::string t) { return lowered (t); };
+    std::string line, values;
 
     while (std::getline (in, line))
     {
-        line = trim (line);
-        const auto eq = line.find ('=');
-        if (line.empty() || line[0] == '#' || eq == std::string::npos)
-            continue;
-
-        if (lower (trim (line.substr (0, eq))) != lower (trim (modelName)))
+        if (! lineFor (line, modelName, &values))
             continue;
 
         // The fields after '=': the cab file, then the level, then the input, split by '|'.
         std::vector<std::string> fields;
-        for (auto rest = line.substr (eq + 1);;)
+        for (auto rest = values;;)
         {
             const auto bar = rest.find ('|');
             fields.push_back (trim (rest.substr (0, bar)));
@@ -376,15 +401,12 @@ std::array<float, 4> NamAmp::tonesFor (const std::string& folderPath, const std:
     // as it is). No line, or a line that can't be read, is all four at 5. The file and its layout are on Tom's disk: never rename.
     std::array<float, 4> t { 5.0f, 5.0f, 5.0f, 5.0f };
     std::ifstream in (std::filesystem::path (folderPath) / toneFileName);
-    std::string line;
-    auto lower = [] (std::string x) { for (auto& c : x) c = (char) std::tolower ((unsigned char) c); return x; };
-    auto trim = [] (std::string x) { const auto a = x.find_first_not_of (" \t\r"), b = x.find_last_not_of (" \t\r"); return a == std::string::npos ? std::string() : x.substr (a, b - a + 1); };
+    std::string line, values;
     while (std::getline (in, line))
     {
-        const auto eq = line.find ('=');
-        if (line.empty() || line[0] == '#' || eq == std::string::npos || lower (trim (line.substr (0, eq))) != lower (trim (model)))
+        if (! lineFor (line, model, &values))
             continue;
-        std::istringstream v (line.substr (eq + 1));
+        std::istringstream v (values);
         std::array<float, 4> got {};
         int n = 0;
         while (n < 4 && v >> got[(size_t) n]) ++n;
@@ -398,35 +420,40 @@ std::array<float, 4> NamAmp::tonesFor (const std::string& folderPath, const std:
 bool NamAmp::keepTones (const std::string& folderPath, const std::string& model, const std::array<float, 4>& t)
 {
     // Rewrites the capture's own line (or adds one) and keeps every other line as it was, through a new file put in place.
+    // A file that is there but can't be read is never written: that would lose every other capture's line.
     const auto file = std::filesystem::path (folderPath) / toneFileName;
     std::vector<std::string> lines;
     {
-        std::ifstream in (file);
+        std::error_code e;
+        const bool there = std::filesystem::exists (file, e);
+        std::ifstream in (file, std::ios::binary);
+        if (e || (there && ! in.is_open()))
+            return false;
         std::string line;
         while (std::getline (in, line))
             lines.push_back (line);
+        if (in.bad())
+            return false;
     }
     char mine[256];
     std::snprintf (mine, sizeof mine, " = %.2f %.2f %.2f %.2f", t[0], t[1], t[2], t[3]);
-    auto lower = [] (std::string x) { for (auto& c : x) c = (char) std::tolower ((unsigned char) c); return x; };
     bool placed = false;
     for (auto& l : lines)
-    {
-        const auto eq = l.find ('=');
-        if (l.empty() || l[0] == '#' || eq == std::string::npos)
-            continue;
-        auto name = l.substr (0, eq);
-        while (! name.empty() && (name.back() == ' ' || name.back() == '\t')) name.pop_back();
-        if (lower (name) == lower (model)) { l = model + mine; placed = true; }
-    }
+        if (lineFor (l, model))
+        {
+            // Its line keeps its byte order mark (first line) and its Windows line end, if it had them.
+            const bool mark = l.rfind ("\xEF\xBB\xBF", 0) == 0, windows = ! l.empty() && l.back() == '\r';
+            l = (mark ? std::string ("\xEF\xBB\xBF") : std::string()) + trimmed (model) + mine + (windows ? "\r" : "");
+            placed = true;
+        }
     if (lines.empty())
         lines.push_back ("# Each amp capture's own tone knobs (Bass Middle Treble Presence, 0 to 10, 5 = the capture as it is). The rig writes this file.");
     if (! placed)
-        lines.push_back (model + mine);
+        lines.push_back (trimmed (model) + mine);
 
     const auto temp = file.string() + ".new";
     {
-        std::ofstream out (temp, std::ios::trunc);
+        std::ofstream out (temp, std::ios::trunc | std::ios::binary);
         for (const auto& l : lines)
             out << l << "\n";
         if (! out.good())
@@ -441,7 +468,13 @@ void NamAmp::keepSetting (int index)
 {
     if ((index != pBass && index != pMiddle && index != pTreble && index != pPresence) || toneModel.empty())
         return;
-    keepTones (folderOf (modelName), toneModel, { getParam (pBass), getParam (pMiddle), getParam (pTreble), getParam (pPresence) });
+    // Only the knob that moved: the others are read from the file afresh, because another amp playing the same capture
+    // may have moved them since this one loaded it.
+    const auto folder = folderOf (modelName);
+    auto t = tonesFor (folder, toneModel);
+    const size_t which = index == pBass ? 0 : index == pMiddle ? 1 : index == pTreble ? 2 : 3;
+    t[which] = getParam (index);
+    keepTones (folder, toneModel, t);
 }
 
 std::string NamAmp::getText (const std::string& key) const     { return key == "model" ? modelName : std::string(); }
@@ -469,6 +502,7 @@ void NamAmp::onPrepare (double rate, int /*maxBlock*/)
     vibratoEvery = std::max (8, (int) std::lround (rate / 3000.0));     // the lamp and cell worked 3000 times a second
     reverb.prepare (rate);
     fadeLength = std::max (1, (int) (0.02 * rate));
+    restAfter = std::max (1, (int) (restAfterSeconds * rate / factor));
 
     // Audio is stopped while preparing: take any model waiting, and settle the one in use.
     if (auto* p = pending.exchange (nullptr))
@@ -509,6 +543,8 @@ void NamAmp::onReset() noexcept
     vibratoLevel = vibratoAim = 1.0f;
     vibratoInc = 0.0f;
     restartTail();
+    modelAsleep.store (false, std::memory_order_relaxed);
+    quietFor = 0;
     std::fill (here.begin(), here.end(), 0.0f);
     hereCount = factor == 2 ? 1 : 0;    // one sample of slack, so an odd-sized chunk always has one to give
 }
@@ -724,6 +760,14 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
     }
 
     float* x = ch[0];
+
+    // Only silence in? (Read before the chunk is worked on.) The model may rest only with the Reverb up, one model
+    // in hand and nothing of another fading.
+    bool silentIn = mayRest && current != nullptr && fadingOut == nullptr && pending.load (std::memory_order_relaxed) == nullptr
+                    && value (pReverb) > 1.0f;
+    for (int i = 0; i < n && silentIn; ++i)
+        silentIn = x[i] == 0.0f;
+
     // The model is given a whole block in one piece (10 Dec 2026: eight short pieces cost more than one long
     // one), so Input and Output glide across the piece instead of stepping at its start.
     const float inGain = dbToGain (value (pInput));
@@ -755,9 +799,28 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
 
     updateTone();
 
-    // The model (and the old one too, while fading across).
-    if (current != nullptr)
+    // The model (and the old one too, while fading across). At rest (the header says when) it is not worked on.
+    if (! silentIn)
+    {
+        quietFor = 0;
+        modelAsleep.store (false, std::memory_order_relaxed);
+    }
+
+    if (modelAsleep.load (std::memory_order_relaxed))
+        std::fill (innerOut.begin(), innerOut.begin() + m, 0.0f);
+    else if (current != nullptr)
+    {
         runModel (*current, inner.data(), innerOut.data(), m);
+        if (silentIn)
+        {
+            bool quiet = true;
+            for (int i = 0; i < m && quiet; ++i)
+                quiet = std::abs (innerOut[(size_t) i]) < restBelow;
+            quietFor = quiet ? quietFor + m : 0;
+            if (quietFor >= restAfter)
+                modelAsleep.store (true, std::memory_order_relaxed);
+        }
+    }
     else
         std::copy (inner.begin(), inner.begin() + m, innerOut.begin());
 

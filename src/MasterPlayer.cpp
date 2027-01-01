@@ -48,7 +48,7 @@ juce::Array<juce::File> MasterPlayer::mastersIn (const juce::File& folder)
     juce::Array<juce::File> list;
 
     for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "*.wav"))
-        if (f.getFileName().startsWith (masterPrefix))
+        if (f.getFileName().startsWith (masterPrefix) && ! f.getFileName().contains (beingWritten))   // one a crash left half written is no master
             list.add (f);
 
     std::sort (list.begin(), list.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName() < b.getFileName(); });

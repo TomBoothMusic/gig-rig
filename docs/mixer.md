@@ -617,8 +617,10 @@ takes:
    - **Save as default**: the same into Default sounds, which every song with no effect of its
      own in this slot uses.
    - **Reset**: the slot's name, colour, effect and EQ go back to how a fresh slot starts (FX 1,
-     FX 2 and so on, with a flat EQ). Whether it is on, its levels and every channel's send to it
-     stay. It is how to start an older act's effects from scratch: reset, dial it in, then give
+     FX 2 and so on, with a flat EQ). Whether it is on, its levels (in-ear levels too), its
+     **Duck** and every channel's send to it stay. If the loaded song has its own effect for this
+     slot, the rig stops using it until the song is loaded again, so what you hear is the fresh
+     slot (the song's file is not changed). It is how to start an older act's effects from scratch: reset, dial it in, then give
      it its name and save the act.
    - **Remove FX**: see below.
 2. **Feeds**: every channel's send to this effect, one fader each, so you can bring an effect
@@ -637,7 +639,9 @@ by Tom until he says so**). While a person's in-ears are live, the slot's Sends 
 faders for them: **Tom** (the wedge) and **Tom IEM**. Until the IEM fader is moved it sits at
 the wedge's level and follows it, as every build before did, and the wedge's fader reads
 **Tom + IEM**. Move the IEM fader and the effect has its own level in the in-ears; the wedge is
-not touched. It is saved with the act (`ears1=`, `ears2=` in `[fx N]`, written only once set: on
+not touched. The button **Follow** under the IEM fader is lit while it follows the wedge, and the
+fader is drawn dimmed; once moved, Follow goes dark. **Press Follow, or tap the IEM fader twice,
+and it follows the wedge again** (1 Jan 2027: before that, one stray touch cut it loose for good). It is saved with the act (`ears1=`, `ears2=` in `[fx N]`, written only once set: on
 Tom's disk, never rename); an older act has none, so its in-ears follow the wedge's send. The
 order `mix.fx` with key `ear0` or `ear1` takes a level, or the word `monitor` to follow again.
 A check holds that setting it changes the in-ears output only, by exactly the difference in
@@ -662,7 +666,8 @@ sound, everywhere it goes: main mix, wedges, in-ears, fills and the recording mi
 with the act (`duckkey=`, `duck=`, `duckthresh=`, `duckrelease=` in `[fx N]`, written only
 while there is a key: never rename). **With no key, or with a key that stays silent, not one
 sample changes** (a check); the same check holds the dip to the Depth and that it comes all
-the way back. **Reset** and **Remove FX** take the key away. One of the studio delays has
+the way back. **Remove FX** takes the key away; **Reset** keeps it (it is a level, like the
+sends), and **Duck key: None** takes it away by hand. One of the studio delays has
 ducking of its own inside it; this one works on any effect in any slot.
 
 **Remove FX** works on any of the eight slots. The rig asks first and says how many channels
@@ -671,15 +676,17 @@ send to the slot. Then:
 - the slot is switched off and goes back to how a slot starts (name, colour, effect, EQ, its
   sends to the monitors and fills); its level into the main mix stays, because that is the
   venue's;
-- every channel's send to it is taken away;
+- every channel's send to it is taken away, and so is any send to it that the loaded song sets
+  (the song's file is not changed; the song's sends come back when it is loaded again);
 - it leaves every screen, and **+ FX** brings it back as a fresh slot;
 - **Save the act** to keep it that way. An act saved before still has the slot when it is loaded.
 
 A **song** that names the slot keeps its lines in its own file. They do nothing while the slot is
-off, and work again when the slot is added back. No **footswitch** job uses a mixer slot, so
+off, and work again when the song is next loaded with the slot added back. No **footswitch** job uses a mixer slot, so
 none is affected. In the act file a removed slot has the line `removed=1` in its `[fx N]`
 section (on Tom's disk: never rename); it is only written for a removed slot, and a slot that
-is on is never a removed one.
+is on is never a removed one: however it is switched on (+ FX on the page, the laptop's Mixer
+tab, an act loaded), it is an ordinary slot again (`Mixer::pushFx`; a check).
 
 ### The studio-style blocks
 

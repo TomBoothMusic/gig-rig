@@ -15,12 +15,14 @@ line eq=program alone, so that loading it does not put the channel back on the c
 
   python3 acts_program_eq.py <Acts folder>            says what each act has and what it would do; changes nothing
   python3 acts_program_eq.py <Acts folder> --go       does it (copies first, in "Before Program EQ" beside the acts)
-  python3 acts_program_eq.py <Acts folder> --undo     puts every kept copy back
+  python3 acts_program_eq.py <Acts folder> --undo     puts every kept copy back (tools/_keep.py: what it would write over
+                                                      is kept first, later changes are listed, the folder is renamed)
 """
 import re
-import shutil
 import sys
 from pathlib import Path
+
+import _keep
 
 KEPT = 'Before Program EQ'
 SETTINGS = [('lowboost', '3'), ('lowatten', '3'), ('cps', '3'), ('highboost', '5'), ('bandwidth', '7'), ('kcs', '5'),
@@ -126,25 +128,17 @@ def main():
         return 2
     folder = Path(args[0]).expanduser()
     word = args[1] if len(args) > 1 else 'acoust'
-    kept = folder / KEPT
     if '--undo' in sys.argv:
-        for copy in sorted(kept.glob('*.txt')):
-            shutil.copy2(copy, folder / copy.name)
-            print('put back:', copy.name)
+        _keep.undo([folder], KEPT)
         return 0
     go = '--go' in sys.argv
     for act in sorted(folder.glob('*.txt')):
-        with open(act, 'r', encoding='utf-8', newline='') as f:
-            text = f.read()
+        text, form = _keep.read(act)
         new, notes, done = change(text, word)
         print('%s: %s' % (act.name, ('%d channel(s) %s' % (done, 'changed' if go else 'would change')) if done else 'no channel with "%s" in its name' % word))
         print('\n'.join(notes))
         if go and done and new != text:
-            kept.mkdir(exist_ok=True)
-            if not (kept / act.name).exists():
-                shutil.copy2(act, kept / act.name)
-            with open(act, 'w', encoding='utf-8', newline='') as f:
-                f.write(new)
+            _keep.write(folder, KEPT, act, new, form)
     if not go:
         print('\nNothing was changed. Add --go to do it.')
     return 0

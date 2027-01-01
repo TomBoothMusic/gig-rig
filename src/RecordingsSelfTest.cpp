@@ -1495,12 +1495,13 @@ static void runMasterPlayerSelfTest (const Check& check, const juce::File& root)
         const bool wholeNamed = ! mp.lastMaster().getFileName().contains (MasterPlayer::beingWritten);
         mp.startMaster (0);
         play (100);
-        const bool namedWhileWriting = mp.lastMaster().getFileName().contains (MasterPlayer::beingWritten);     // a crash now leaves it so
+        const bool namedWhileWriting = mp.lastMaster().getFileName().contains (MasterPlayer::beingWritten)     // a crash now leaves it so
+                                         && MasterPlayer::mastersIn (folder).size() == 2;                          // and it is no master yet
         mp.stopMaster();
         const bool cut = wholeNamed && namedWhileWriting && ! mp.lastMaster().getFileName().contains (MasterPlayer::beingWritten)
                            && mp.lastMaster().getFileName().contains ("(cut short)") && mp.lastMaster().existsAsFile() && MasterPlayer::mastersIn (folder).size() == 3;
         check (wholeRight && cut && stereoFile (MasterPlayer::preMasterIn (folder))[0] == read[0],
-               "master player: a master of the whole recording starts at its first sample, full; one stopped early is kept and named \"(cut short)\"; while one is written its name says \"(being written)\", so a crash never leaves one that looks finished; the recording's own file is never changed");
+               "master player: a master of the whole recording starts at its first sample, full; one stopped early is kept and named \"(cut short)\"; while one is written its name says \"(being written)\" and it is not listed as a master, so a crash never leaves one that looks finished; the recording's own file is never changed");
         mp.close();
     }
 
@@ -1847,7 +1848,14 @@ static void runClientCopySelfTest (const Check& check, const juce::File& root)
 
     ClientCopy cc;
     ClientCopy::wavOnly = true;
-    const auto bad = cc.start (folder, "../" + master.getFileName()) .isNotEmpty() && cc.start (folder, "Made-up tune one.wav").isNotEmpty()
+    // A master a crash left half written (its name still says so, 1 Jan 2027, a review) is no master: never listed, never the
+    // client copy's pick, refused by name.
+    const auto crashLeft = folder.getChildFile ("Master 2026-12-29 21-05-00" + juce::String (MasterPlayer::beingWritten) + ".wav");
+    master.copyFileTo (crashLeft);
+    const bool crashLeftOut = crashLeft.existsAsFile() && MasterPlayer::mastersIn (folder).size() == 1 && MasterPlayer::mastersIn (folder)[0] == master
+                                && cc.start (folder, crashLeft.getFileName()).isNotEmpty();
+    crashLeft.deleteFile();
+    const auto bad = crashLeftOut && cc.start (folder, "../" + master.getFileName()) .isNotEmpty() && cc.start (folder, "Made-up tune one.wav").isNotEmpty()
                        && cc.start (folder, "Master nothing.wav").isNotEmpty();
     const auto error = cc.start (folder, master.getFileName());
     const bool finished = error.isEmpty() && cc.waitForIt (20000);
@@ -1884,7 +1892,7 @@ static void runClientCopySelfTest (const Check& check, const juce::File& root)
     check (bad && finished && made.existsAsFile() && bits == 16 && same && before == after && noted && ! leftovers
              && MasterPlayer::mastersIn (folder).size() == 1,
            "client copy: made from a master, it is named by the song its section covers and the recording's date, as long as the master, 16 bits within the dither of it, "
-           "the master is not changed by one byte, the copy is noted beside the master, nothing half-made is left, a name that is not a master of that folder is refused ("
+           "the master is not changed by one byte, the copy is noted beside the master, nothing half-made is left, a name that is not a master of that folder, or a master a crash left half written, is refused and never listed ("
              + juce::String (bad ? "" : "bad ") + (finished ? "" : "finished " + error + " ") + (made.existsAsFile() ? "" : "made ") + juce::String (bits) + " bits " + (same ? "" : "same ")
              + (before == after ? "" : "master changed ") + (noted ? "" : "noted ") + (leftovers ? "leftovers " : "") + ")");
 

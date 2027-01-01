@@ -283,6 +283,53 @@ void ampReverbChecks (const Check& check)
             check (rms (ringing, (size_t) (0.25 * rate)) > 1.0e-4 && left < 1.0e-6,
                    "amp reverb: its springs can be started afresh by themselves (a chain let go after it was held silent): what rang is gone (" + at + ")");
         }
+
+        // Ringing out on silence (what a changed chain does with its old row, from the amp on, for seconds): the model
+        // rests while the springs ring, and wakes where it was at the next note; the sound is the sound of a model that
+        // never rested to a millionth. At 1 it never rests (review, 1 Jan 2027: two models at once on every song change).
+        {
+            std::vector<float> y = sine (250.0, 0.5, 0.05, rate);
+            y.resize ((size_t) (2.5 * rate), 0.0f);
+            const auto again = sine (330.0, 0.5, 0.05, rate);
+            y.insert (y.end(), again.begin(), again.end());
+            const size_t restBy = (size_t) (0.9 * rate), wakeAt = (size_t) (2.5 * rate);
+
+            const auto play = [&] (float reverbKnob, bool mayRest, bool& rested, bool& awake, double& seconds)
+            {
+                auto fx = amp (rate, reverbKnob);
+                auto* nam = dynamic_cast<NamAmp*> (fx.get());
+                nam->letModelRest (mayRest);
+                auto out = y;
+                rested = false;
+                awake = true;
+                seconds = 0.0;
+                for (size_t i = 0; i + 64 <= out.size(); i += 64)
+                {
+                    float* c[1] { out.data() + i };
+                    const auto t0 = std::chrono::steady_clock::now();
+                    fx->process (c, 1, 64);
+                    if (i >= restBy && i + 64 <= wakeAt)
+                    {
+                        seconds += std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+                        rested = rested || nam->modelResting();
+                    }
+                    if (i >= wakeAt)
+                        awake = awake && ! nam->modelResting();
+                }
+                return out;
+            };
+            bool restedOne, awakeOne, restedUp, awakeUp, restedNever, awakeNever;
+            double tOne, tUp, tNever;
+            play (1.0f, true, restedOne, awakeOne, tOne);
+            const auto up = play (6.0f, true, restedUp, awakeUp, tUp);
+            const auto never = play (6.0f, false, restedNever, awakeNever, tNever);
+            double apart = 0.0;
+            for (size_t i = 0; i < up.size() / 64 * 64; ++i) apart = std::max (apart, (double) std::abs (up[i] - never[i]));
+            check (! restedOne && restedUp && awakeUp && ! restedNever && apart < 1.0e-5 && tUp < 0.5 * tNever,
+                   "amp reverb: turned up and fed only silence, the model rests while the springs ring (" + num (100.0 * tUp / std::max (tNever, 1.0e-9), 0)
+                   + "% of the work of one that never rests) and wakes at the next note, the sound within " + num (apart * 1.0e6, 2)
+                   + " millionths of it; at 1 it never rests (" + at + ")");
+        }
     }
 
     // ---- what it costs: timed by itself on noise at 96 kHz ----

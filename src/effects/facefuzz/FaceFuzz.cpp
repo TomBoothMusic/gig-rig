@@ -278,7 +278,15 @@ namespace
             for (int r = 0; r < P; ++r)
             {
                 const double before = v[(size_t) r];
-                const double now = limited (before - dv[r], before, (r & 1) ? vtR : vtF);
+                const double vt = (r & 1) ? vtR : vtF;
+                double now = limited (before - dv[r], before, vt);
+                // Coming DOWN a conducting junction's curve, a plain step of Newton's method gets no more than about
+                // one vt nearer each time (the curve is steepest above the answer), and a junction left high by the
+                // last sample crept down for ten steps and more on a broadband sound. The step is taken in the current
+                // instead: the current the step asks for, and the voltage that carries it (review, 1 Jan 2027). Near
+                // the answer the two are the same step.
+                if (before > 0.0 && dv[r] > 0.0 && dv[r] < 0.999999 * vt)
+                    now = before + vt * std::log1p (-dv[r] / vt);
                 dv[r] = now - before;
                 moved = std::max (moved, std::abs (dv[r]));
                 v[(size_t) r] = now;
@@ -308,10 +316,10 @@ namespace
         double base = 0.0, collector1v = 0.0, collector2v = 0.0, emitter = 0.0, tapv = 0.0;
     };
 
-    AtRest findRest()
+    AtRest findRest (double fuzz = 0.5)
     {
         Reduced r;
-        reduce (r, 0.5, { 0.0, 0.0, 0.0 });
+        reduce (r, fuzz, { 0.0, 0.0, 0.0 });
         AtRest rest;
         rest.ports = { 0.1, -0.4, 0.1, -3.0 };
         // Walks the supply up from nothing, so that Newton's method always starts close to its answer.
@@ -343,7 +351,7 @@ namespace
     std::array<std::complex<double>, N> smallSignal (double hz, double fuzz, int into)
     {
         using cd = std::complex<double>;
-        const AtRest rest = findRest();
+        const AtRest rest = findRest (fuzz);
         Transistor q1, q2;
         q1.at (rest.ports[0], rest.ports[1], FaceFuzz::beta1);
         q2.at (rest.ports[2], rest.ports[3], FaceFuzz::beta2);
@@ -426,11 +434,9 @@ void FaceFuzz::onPrepare (double rate, int maxBlock)
     os.prepare (rate, maxBlock);
     const double inner = rate * os.getFactor();
     g = { 2.0 * c1 * inner, 2.0 * c2 * inner, 2.0 * c3 * inner };
-    const AtRest rest = findRest();
-    restPorts = rest.ports;
-    restBase = rest.base;
-    restEmitter = rest.emitter;
-    restTap = rest.tapv;
+    const AtRest mid = findRest (0.5), end = findRest (1.0);
+    restMid = { mid.ports, mid.base, mid.emitter, mid.tapv };
+    restEnd = { end.ports, end.base, end.emitter, end.tapv };
     update();
     onReset();
 }
@@ -442,11 +448,20 @@ void FaceFuzz::onReset() noexcept
     // wiper's share of Q2's emitter voltage, C3 the output tap's.
     const double f = fuzzTaper (knob (value (pFuzz)));
     const double top = std::max ((1.0 - f) * fuzzPot, 1.0), bottom = std::max (f * fuzzPot, 1.0);
+    // The resting point for the pot's whole track as it is now (it was always the 1k one: a small thump at either end
+    // of the knob, Fuzz 10 where it starts among them; review, 1 Jan 2027).
+    const double share = std::clamp (top + bottom - fuzzPot, 0.0, 1.0);
+    const auto mix = [share] (double a, double b) { return a + share * (b - a); };
+    Row resting;
+    for (int k = 0; k < ports; ++k) resting[(size_t) k] = mix (restMid.ports[(size_t) k], restEnd.ports[(size_t) k]);
     Held h;
-    h.z = { g[sC1] * -restBase, g[sC2] * restEmitter * bottom / (top + bottom), g[sC3] * restTap };
-    h.v = restPorts;
-    h.before = restPorts;
+    h.z = { g[sC1] * -mix (restMid.base, restEnd.base), g[sC2] * mix (restMid.emitter, restEnd.emitter) * bottom / (top + bottom),
+            g[sC3] * mix (restMid.tap, restEnd.tap) };
+    h.v = resting;
+    h.before = resting;
     held = { h, h };
+    solves = 0;
+    stepsTaken = 0;
 }
 
 void FaceFuzz::update()
@@ -489,13 +504,17 @@ void FaceFuzz::processChunk (float* const* ch, int numCh, int n) noexcept
                 p[(size_t) k] = portFromIn[(size_t) k] * vin + portFromSupply[(size_t) k] + row[0] * z[0] + row[1] * z[1] + row[2] * z[2];
             }
             // Starts Newton's method where the junctions are heading (a straight line through the last two answers):
-            // on all but the corners of the wave one step is then enough.
+            // on all but the corners of the wave one step is then enough. A junction is never guessed more than 10 mV
+            // further into conduction than it was: on a broadband sound the line pointed volts past it, and Newton's
+            // method then crept back down the junction's curve a step at a time (review, 1 Jan 2027).
             Row i;
             const Row last = h.v;
             for (int k = 0; k < ports; ++k)
-                h.v[(size_t) k] = std::clamp (2.0 * last[(size_t) k] - h.before[(size_t) k], -2.0 * supply, 1.0);
+                h.v[(size_t) k] = std::min (std::clamp (2.0 * last[(size_t) k] - h.before[(size_t) k], -2.0 * supply, 1.0),
+                                            std::max (last[(size_t) k], 0.0) + 0.01);
             h.before = last;
-            solveJunctions (p, portFromCurrent, h.v, i);
+            stepsTaken += solveJunctions (p, portFromCurrent, h.v, i);
+            ++solves;
 
             const double out = outFromIn * vin + outFromSupply
                                + outFromState[0] * z[0] + outFromState[1] * z[1] + outFromState[2] * z[2]

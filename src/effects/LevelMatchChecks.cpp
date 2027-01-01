@@ -338,6 +338,60 @@ void levelMatchChecks (const Check& check)
                "Match: refused for an effect that is no drive, for one switched off and for an empty place, and it stops with nothing moved when the chain changes under it");
     }
 
+    // ---- the level moved by something else while it works (1 Jan 2027, a review): it stops and leaves that level ----
+    {
+        // Tom turns the knob while it listens, and a song of the same shape loads over it while it settles after a move.
+        const auto leftAlone = [] (bool byKnob)
+        {
+            Bench bench (plain ("bd"));
+            LevelMatcher matcher;
+            const bool started = matcher.start (bench.chain, 0).empty();
+            const int level = bench.chain.effect (0)->paramIndex ("level");
+            float tom = 0.0f;
+            // Somewhere else on the knob, inside its range, as a hand would put it.
+            const auto elsewhere = [&]
+            {
+                const auto& info = bench.chain.effect (0)->params()[(size_t) level];
+                const float now = bench.chain.effect (0)->getParam (level), mid = 0.5f * (info.min + info.max);
+                return std::abs (mid - now) > 0.1f * (info.max - info.min) ? mid : mid + 0.25f * (info.max - info.min);
+            };
+
+            if (byKnob)
+            {
+                bench.run (1.0);
+                matcher.tick (1.0);
+                tom = elsewhere();
+                bench.chain.setParam (0, level, tom);
+            }
+            else
+            {
+                // Until its first move, then another model of the same shape (the same effect at another level).
+                for (int i = 0; i < 200 && matcher.state() != LevelMatcher::State::settling && matcher.busy(); ++i)
+                {
+                    bench.run (0.1);
+                    matcher.tick (0.1);
+                }
+                if (matcher.state() != LevelMatcher::State::settling)
+                    return false;
+                auto song = bench.chain.model();
+                tom = elsewhere();
+                song.slots[0].setParam ("level", tom);
+                bench.chain.setModelGently (song);
+            }
+
+            bench.run (0.2);
+            matcher.tick (0.2);
+            const bool stopped = matcher.state() == LevelMatcher::State::failed && matcher.text().find ("moved") != std::string::npos
+                                   && bench.chain.watchedSlot() == -1;
+            bench.match (matcher);
+            return started && stopped && std::abs (bench.chain.effect (0)->getParam (level) - tom) < 1.0e-4f
+                     && std::abs (bench.chain.model().slots[0].param ("level", -99.0f) - tom) < 1.0e-4f;
+        };
+
+        check (leftAlone (true) && leftAlone (false),
+               "Match: when the level is moved under it (Tom's knob while it listens, or a song of the same shape loaded while it settles) it stops, says so and leaves the level where it was put");
+    }
+
     // ---- listening changes no sample, and with nothing asked nothing more is worked on ----
     {
         Bench a (plain ("bluescircuit")), b (plain ("bluescircuit"));

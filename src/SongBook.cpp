@@ -1021,6 +1021,8 @@ ChainAsPresets describeChain (const fx::ChainModel& now, const juce::StringArray
 
         for (const auto& p : facts.params)
         {
+            if (p.kept)
+                continue;       // kept by the effect itself (the amp's tone knobs, per capture): never a song's line
             const float was = a.param (p.id, p.def), is = b.param (p.id, p.def);
 
             if (std::abs (was - is) > 1.0e-4f * juce::jmax (1.0f, p.max - p.min))
@@ -1414,7 +1416,7 @@ static juce::String saveNewShapeToPresets (EffectsRack& rack, int c, const juce:
             }
 
             for (const auto& p : facts.params)
-                if (const float v = is.param (p.id, p.def); p.id != std::string ("pedal") && std::abs (v - was.param (p.id, p.def)) > 1.0e-4f * juce::jmax (1.0f, p.max - p.min))
+                if (const float v = is.param (p.id, p.def); ! p.kept && p.id != std::string ("pedal") && std::abs (v - was.param (p.id, p.def)) > 1.0e-4f * juce::jmax (1.0f, p.max - p.min))
                 {
                     into.setParam (p.id, v);
                     touched[(size_t) i] = true;
@@ -1573,7 +1575,7 @@ juce::String saveBackToPresets (EffectsRack& rack, int c, const juce::File& pres
             }
 
             for (const auto& p : facts.params)
-                if (const float v = is.param (p.id, p.def); p.id != std::string ("pedal") && std::abs (v - was.param (p.id, p.def)) > 1.0e-4f * juce::jmax (1.0f, p.max - p.min))
+                if (const float v = is.param (p.id, p.def); ! p.kept && p.id != std::string ("pedal") && std::abs (v - was.param (p.id, p.def)) > 1.0e-4f * juce::jmax (1.0f, p.max - p.min))
                 {
                     into.setParam (p.id, v);
                     touched = true;

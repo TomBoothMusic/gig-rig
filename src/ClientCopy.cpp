@@ -136,6 +136,9 @@ juce::String ClientCopy::start (const juce::File& recordingFolder, const juce::S
     if (masterName.isEmpty() || masterName.containsAnyOf ("/\\:") || ! masterName.startsWith (MasterPlayer::masterPrefix) || ! masterName.endsWithIgnoreCase (".wav"))
         return "That is not a master of this recording.";
 
+    if (masterName.contains (MasterPlayer::beingWritten))
+        return "That master was never finished (it was still being written when the rig stopped). Pick another, or make a new one.";
+
     const auto file = recordingFolder.getChildFile (masterName);
 
     if (! recordingFolder.isDirectory() || ! file.existsAsFile())

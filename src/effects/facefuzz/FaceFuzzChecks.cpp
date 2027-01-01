@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <chrono>
+#include <random>
 
 // The round fuzz's own checks (30 Dec 2026): a quiet sound against the circuit's true analog answer at both sample
 // rates and across the Fuzz knob, the Fuzz knob's own law (ours: even steps of gain), where the circuit rests and what the guitar sees looking into it against the
@@ -189,6 +191,67 @@ void faceFuzzChecks (const Check& check)
         const size_t from = (size_t) (0.4 * rate);
         const double ratioDb = 20.0 * std::log10 (rms (run (f, x), from) / rms (x, from));
         check (std::abs (ratioDb) < 9.0, "facefuzz: at its defaults a note at a guitar's own level comes out within 9 dB of how it went in (" + num (ratioDb) + " dB)");
+    }
+
+    // A start is silent at every place of the Fuzz knob, its ends too (review, 1 Jan 2027: the resting point was
+    // always the one for the pot's 1k, and at either end, where each half is held to 1 ohm, the track is 1001: a
+    // thump of about -80 dB after every start and reset at Fuzz 10, where it starts).
+    {
+        double loudest = 0.0;
+        std::string where;
+        for (float fz : { 0.0f, 5.0f, 9.99f, 10.0f })
+            for (double sampleRate : { 96000.0, 48000.0 })
+            {
+                FaceFuzz f;
+                f.setParam ("fuzz", fz);
+                f.setParam ("volume", 10.0f);
+                f.prepare (sampleRate, 64);
+                for (float v : run (f, std::vector<float> ((size_t) (0.5 * sampleRate), 0.0f)))
+                    if (std::abs (v) > loudest) { loudest = std::abs (v); where = "Fuzz " + num (fz, 2) + " at " + num (sampleRate / 1000.0, 0) + " kHz"; }
+            }
+        check (loudest < 1.0e-7, "facefuzz: silence after a start stays silent at Fuzz 0, 5, 9.99 and 10 (loudest " + num (20.0 * std::log10 (loudest + 1.0e-30))
+                                     + " dBFS, " + where + ")");
+    }
+
+    // Broadband sound (white noise, hiss with the guitar's volume down) swings the circuit far between samples: it is
+    // the fuzz's hardest work. Newton's method must not creep (review, 1 Jan 2027: 7 steps a sample on noise 40 dB down
+    // at full Fuzz, 16% of a block), and the whole stays inside four times the effect's budget, the margin a sine has.
+    {
+        std::mt19937 gen (5);
+        std::normal_distribution<float> hiss (0.0f, 1.0f);
+        double mostSteps = 0.0;
+        std::string where;
+        for (double db : { -60.0, -40.0, -20.0 })
+        {
+            std::vector<float> x ((size_t) (0.5 * rate));
+            for (auto& v : x) v = (float) std::pow (10.0, db / 20.0) * hiss (gen);
+            FaceFuzz f;
+            f.prepare (rate, 64);
+            run (f, x);
+            if (f.meanSteps() > mostSteps) { mostSteps = f.meanSteps(); where = num (db, 0) + " dB"; }
+        }
+        check (mostSteps < 5.5, "facefuzz: on white noise at full Fuzz Newton's method takes " + num (mostSteps, 2) + " steps a sample on average (most at " + where
+                                    + "; 5.5 allowed, it took 7 before it was taught to come down a junction's curve)");
+
+        std::vector<float> x ((size_t) (2.0 * rate));
+        for (auto& v : x) v = 0.01f * hiss (gen);
+        double best = 1.0e9, budget = 0.0;
+        for (int attempt = 0; attempt < 3; ++attempt)
+        {
+            FaceFuzz f;
+            f.prepare (rate, 64);
+            budget = 4.0 * f.cpuBudgetPercent();
+            auto y = x;
+            const auto start = std::chrono::steady_clock::now();
+            for (size_t i = 0; i + 64 <= y.size(); i += 64)
+            {
+                float* p = y.data() + i;
+                f.process (&p, 1, 64);
+            }
+            best = std::min (best, std::chrono::duration<double> (std::chrono::steady_clock::now() - start).count() / ((double) y.size() / rate) * 100.0);
+        }
+        check (best <= budget, "facefuzz: on white noise 40 dB down at full Fuzz it uses " + num (best, 2) + "% of each block at 96 kHz / 64 (allowed " + num (budget, 0)
+                                   + "%, four times its budget for a note)");
     }
 }
 

@@ -91,6 +91,9 @@ public:
     /** How far the Fuzz pot's wiper is up its track (0 to 1) with the knob at 0 to 1: our law, see above. */
     static double fuzzTaper (double knob) noexcept;
 
+    /** For the checks: steps of Newton's method a sample took, on average, since the last reset. */
+    double meanSteps() const noexcept   { return solves > 0 ? (double) stepsTaken / (double) solves : 0.0; }
+
 private:
     void onPrepare (double rate, int maxBlock) override;
     void onReset() noexcept override;
@@ -101,6 +104,8 @@ private:
 
     int pFuzz, pVolume;
     Oversampler os;
+    long long solves = 0, stepsTaken = 0;       // Newton's method's work since the last reset (for the checks)
+
 
     // The linear circuit worked down (update()): the junction voltages, each state's voltage and the output, from
     // what the states hold, the guitar, the supply and the transistors' currents. (A Row has four places; the three
@@ -114,9 +119,12 @@ private:
     double outFromIn = 0.0, outFromSupply = 0.0;
     double volume = 0.0;
 
-    // Where it rests (worked out once), and what each channel holds.
-    Row restPorts {};
-    double restBase = 0.0, restEmitter = 0.0, restTap = 0.0;
+    // Where it rests (worked out once), and what each channel holds. At rest only the Fuzz pot's whole track is seen
+    // (C2 passes nothing), which is its 1k, or 1001 ohms at either end, where each half is held to at least 1 ohm:
+    // both are worked out, and a reset takes the one the knob is at (between them, the share: the knob's last
+    // thousandth).
+    struct RestPoint { Row ports {}; double base = 0.0, emitter = 0.0, tap = 0.0; };
+    RestPoint restMid, restEnd;
     struct Held { std::array<double, states> z {}; Row v {}, before {}; };
     std::array<Held, 2> held {};
 };

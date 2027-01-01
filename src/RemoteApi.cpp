@@ -4541,6 +4541,14 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
                     mixer.setChannel (ch, strip);
                 }
 
+            // A loaded song's own sends to it go too (its file is untouched): the mixer hears a song's send in place of the act's
+            // while the song has one, so a slot added again with + FX was fed by them and the Feeds page showed them up.
+            auto sends = mixer.songSends();
+            const auto before = sends.size();
+            sends.erase (std::remove_if (sends.begin(), sends.end(), [i] (const Mixer::SongSend& s) { return s.fx == i; }), sends.end());
+            if (sends.size() != before)
+                mixer.setSongSends (sends);
+
             mixer.clearSongFx (i);
             answer = "FX " + juce::String (i + 1) + " removed. Save the act to keep it that way.";
         }
@@ -4567,7 +4575,9 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         {
             // Back to how a fresh slot starts (Tom, 1 Jan 2027: start each effect from scratch, then name it once it sounds right):
             // its name, colour, which effect it holds with every setting, and a flat EQ in front. Whether it is on, where it is
-            // sent (main, monitors, fills, the recording mix) and every channel's send to it stay as they are.
+            // sent (main, monitors, fills, the recording mix, its in-ear levels), its Duck and every channel's send to it stay as
+            // they are. A loaded song's own effect for the slot goes (as Remove FX does; the song's file is untouched), or the
+            // effect heard would be the song's and not the fresh one.
             const auto was = e;
             e = defaultMixerSetup().fx[(size_t) i];
             e.on = was.on;
@@ -4577,6 +4587,11 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
             e.earDb = was.earDb;
             e.fillDb = was.fillDb;
             e.recDb = was.recDb;
+            e.duckKey = was.duckKey;
+            e.duckDb = was.duckDb;
+            e.duckThreshDb = was.duckThreshDb;
+            e.duckReleaseMs = was.duckReleaseMs;
+            mixer.clearSongFx (i);
             answer = "FX " + juce::String (i + 1) + " is as a fresh slot starts. Save the act to keep it that way.";
         }
         else if (key == "mon0")         e.monDb[0] = db (mixOffDb, 10.0f);

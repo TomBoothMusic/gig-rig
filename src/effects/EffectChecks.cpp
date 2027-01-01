@@ -1633,6 +1633,67 @@ void ampChecks (const Check& check)
                      + "; the amp switch brings each capture's own: " + num (wireBass) + " then " + num (backBass) + ")");
         }
 
+        // Two amps playing the same capture (1 Jan 2027): a knob moved on one is kept without writing the other's older
+        // knobs over what the other moved since. Before, each move wrote all four of its own amp's knobs.
+        {
+            using fx::Chain;
+            using fx::ChainModel;
+            ChainModel m;
+            m.slots.resize (1);
+            m.slots[0].type = "amp";
+            m.slots[0].setText ("model", (dir / "Plain.nam").string());
+            Chain one, two;
+            one.setModel (m);
+            two.setModel (m);                                               // both load Plain's knobs as they are now
+            const int bass = one.effect (0)->paramIndex ("bass"), middle = one.effect (0)->paramIndex ("middle");
+            one.setParam (0, bass, 8.0f);
+            two.setParam (0, middle, 4.0f);                                 // two still holds the older bass
+            const auto kept = fx::NamAmp::tonesFor (dir.string(), "Plain");
+            check (kept[0] == 8.0f && kept[1] == 4.0f,
+                   "amp: two amps on one capture each keep only the knob they moved (bass " + num (kept[0]) + ", middle " + num (kept[1]) + ")");
+        }
+
+        // The two files' lines (1 Jan 2027): a capture with '=' in its own name finds its line and keeps ONE line however often
+        // it is kept; a byte order mark in front of a file's first line (a Windows editor's) is passed over; a tones file that
+        // is there but can't be read is never written over (that would lose every other capture's line).
+        {
+            const auto odd = dir / "odd";
+            fs::create_directories (odd, ec);
+            const bool first = fx::NamAmp::keepTones (odd.string(), "Mix = Left", { 6.0f, 5.0f, 5.0f, 5.0f });
+            const bool again = fx::NamAmp::keepTones (odd.string(), "Mix = Left", { 7.0f, 5.0f, 5.0f, 5.0f });
+            const auto oddTones = fx::NamAmp::tonesFor (odd.string(), "Mix = Left");
+            int oddLines = 0;
+            {
+                std::ifstream in (odd / fx::NamAmp::toneFileName);
+                for (std::string l; std::getline (in, l);)
+                    oddLines += l.find ("Mix = Left") != std::string::npos ? 1 : 0;
+            }
+            {
+                std::ofstream cabs (odd / "Cabs.txt", std::ios::binary);
+                cabs << "\xEF\xBB\xBF" "Marked = none | -3 dB\r\nSplit = Head = none | -9\r\n";
+                std::ofstream tones (odd / fx::NamAmp::toneFileName, std::ios::binary);
+                tones << "\xEF\xBB\xBF" "Marked = 2 3 4 6\r\nOther = 1 1 1 1\r\n";
+            }
+            const auto marked = fx::NamAmp::tonesFor (odd.string(), "Marked");
+            const auto markedCab = fx::NamAmp::cabFor (odd.string(), "Marked"), splitCab = fx::NamAmp::cabFor (odd.string(), "Split = Head");
+            fx::NamAmp::keepTones (odd.string(), "Marked", { 9.0f, 3.0f, 4.0f, 6.0f });
+            std::string markedText;
+            { std::ifstream in (odd / fx::NamAmp::toneFileName, std::ios::binary); std::stringstream ss; ss << in.rdbuf(); markedText = ss.str(); }
+
+            const auto locked = dir / "locked";
+            fs::create_directories (locked / fx::NamAmp::toneFileName, ec);  // there, but not a file that can be read
+            const bool lockedKept = fx::NamAmp::keepTones (locked.string(), "Plain", { 1.0f, 1.0f, 1.0f, 1.0f });
+            const bool leftNothing = ! fs::exists (locked / (std::string (fx::NamAmp::toneFileName) + ".new"));
+
+            check (first && again && oddTones[0] == 7.0f && oddLines == 1,
+                   "amp: a capture with '=' in its name finds its own tones line and keeps one line (" + std::to_string (oddLines) + " lines, bass " + num (oddTones[0]) + ")");
+            check (marked[0] == 2.0f && marked[3] == 6.0f && markedCab.found && markedCab.levelDb == -3.0f && splitCab.found && splitCab.levelDb == -9.0f
+                     && markedText == "\xEF\xBB\xBF" "Marked = 9.00 3.00 4.00 6.00\r\nOther = 1 1 1 1\r\n",
+                   "amp: a byte order mark in front of Cabs.txt and Amp tones.txt is passed over, and a kept line keeps the file's other lines, its mark and its line ends");
+            check (! lockedKept && leftNothing,
+                   "amp: a tones file that is there but can't be read is not written over");
+        }
+
         const bool tidy = fs::remove_all (dir, ec) > 0;
         check (allFinite (trims) && trimOff < 1.0e-4f && zeroOff == 0.0f && trimSays.find ("its own input +6.0 dB, level -6.0 dB") != std::string::npos,
                "amp: a model's own input and level trims in Cabs.txt are its Input and Output turned so (off by " + num (trimOff, 6)

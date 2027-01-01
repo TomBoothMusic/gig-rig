@@ -585,6 +585,25 @@ void runSongSelfTest (const Check& check)
                  && d.changes[1].effect == "spring" && d.changes[1].value == "6.25" && d.changes[2].setting == "on" && d.changes[2].value == "1",
                "songs: knobs turned since the presets were loaded come out as the song's own changes (" + juce::String (d.changes.size()) + ")");
 
+        // The amp's tone knobs (kept per capture, 1 Jan 2027): the chain's model mirrors them, but they are never a song's
+        // own change and never written into a preset's text.
+        {
+            auto mirrored = presets["Comp and EQ"];
+            mirrored.addFrom (presets["Clean amp"], fx::Chain::maxSlots);
+            bool hasAmp = false;
+            for (auto& sm : mirrored.slots)
+                if (sm.type == "amp")
+                {
+                    sm.setParam ("bass", 7.0f);
+                    sm.setParam ("output", 3.5f);
+                    hasAmp = true;
+                }
+            const auto dm = describeChain (mirrored, recipe, "chain 1", loadFake);
+            const auto text = juce::String (mirrored.toText());
+            check (hasAmp && dm.matches && dm.changes.size() == 1 && dm.changes[0].setting == "output" && ! text.contains ("\nbass=") && text.contains ("\noutput=3.5"),
+                   "songs: the amp's tone knobs, kept per capture, are never a song's own change or a preset's line (" + juce::String (dm.changes.size()) + " changes)");
+        }
+
         built.slots.erase (built.slots.begin());
         check (! describeChain (built, recipe, "chain 1", loadFake).matches && ! describeChain (built, {}, "chain 1", loadFake).matches,
                "songs: a chain rearranged by hand, or never built from presets, cannot be named by presets");
@@ -761,6 +780,25 @@ void runSongSelfTest (const Check& check)
                  && cleanAmp.slots.size() == 4 && std::abs (cleanAmp.slots[2].param ("reverb", 0.0f) - 2.4f) < 0.001f,
                "song book: Update its presets saves only the knobs turned since the song loaded, each into its own preset; the song's own change (reverb 5) stays out of the preset (" + saved + ")");
         check (saveBackToPresets (rack, 0, presetDir).contains ("nothing to save"), "song book: saving back again finds nothing new to save");
+
+        // The amp's tone knobs are kept per capture (ParamInfo::kept), never in a preset (1 Jan 2027): a chain's model mirrors
+        // them, so a baseline that holds another figure must not make Update its presets write the amp's preset again.
+        {
+            const auto asLoaded = rack.baseline (0);
+            auto base = asLoaded;
+            bool hasAmp = false;
+            for (auto& sm : base.slots)
+                if (sm.type == "amp")
+                {
+                    sm.setParam ("bass", 2.0f);
+                    hasAmp = true;
+                }
+            rack.setBaseline (0, base);
+            const auto said = saveBackToPresets (rack, 0, presetDir);
+            rack.setBaseline (0, asLoaded);
+            check (hasAmp && said.contains ("nothing to save") && ! presetDir.getChildFile ("Clean amp.txt").loadFileAsString().contains ("\nbass="),
+                   "song book: the amp's tone knobs (kept per capture) are never a change Update its presets saves (" + said + ")");
+        }
 
         // An effect added to a stacked chain: Update its presets puts it into the preset it belongs with,
         // and loading the presets again gives the same chain (Tom, 27 Nov 2026: a volume pedal in front of the amp).

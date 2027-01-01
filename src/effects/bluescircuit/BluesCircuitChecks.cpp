@@ -215,6 +215,38 @@ void bluesCircuitChecks (const Check& check)
         for (float v : out) fine = fine && std::isfinite (v) && std::abs (v) < 2.0f;
         check (fine && pedal.worstSteps() < 80, "bluescircuit: full-scale noise at full Gain is solved at every sample (the most steps one took: "
                                                 + std::to_string (pedal.worstSteps()) + ", given up at 80)");
+
+        // Far too hot (boosts stacked in front: 40 and 100 dB over full scale): every sample is still solved, the sound stays
+        // inside the output amplifier's reach, and after it the pedal comes back to silence and plays a note as a fresh one does
+        // (review, 1 Jan 2027: the stages gave up on many samples, came out at thousands of volts and were not back 2 s later).
+        // "As a fresh one" within 0.05: after 100 dB over, the input's coupling capacitors (a plain network that never clips)
+        // still hold a little charge 3 s later, which moves the stage's resting point a touch; after 40 dB over it is 0.00003.
+        bool hotFine = true;
+        int hotWorst = 0;
+        double hotAfter = 0.0, noteDiff = 0.0;
+        for (double db : { 40.0, 100.0 })
+        {
+            BluesCircuit hot;
+            hot.setParam ("gain", 10.0f);
+            hot.setParam ("level", 10.0f);
+            hot.prepare (96000.0, 64);
+            auto x = sine (110.0, 0.5, std::pow (10.0, db / 20.0), 96000.0);
+            for (float v : run (hot, x)) hotFine = hotFine && std::isfinite (v) && std::abs (v) < 2.0f;
+            hotWorst = std::max (hotWorst, hot.worstSteps());
+            const auto quiet = run (hot, std::vector<float> (3 * 96000, 0.0f));
+            for (size_t i = quiet.size() - 9600; i < quiet.size(); ++i) hotAfter = std::max (hotAfter, (double) std::abs (quiet[i]));
+
+            BluesCircuit fresh;
+            fresh.setParam ("gain", 10.0f);
+            fresh.setParam ("level", 10.0f);
+            fresh.prepare (96000.0, 64);
+            run (fresh, std::vector<float> (3 * 96000, 0.0f));
+            const auto hotNote = run (hot, sine (440.0, 0.2, 0.1, 96000.0)), freshNote = run (fresh, sine (440.0, 0.2, 0.1, 96000.0));
+            for (size_t i = 0; i < hotNote.size(); ++i) noteDiff = std::max (noteDiff, (double) std::abs (hotNote[i] - freshNote[i]));
+        }
+        check (hotFine && hotWorst < 40 && hotAfter < 1.0e-4 && noteDiff < 0.05,
+               "bluescircuit: a sound 40 and 100 dB over full scale is solved at every sample (most steps " + std::to_string (hotWorst) + "), stays in reach,"
+               + " is silent 3 s after (" + num (hotAfter * 1.0e6, 2) + " millionths) and a note then plays as on a fresh pedal (within " + num (noteDiff, 4) + ")");
     }
 
     // Clean with the knob down and a soft note, driven with it up, and the harmonics mostly odd.

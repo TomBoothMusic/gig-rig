@@ -355,6 +355,39 @@ void compCircuitChecks (const Check& check)
         }
         check (climbs, "comp circuit: at the fastest Attack a sudden loud note is turned down smoothly, never past where it settles and back, at 96, 48 and 44.1 kHz");
 
+        // All buttons in: the gate rests under pinch-off, so the first samples of a loud note are solved across the point where the
+        // transistor starts to work. Each sample's new charge is held to the same sample solved by halving (review, 1 Jan 2027: the
+        // three Newton steps ended on an overshoot there, 10.3 V in one sample at 96 kHz and Attack 7 where 1.6 V was right, and the
+        // sound ducked about 20 dB too far).
+        double worstAll = 0.0;
+        for (double r : { 96000.0, 48000.0, 44100.0 })
+            for (double attack : { 1.0, 4.0, 7.0 })
+            {
+                Loop loop;
+                loop.set (r, 4, attack, 5.0);
+                const Place place = placeFor (4);
+                DiodeRoad road;
+                road.set (attackOhms (attack));
+                const double step = 1.0 / (r * timingFarads), leak = 1.0 / releaseOhms (5.0), rest = restOver + place.restShift;
+                for (int i = 0; i < (int) (0.01 * r); ++i)
+                {
+                    const double was = loop.volts(), drive = place.hears * 0.5;
+                    loop.tick (0.5);
+                    const auto error = [&] (double e)
+                    {
+                        double amps, perVolt;
+                        road.at (drive / (1.0 + steep * std::max (rest + e, 0.0)) - place.biasVolts - e, amps, perVolt);
+                        return e - was - step * (amps - e * leak);
+                    };
+                    double lo = 0.0, hi = 50.0;
+                    for (int k = 0; k < 100; ++k)
+                        (error (0.5 * (lo + hi)) < 0.0 ? lo : hi) = 0.5 * (lo + hi);
+                    worstAll = std::max (worstAll, std::abs (loop.volts() - lo));
+                }
+            }
+        check (worstAll < 0.02, "comp circuit: with all buttons in, a sudden loud note's every sample is solved as halving solves it (worst " + num (worstAll, 4)
+                                    + " V on the capacitor at 96, 48 and 44.1 kHz and Attack 1, 4 and 7), never overshooting where the transistor starts to work");
+
         // A louder hit is turned down sooner, and a deep squeeze lets go more slowly at first (in dB): what makes it follow the playing.
         const auto firstSix = [] (double jumpDb)
         {

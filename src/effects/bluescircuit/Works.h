@@ -770,6 +770,15 @@ struct Played
     Newton<Parts> newton;
     std::array<double, Parts::keys> reach {};
     int worst = 0;                                      // the most steps any sample took since it was last asked
+    std::array<double, S> homeZ {};                     // where it rests (rest()): a sample Newton's method gave up on puts it back there
+    std::array<double, P> homeU {};
+
+    /** How far from the bias a stage's input can ever be: the JFET follower before the first stage and the
+        stage itself can swing no further than their supply, a diode's drop past it at most. A far hotter sound
+        (boosts stacked in front, 34 dB over full scale and up) is held there: beyond it the square law of the
+        JFETs runs without end, Newton's method gave up on many samples and the stage was left thousands of volts
+        from anywhere it could be (review, 1 Jan 2027). Every sound the checks play stays well inside it. */
+    static constexpr double reachIn = supply + 0.6;
 
     /** After the knobs moved (the tables changed). */
     void changed (const Worked& worked) noexcept
@@ -784,6 +793,8 @@ struct Played
         u = r.ports;
         before = r.ports;
         earlier = r.ports;
+        homeZ = z;
+        homeU = r.ports;
         worst = 0;
         changed (worked);
     }
@@ -791,6 +802,7 @@ struct Played
     /** One sample: the stage's input in volts (bias and all), its output out. */
     inline double tick (const Worked& w, double in) noexcept
     {
+        in = std::clamp (in, bias - reachIn, bias + reachIn);
         constexpr int rows = Worked::rows;
         double v[rows];
         for (int r = 0; r < rows; ++r)
@@ -816,8 +828,20 @@ struct Played
         earlier = before;
         before = last;
         std::array<double, K> i;
-        const int steps = newton.solve (p, w.portFromCurrent, reach, in, u, i);
+        constexpr int most = 80;
+        const int steps = newton.solve (p, w.portFromCurrent, reach, in, u, i, most);
         worst = std::max (worst, steps);
+        if (steps >= most)
+        {
+            // Given up: no answer to trust, so none is played. The stage goes back to where it rests (as a reset
+            // does) and gives out its bias, rather than carrying a wrong charge on its capacitors into the samples after.
+            z = homeZ;
+            u = homeU;
+            before = homeU;
+            earlier = homeU;
+            newton.forget();
+            return bias;
+        }
 
         for (int r = P; r < rows; ++r)
         {
