@@ -938,6 +938,10 @@ const onSwitchesPage = () => GR.ui.tab === 'switches';
 
 GR.pickingSwitches = () => ! GR.ui.feetPlay && onSwitchesPage();
 
+/** A new page opens at its top: call before GR.render() whenever a press changes which page is shown (GR.render keeps the
+    scroll place for live redraws of the same page, so without this a page opens as far down as the last one was). */
+GR.toTop = () => { const m = document.getElementById ('main'); if (m) m.scrollTop = 0; };
+
 GR.openSwitch = (sw) =>
 {
     GR.ui.swPage = { sw };
