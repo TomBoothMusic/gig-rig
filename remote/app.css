@@ -4149,3 +4149,12 @@ html.rail .screen-mixer .pane-eq .eq-box { height: clamp(220px, calc(100dvh - 36
     .screen-mixer.faders .mute { min-height: 36px; } .screen-mixer.faders .strip-open { min-height: 32px; }
     .screen-mixer.faders .strip .fader-well { min-height: 0; flex: 1 1 0; padding-top: 8px; padding-bottom: 6px; }
 }
+
+/* ---- Trial M5 (UI sweep, 1 Jan 2027): the board's block list on the Mixer's pages: 40 px rows with the picture beside the word,
+   so all ten blocks of a channel show at once and the list never scrolls. Only the board's size of screen. ---- */
+@media (orientation: landscape) and (min-width: 900px) and (max-height: 640px) {
+    .screen-mixer .chain-page > .rail .rail-item { min-height: 40px; height: 40px; flex-direction: row; justify-content: flex-start; gap: 5px; padding: 2px 14px 2px 6px; margin-bottom: 6px; text-align: left; font-size: 10px; line-height: 1.1; }
+    .screen-mixer .chain-page > .rail .rail-item .ico, .screen-mixer .chain-page > .rail .rail-item > svg { width: 18px; height: 18px; flex: none; }
+    .screen-mixer .chain-page > .rail .rail-item:not(:last-child)::after { height: 7px; }
+    .screen-mixer .chain-page > .rail .rail-item .rail-led { top: 4px; right: 4px; }
+}
