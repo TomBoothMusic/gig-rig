@@ -4123,3 +4123,29 @@ html.rail .screen-mixer .pane-eq .eq-box { height: clamp(220px, calc(100dvh - 36
 .pane-m3 .blocks.solo .block-head.moved-up + .block-body { padding-top: 0; border-top: 0; }
 .pane-m3 > .pane-head > .ch-top-up { flex: 1 1 auto; min-width: 0; margin: 0; }
 @media (max-width: 520px) { .pane-m3 > .pane-head { flex-wrap: wrap; } .pane-m3 > .pane-head > .ch-top-up { flex-basis: 100%; } }
+
+/* ---- Trial M4 (UI sweep, 1 Jan 2027): the faders on a phone on its side. One top row: the bank tabs, Presets and More (Banks,
+   Mute in, Lim, Mixer off are in More's sheet); the rows a little lower, so the value box and MUTE are on the screen. ---- */
+.mix-more { display: none; }
+.mix-more.muted { box-shadow: inset 0 0 0 2px var(--bad, #e5484d); }
+.mix-more-list { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 10px; }
+.mix-more-list .btn { min-height: 48px; }
+.mix-more-list .btn.mute-in.on { background: var(--bad, #e5484d); border-color: var(--bad, #e5484d); color: #fff; }
+.mix-more-list .lim-tag { justify-self: center; }
+@media (orientation: landscape) and (max-height: 520px) {
+    .screen-mixer .mix-top, .screen-mixer .mix-top.stacked { flex-wrap: nowrap; gap: 6px; }
+    .screen-mixer .mix-top > .banks, .screen-mixer .mix-top.stacked > .banks { flex: 1 1 auto; flex-basis: auto; }
+    .screen-mixer .mix-top > .mix-bar-tools { margin-left: 0; }
+    .screen-mixer .mix-top .mix-banks, .screen-mixer .mix-top .mute-in, .screen-mixer .mix-top .lim-tag, .screen-mixer .mix-top .mix-off, .screen-mixer .mix-top .setups-now { display: none; }
+    .screen-mixer .mix-top .mix-more { display: inline-flex; align-items: center; }
+    .screen-mixer .mix-top .bank, .screen-mixer .mix-top .mix-presets, .screen-mixer .mix-top .mix-more { min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0; justify-content: center; }
+    .screen-mixer .mix-bar .chip { min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
+    .screen-mixer .mix-top > .banks { flex: 0 1 300px; }
+    .screen-mixer .mix-top > .mix-bar-up { flex: 1 1 0; min-width: 96px; overflow: hidden; }
+    .screen-mixer .mix-bar-up .sends { min-width: 0; } .screen-mixer .mix-bar-up .chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .screen-mixer .mix-bar-up .chip { flex: none; }
+    .screen-mixer.faders { padding-bottom: 8px; }
+    .screen-mixer.faders .strips { min-height: 240px; height: calc(100dvh - 114px); flex: none; }
+    .screen-mixer.faders .mute { min-height: 36px; } .screen-mixer.faders .strip-open { min-height: 32px; }
+    .screen-mixer.faders .strip .fader-well { min-height: 0; flex: 1 1 0; padding-top: 8px; padding-bottom: 6px; }
+}

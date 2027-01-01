@@ -2154,6 +2154,16 @@ GR.screens.mixer = (root) =>
     // Too many tabs for the row beside the tools (a phone on its side with two pages of inputs and of outputs, Tom 21 Dec 2026):
     // the tabs then take the whole width and the tools a row of their own under them, so every tab stays wide enough to tap.
     const mixTop = h ('div', { class: 'mix-top' });
+    const phoneSide = window.matchMedia ('(orientation: landscape) and (max-height: 520px)').matches;
+    const mixerOff = () => GR.ask ('Switch the mixer off? The rig goes back to sounding exactly as it did without a mixer, at once.', 'Switch the mixer off',
+        () => GR.send ({ op: 'mix.on', on: false }), { danger: true });
+    const moreSheet = () => GR.openSheet ({ small: true, title: 'More', build: (close) => [
+        h ('div', { class: 'mix-more-list' },
+            h ('button', { class: 'btn', onclick: () => { close(); bankSheet(); } }, 'Banks'),
+            h ('button', { class: 'btn mute-in' + (m.inMute ? ' on' : ''), 'aria-pressed': m.inMute ? 'true' : 'false',
+                onclick: () => { m.inMute = ! m.inMute; GR.send ({ op: 'mix.muteIn', on: m.inMute }).then (() => { GR.render(); GR.renderSheets(); }); } }, 'Mute in'),
+            h ('span', { class: 'tag lim-tag lim-more ' + limit.className.replace ('tag lim-tag', '').trim(), text: limit.textContent || 'Lim 0.0 dB' }),
+            h ('button', { class: 'btn ghost', onclick: () => { close(); mixerOff(); } }, 'Mixer off')) ] });
     (root.settle = root.settle || []).push (() =>
     {
         const wraps = (b) => { const r = document.createRange(); r.selectNodeContents (b); return r.getClientRects().length > 1; };
@@ -2181,10 +2191,14 @@ GR.screens.mixer = (root) =>
                 h ('button', { class: 'btn mute-in' + (m.inMute ? ' on' : ''), 'aria-pressed': m.inMute ? 'true' : 'false', title: 'Mute every input for a break',
                                onclick: () => { m.inMute = ! m.inMute; GR.send ({ op: 'mix.muteIn', on: m.inMute }).then (() => GR.render()); } }, 'Mute in'),
                 limit,
-                h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Switch the mixer off? The rig goes back to sounding exactly as it did without a mixer, at once.', 'Switch the mixer off',
-                    () => GR.send ({ op: 'mix.on', on: false }), { danger: true }) }, 'Mixer off'))),
-        h ('div', { class: 'mix-bar' }, sendsRow),
+                h ('button', { class: 'btn tiny ghost mix-off', onclick: mixerOff }, 'Mixer off'),
+                // Trial M4 (UI sweep, 1 Jan 2027): on a phone on its side Banks, Mute in, Lim and Mixer off are in this More sheet,
+                // so the tabs, Presets and More are one row and the faders get the room back. Elsewhere More is not drawn.
+                h ('button', { class: 'btn mix-more' + (m.inMute ? ' muted' : ''), onclick: moreSheet }, 'More'))),
+        // Trial M4: on a phone on its side the send choices join the top row too (a strip that scrolls sideways).
+        phoneSide ? null : h ('div', { class: 'mix-bar' }, sendsRow),
         stripsRow);
+    if (phoneSide) mixTop.insertBefore (h ('div', { class: 'mix-bar mix-bar-up' }, sendsRow), mixTop.querySelector (':scope > .mix-bar-tools'));
 
     if (! built[GR.ui.mixSel]) GR.ui.mixSel = null;
     showPicked();
@@ -2201,6 +2215,7 @@ GR.screens.mixer = (root) =>
         const lim = l.mix.limit || 0;
         limit.textContent = l.mix.guard ? 'Level guard tripped' : lim < -0.5 ? 'Lim ' + lim.toFixed (1) + ' dB' : 'Lim 0.0 dB';
         limit.className = 'tag lim-tag' + (l.mix.guard ? ' bad' : lim < -0.5 ? ' warn' : ' dim');
+        document.querySelectorAll ('.lim-more').forEach ((e) => { e.textContent = limit.textContent; e.className = limit.className + ' lim-more'; });
     };
 };
 

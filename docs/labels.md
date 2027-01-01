@@ -467,6 +467,7 @@ for an effect or an output), then the button down the left that holds the contro
 | **REC MIX ON MAIN** (top of every screen, amber) | Hear is on: the main speakers are playing the recording mix in place of the main mix. Tap it to put the main mix back |
 | **MIXER SILENCED · RESET** (top of every screen, red) | The mixer turned itself off because its main mix howled (a loop). Find the loop, then tap it |
 | **Banks** (Mixer, beside Presets) | Your own fader banks: make, change or remove a page of the faders you choose. Saved with the act. |
+| **More** (Mixer, beside Presets, on a phone on its side only) | Opens Banks, Mute in, the limiter reading (Lim) and Mixer off, which have no room on that row. Red edge while Mute in is on. (Trial M4, not decided.) |
 | **Edit bank** (Mixer, above the faders of one of your banks) | Change that bank's name and faders |
 | **Main levels** (Mixer, on one of your banks) | Every fader on this page is its own level in the main mix, not a send |
 | **From** (a channel's Input page) | The input socket the channel listens to. "In 3" is socket 3; None is no socket. The laptop calls it Comes from. |
