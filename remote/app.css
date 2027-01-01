@@ -3967,3 +3967,22 @@ html.rail .sw-cols:not(.single) .sw-left .card.also-none { flex-direction: colum
 html.rail .sw-cols:not(.single) > .sw-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 html.rail .sw-cols:not(.single) .sw-late, html.rail .sw-cols:not(.single) .sw-last { order: 0; }
 html.rail .sw-cols:not(.single) .hint { margin: 0; }
+
+/* ---------------------------------------------------------------- Trial S2 (UI sweep, 1 Jan 2027): Build > Track, Level down the right */
+/* On the board and a landscape tablet (html.rail): In, Length and Restart / Stop one under another on the left, the Level card a narrow
+   column on the right as tall as they are, its fader filling it with +, - and 100 beside. Elsewhere: one column, as before. */
+.bt-cols, .bt-col { display: contents; }
+html.rail .bt-cols { display: grid; grid-template-columns: minmax(0, 1fr) 164px; gap: 10px; align-items: stretch; }
+html.rail .bt-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+html.rail .bt-right > .card { flex: 1 1 auto; }
+html.rail .bt-right .fader-row { flex: 1 1 auto; margin: 0; flex-wrap: nowrap; gap: 10px; min-height: 0; }
+html.rail .bt-right .fader-row > .send { height: auto; min-height: 200px; }
+html.rail .bt-right .fader-side { flex: 0 0 52px; min-width: 52px; max-width: 52px; }
+html.rail .bt-right .fader-side > .btn { padding-left: 0; padding-right: 0; }
+.bpage .bt-col > .card:not(.bbar) { border-color: color-mix(in srgb, var(--page) 20%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--page) 5%, var(--panel)), var(--panel) 60%); }
+.bpage .bt-col > .card .label { color: color-mix(in srgb, var(--page) 55%, var(--muted)); }
+/* on the board the left column is 174 px narrower: seven inputs and eleven lengths still on one line each */
+@media (max-height: 640px) {
+    html.rail .bt-left .picks.sources { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); }
+    html.rail .bt-left .picks.lengths { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
+}

@@ -257,6 +257,9 @@ function trackPage (root, d, i)
         GR.pageHead (() => go (null), 'Build', 'Track ' + (i + 1),
             lanes === 0 ? 'No input' : lanes === 1 ? '1 lane' : Math.min (lanes, s.maxLanes) + ' lanes',
             GR.stepButtons (i, 6, (to) => go ({ kind: 'track', i: to }), 'track')),
+        // Level as a column down the right on the board and a landscape tablet (Trial S2, html.rail in app.css); elsewhere the two
+        // boxes are no boxes (display: contents) and the cards stand one under another as before.
+        h ('div', { class: 'bt-cols' }, h ('div', { class: 'bt-col bt-left' },
         section ('In',
             picks ('sources', GR.loopSources (t.inputs).map ((src) => pick (GR.sourceLabel (src), !! (t.inputs & src.bit), () => set ((x) => { x.inputs ^= src.bit; }),
                 { colour: sourceColour (src.name), cls: 'own' + (src.off || src.gone ? ' dim' : ''), sub: src.gone ? 'Not in act' : src.off ? 'Off' : '' }))),
@@ -267,8 +270,8 @@ function trackPage (root, d, i)
             section ('Restart',
                 picks ('', [{ id: 0, label: 'In place' }, { id: 1, label: 'Bar 1' }, { id: 2, label: '1st note' }].map ((o) => pick (o.label, t.ret === o.id, () => set ((x) => { x.ret = o.id; }))))),
             section ('Stop',
-                picks ('', stops.map ((o) => pick (o.label, t.stop === o.id, () => set ((x) => { x.stop = o.id; })))))),
-        section ('Level',
+                picks ('', stops.map ((o) => pick (o.label, t.stop === o.id, () => set ((x) => { x.stop = o.id; }))))))),
+        h ('div', { class: 'bt-col bt-right' }, section ('Level',
             // A desk fader with its buttons beside it (Tom, 8 Dec 2026), in place of a slider lying down.
             h ('div', { class: 'fader-row' },
                 GR.valueFader ({ id: 'level', label: 'Level', unit: '', whole: true, min: 0, max: 200, def: 100, kind: 'knob' }, t.level,
@@ -276,7 +279,7 @@ function trackPage (root, d, i)
                 h ('div', { class: 'fader-side' },
                     h ('button', { class: 'btn step', 'aria-label': 'Level up', onclick: () => set ((x) => { x.level = Math.min (200, x.level + 1); }) }, '+'),
                     h ('button', { class: 'btn step', 'aria-label': 'Level down', onclick: () => set ((x) => { x.level = Math.max (0, x.level - 1); }) }, '\u2212'),
-                    h ('button', { class: 'btn', onclick: () => set ((x) => { x.level = 100; }) }, '100')))),
+                    h ('button', { class: 'btn', onclick: () => set ((x) => { x.level = 100; }) }, '100')))))),
         uses.length ? h ('p', { class: 'hint', text: 'Used by: ' + uses.join (', ') }) : h ('p', { class: 'hint', text: 'No switch uses this track yet.' }));
 }
 
