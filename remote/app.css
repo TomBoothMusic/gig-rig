@@ -4059,3 +4059,13 @@ html.rail .fx-foot .bnav small { overflow: hidden; white-space: nowrap; text-ove
 }
 /* With Trial E1 (the switch and tools up in the page head) there is room for the pedal a size bigger. */
 @media (min-width: 900px) and (max-height: 720px) { .pedal-page.lifted .gface > .gf-compact { --e4-zoom: .8; } .pedal-page.lifted .gface > .gf-compact.wide { --e4-zoom: .7; } }
+
+/* ---- Trial E5 (UI sweep, 1 Jan 2027): the Amp page of a chain with several amps. A chip per amp under the chain chips, one
+   amp's cards at a time (on the board and a landscape tablet the amp chips sit beside the chain chips); On / Off and Knobs side
+   by side, for one amp too. */
+.amp-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.amp-pair > .card { margin: 0; }
+.amp-chiprow { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+html.rail .amp-chiprow { flex-direction: row; align-items: center; gap: 14px; }
+html.rail .amp-chiprow > .chips.scroll { margin: 0; padding: 2px 0; flex: 0 1 auto; min-width: 0; }
+html.rail .amp-chiprow > .amp-chips { border-left: 1px solid var(--line); padding-left: 14px; }
