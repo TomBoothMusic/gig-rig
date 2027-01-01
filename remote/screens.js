@@ -754,7 +754,7 @@ GR.screens.effects = (root) =>
     const coarse = window.matchMedia && window.matchMedia ('(pointer: coarse)').matches;
     const width = Math.min (1100, (main ? main.clientWidth : 360)) - 32 - (coarse ? 40 : 0);
     const gap = 14;
-    const cols = GR.clamp (Math.floor ((width + gap) / ((width < 520 ? 84 : 118) + gap)), 2, 8);
+    let cols = GR.clamp (Math.floor ((width + gap) / ((width < 520 ? 84 : 118) + gap)), 2, 8);
     const pedalButton = (slot, i) => h ('button', { class: 'pedal-btn', 'aria-label': 'Open ' + typeOf (slot.type).name + (slot.on ? ', on' : ', off'),
         onclick: () => { GR.ui.fxPage = { c, i }; GR.toTop(); GR.render(); } }, GR.pedalPicture (slot));
 
@@ -772,6 +772,19 @@ GR.screens.effects = (root) =>
     for (let i = run.last; i < chain.slots.length; ++i) run.push ({ slot: chain.slots[i], i });
     run.push ({ jack: 'OUT', sub: 'mixer' });
     segs.push ({ run });
+
+    // On the board and a landscape tablet (Trial E2, UI sweep 1 Jan 2027): more, smaller pedals to a row, down to the phone's
+    // 84 points, until the whole chain fits the screen's height without scrolling. Past that, the usual count.
+    if (document.documentElement.classList.contains ('rail') && main)
+    {
+        const boardW = Math.min (1100, main.clientWidth) - 32;
+        const rowsAt = (n) => segs.reduce ((t, seg) => t + (seg.region ? 1.15 : Math.ceil (seg.run.length / n)), 0);
+        const heightAt = (n) => { const cw = (boardW - 20 - (n - 1) * gap) / n; return rowsAt (n) * (Math.min (170, cw) * 4 / 3 + gap) + 26; };
+        const room = main.clientHeight - 190;       // the top row, the row of ways in, the gaps and the screen's own padding
+        if (heightAt (cols) > room)
+            for (let n = cols + 1; (boardW - 20 - (n - 1) * gap) / n >= 84; ++n)
+                if (heightAt (n) <= room) { cols = n; break; }
+    }
 
     const cells = [];
     let row = 0, entry = 1;
@@ -811,6 +824,7 @@ GR.screens.effects = (root) =>
     board.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
 
     root.append (
+        h ('div', { class: 'fx-top' },
         h ('div', { class: 'row between' },
             h ('h2', { text: 'Effects' }),
             h ('label', { class: 'inline' }, fx.enabled ? 'FX on' : 'FX off',
@@ -822,13 +836,14 @@ GR.screens.effects = (root) =>
         chainChips,
         h ('div', { class: 'row between' },
             h ('button', { class: 'btn', onclick: () => chainPresetSheet (c) }, 'Presets'),
-            h ('label', { class: 'inline' }, chain.name + (chain.on ? ' on' : ' off'), GR.toggle (chain.on, (on) => { chain.on = on; GR.send ({ op: 'fx.chainOn', chain: c, on }); GR.render(); }, chain.name))),
+            h ('label', { class: 'inline' }, chain.name + (chain.on ? ' on' : ' off'), GR.toggle (chain.on, (on) => { chain.on = on; GR.send ({ op: 'fx.chainOn', chain: c, on }); GR.render(); }, chain.name)))),
         chain.slots.length === 0 ? h ('p', { class: 'hint', text: 'Empty chain.' }) : null,
         board,
+        h ('div', { class: 'fx-foot' },
         h ('div', { class: 'row between' },
             h ('button', { class: 'btn primary', onclick: () => addEffectSheet (c) }, 'Add effect'),
             h ('span', { class: 'hint', text: chain.slots.length + '/' + GR.state.fxMaxSlots + ' · Tempo ' + fx.tempo })),
-        GR.fxNavs ? GR.fxNavs (c) : null);
+        GR.fxNavs ? GR.fxNavs (c) : null));
 };
 
 // ---------------------------------------------------------------- Mixer: the faders, and a page for each channel, effect and output

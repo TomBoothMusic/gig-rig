@@ -4014,3 +4014,23 @@ html.rail .bt-right .fader-side > .btn { padding-left: 0; padding-right: 0; }
     .page-head.fx-head.lifted .fx-tools { order: 5; flex: 1 1 100%; justify-content: flex-end; }
     .page-head.fx-head.lifted .fx-tools .toggle { margin-right: auto; }
 }
+
+/* ---- Trial E2 (UI sweep, 1 Jan 2027): the pedalboard on the board and a landscape tablet. One row on top (Effects, the chain
+   chips, Presets, the chain's switch, FX on), Add effect beside the ways in, those on one row; the pedals' count to a row is
+   worked out in screens.js so the chain fits the height. Elsewhere the two wrappers stack as the rows always did. */
+.fx-top, .fx-foot { display: flex; flex-direction: column; gap: 12px; }
+html.rail .fx-top { flex-direction: row; align-items: center; gap: 10px; }
+html.rail .fx-top > .row { display: contents; }
+html.rail .fx-top h2 { order: 0; margin: 0; flex: none; }
+html.rail .fx-top > .chips { order: 1; flex: 1 1 auto; min-width: 0; margin: 0; padding: 2px 0; }
+html.rail .fx-top > .row:last-child > .btn { order: 2; flex: none; }
+html.rail .fx-top > .row:last-child > .inline { order: 3; flex: none; }
+html.rail .fx-top > .row:first-child > .inline { order: 4; flex: none; }
+html.rail .fx-foot { flex-direction: row; align-items: stretch; gap: 8px; }
+html.rail .fx-foot > .row { flex-direction: column; justify-content: center; align-items: stretch; gap: 2px; flex: 0 0 150px; min-width: 0; }
+html.rail .fx-foot > .row > .btn { flex: 1 1 auto; }
+html.rail .fx-foot > .row > .hint { text-align: center; font-size: 11px; line-height: 1.2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html.rail .fx-foot > .bnavs { flex: 1 1 auto; min-width: 0; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+html.rail .fx-foot .bnav { min-height: 64px; padding: 4px 22px 4px 10px; }
+html.rail .fx-foot .bnav .bnav-go { right: 6px; }
+html.rail .fx-foot .bnav small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
