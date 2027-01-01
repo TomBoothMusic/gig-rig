@@ -20,8 +20,17 @@ Nothing is ever deleted.
 """
 import hashlib
 import shutil
+import sys
 import time
 from pathlib import Path
+
+# A file may hold a byte that is not UTF-8 (kept exactly as it is); printing a note that quotes it must never stop a
+# run half way, so the scripts' output shows such a byte as an escape instead of failing.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure (errors='backslashreplace')
+    except (AttributeError, ValueError):
+        pass
 
 BOM = '\ufeff'
 WRITTEN = 'Written by --go.sha256'

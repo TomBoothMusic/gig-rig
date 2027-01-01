@@ -236,6 +236,9 @@ public:
         // capacitor has climbed `-rest`, and a step taken from there (where the transistor does not yet turn the
         // sound down) overshoots far past the answer: the bracket and the kink at pinch-off then catch it, and the
         // solve goes on until it has settled (review, 1 Jan 2027: 10.3 V in one sample where 1.6 V was right).
+        // Buttons 4 to 20 keep the plain three steps, to the last bit as before (the bracket would bisect on a hop
+        // of one bit either side of a steady answer); only all buttons in is bracketed.
+        const bool brackets = rest < 0.0;
         double under = -1.0e300, overAt = 1.0e300;
         bool guarded = false;
         for (int k = 0; k < (guarded ? 40 : 3); ++k)
@@ -252,12 +255,12 @@ public:
             const double slope = 1.0 + step * (perVolt * (fall + 1.0) + leak);
             double next = e - f / slope;
 
-            if (rest + e <= 0.0 && next > -rest && -rest < overAt && -rest > under)
+            if (brackets && rest + e <= 0.0 && next > -rest && -rest < overAt && -rest > under)
             {
                 next = -rest;               // from under pinch-off, try pinch-off itself first
                 guarded = true;
             }
-            if (next < under || next > overAt)
+            if (brackets && (next < under || next > overAt))
             {
                 next = 0.5 * (std::max (under, overAt - 1.0) + std::min (overAt, under + 1.0));
                 guarded = true;
