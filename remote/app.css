@@ -4047,3 +4047,15 @@ html.rail .fx-foot .bnav small { overflow: hidden; white-space: nowrap; text-ove
     html.rail .sd-outrow { height: 160px; }
     html.rail .sd-face { padding-top: 8px; padding-bottom: 8px; }
 }
+
+/* ---- Trial E4 (UI sweep, 1 Jan 2027): a compact pedal on the board's wide, short screen is drawn at the height that fits, with
+   its strip (our extras) to its right in the room that was empty beside it. The pedal itself is the same drawing, only smaller.
+   Only on a short landscape screen; a tablet and a phone draw it as before. */
+@media (min-width: 900px) and (max-height: 720px) {
+    .gface:has(> .gf-compact) { display: flex; align-items: center; justify-content: center; gap: 28px; }
+    .gface > .gf-compact { zoom: var(--e4-zoom, .6); flex: none; width: 400px; margin: 0; }
+    .gface > .gf-compact.wide { width: 540px; --e4-zoom: .54; }
+    .gface:has(> .gf-compact) > .gf-added { flex: 0 1 auto; align-self: center; margin: 0; max-width: 300px; }
+}
+/* With Trial E1 (the switch and tools up in the page head) there is room for the pedal a size bigger. */
+@media (min-width: 900px) and (max-height: 720px) { .pedal-page.lifted .gface > .gf-compact { --e4-zoom: .8; } .pedal-page.lifted .gface > .gf-compact.wide { --e4-zoom: .7; } }
