@@ -1177,7 +1177,9 @@ GR.watchScrolling = (main) =>
     if (window.ResizeObserver)
     {
         let looking = false;
-        const look = () => { if (looking) return; looking = true; requestAnimationFrame (() => { looking = false; GR.fitStrip(); }); };
+        // --main-h: the page's own height, so a chain's list of blocks (.rail) can keep to it and scroll by itself (Tom, 1 Jan 2027).
+        const look = () => { main.style.setProperty ('--main-h', main.clientHeight + 'px');
+            if (looking) return; looking = true; requestAnimationFrame (() => { looking = false; GR.fitStrip(); }); };
         const ro = new ResizeObserver (look);
         ro.observe (main);
         new MutationObserver (() => { const root = main.querySelector (':scope > .screen'); if (root) ro.observe (root); }).observe (main, { childList: true });

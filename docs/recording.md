@@ -689,6 +689,9 @@ gave before, and nothing is heard differently.
   them (Record setup, Post production; Playback, Post production, Manage) and the Record screen's buttons are a little
   shorter, so every Record page but the Rec mix's fits a 1024 x 600 screen with no scroll. No page bounces at its end any more
   (`main { overscroll-behavior: none }`): the wiggle Tom saw at the bottom.
+- **The block list stands still** (the same evening, Tom: on the Rec mix the chips scrolled away with a long block's page):
+  a chain's list down the left (the Rec mix, the Remaster window, the mixer's channel and output pages) keeps to the page's
+  height and scrolls by itself when it is longer; a block picked there opens at the top of its page.
 
 ## The client copy
 

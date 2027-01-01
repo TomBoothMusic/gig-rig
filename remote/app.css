@@ -3758,3 +3758,8 @@ div.gx-tbtog span:first-child { display: none; }
 @media (max-height: 640px) { .screen-record .rec-button { width: 112px; height: 112px; font-size: 18px; } .screen-record .rec-clock { font-size: 34px; } }
 /* A scrolling page never bounces at its end (Chrome on a touch screen pulls the whole page past it and lets it spring back). */
 main { overscroll-behavior: none; }
+/* A chain's list of blocks stands still while the block's page scrolls (Tom, 1 Jan 2027, the Rec mix on the board's screen:
+   "you want to go to the next chip, but you're all the way down the bottom"): it keeps to the page's height (--main-h, set in
+   core.js) and scrolls on its own when it is longer. The Rec mix, the Remaster window and the mixer's channel and output pages. */
+.chain-page > .rail { top: 8px; max-height: calc(var(--main-h, 100vh) - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 2px; }
+.chain-page > .rail::-webkit-scrollbar { display: none; }

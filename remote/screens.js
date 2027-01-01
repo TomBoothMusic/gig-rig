@@ -397,7 +397,8 @@ GR.typeOf = typeOf;
 const chainPage = (items, picked, pick) =>
     h ('div', { class: 'chain-page' },
         h ('nav', { class: 'rail', 'aria-label': 'The signal chain, top to bottom', 'data-keep-scroll': 'chain-rail' }, items.map ((it, i) =>
-            h ('button', { class: 'rail-item' + (i === picked ? ' on' : '') + (it.on === false ? ' off' : ''), 'aria-current': i === picked ? 'true' : null, onclick: () => pick (i) },
+            h ('button', { class: 'rail-item' + (i === picked ? ' on' : '') + (it.on === false ? ' off' : ''), 'aria-current': i === picked ? 'true' : null,
+                onclick: () => { if (i !== picked) { const m = document.getElementById ('main'); if (m) m.scrollTop = 0; } pick (i); } },    // a new block's page opens at its top
                 icon (it.ico), h ('span', { text: it.label }), it.on === undefined ? null : h ('i', { class: 'rail-led' })))),
         paneOf (items[picked]));
 
