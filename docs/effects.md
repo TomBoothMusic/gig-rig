@@ -3000,9 +3000,14 @@ difference between one tank and the next.
 
 **The tail.** With Reverb above 1 the amp counts as an effect with a tail: when the amp is switched off, or a song
 changes the chain, the reverb rings out as a delay's or reverb's tail does, and when a chain that was switched off
-comes back only the springs are cleared (`Effect::restartTail`), never the amp model. One cost to know: while the old
-chain rings out the old amp model runs on beside the new one for that second or two. With Reverb at 1 nothing of this
-applies and the amp behaves as before.
+comes back only the springs are cleared (`Effect::restartTail`), never the amp model. While the old chain rings out
+it is fed nothing but silence, so its amp model **rests** (1 Jan 2027, after a review found two models running at once
+for the springs' three seconds on every song change): once the amp has had a tenth of a second of exact silence in and
+its model has put out under a millionth all that while, the model is not worked on and puts out silence, and the
+springs and Vibrato carry on. The first sample that is not silence wakes it where it was. A check holds the sound to
+an amp that never rests (no difference was measured on the three Dream captures) and the work while it rests to under
+half (a quarter at 96 kHz, a twentieth at 48). With Reverb at 1 the model never rests, and nothing of this applies: the
+amp behaves as before.
 
 **The cost** is small: the springs are worked out at an eighth of the rig's rate (they carry nothing above 4.3 kHz), about
 0.6% of a block at 96 kHz against the amp model's 10%.

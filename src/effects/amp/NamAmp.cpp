@@ -469,6 +469,7 @@ void NamAmp::onPrepare (double rate, int /*maxBlock*/)
     vibratoEvery = std::max (8, (int) std::lround (rate / 3000.0));     // the lamp and cell worked 3000 times a second
     reverb.prepare (rate);
     fadeLength = std::max (1, (int) (0.02 * rate));
+    restAfter = std::max (1, (int) (restAfterSeconds * rate / factor));
 
     // Audio is stopped while preparing: take any model waiting, and settle the one in use.
     if (auto* p = pending.exchange (nullptr))
@@ -509,6 +510,8 @@ void NamAmp::onReset() noexcept
     vibratoLevel = vibratoAim = 1.0f;
     vibratoInc = 0.0f;
     restartTail();
+    modelAsleep.store (false, std::memory_order_relaxed);
+    quietFor = 0;
     std::fill (here.begin(), here.end(), 0.0f);
     hereCount = factor == 2 ? 1 : 0;    // one sample of slack, so an odd-sized chunk always has one to give
 }
@@ -724,6 +727,14 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
     }
 
     float* x = ch[0];
+
+    // Only silence in? (Read before the chunk is worked on.) The model may rest only with the Reverb up, one model
+    // in hand and nothing of another fading.
+    bool silentIn = mayRest && current != nullptr && fadingOut == nullptr && pending.load (std::memory_order_relaxed) == nullptr
+                    && value (pReverb) > 1.0f;
+    for (int i = 0; i < n && silentIn; ++i)
+        silentIn = x[i] == 0.0f;
+
     // The model is given a whole block in one piece (10 Dec 2026: eight short pieces cost more than one long
     // one), so Input and Output glide across the piece instead of stepping at its start.
     const float inGain = dbToGain (value (pInput));
@@ -755,9 +766,28 @@ void NamAmp::processChunk (float* const* ch, int numCh, int n) noexcept
 
     updateTone();
 
-    // The model (and the old one too, while fading across).
-    if (current != nullptr)
+    // The model (and the old one too, while fading across). At rest (the header says when) it is not worked on.
+    if (! silentIn)
+    {
+        quietFor = 0;
+        modelAsleep.store (false, std::memory_order_relaxed);
+    }
+
+    if (modelAsleep.load (std::memory_order_relaxed))
+        std::fill (innerOut.begin(), innerOut.begin() + m, 0.0f);
+    else if (current != nullptr)
+    {
         runModel (*current, inner.data(), innerOut.data(), m);
+        if (silentIn)
+        {
+            bool quiet = true;
+            for (int i = 0; i < m && quiet; ++i)
+                quiet = std::abs (innerOut[(size_t) i]) < restBelow;
+            quietFor = quiet ? quietFor + m : 0;
+            if (quietFor >= restAfter)
+                modelAsleep.store (true, std::memory_order_relaxed);
+        }
+    }
     else
         std::copy (inner.begin(), inner.begin() + m, innerOut.begin());
 

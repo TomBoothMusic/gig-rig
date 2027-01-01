@@ -95,6 +95,20 @@ public:
     static CabLine cabFor (const std::string& modelFolder, const std::string& modelName);
     /** For the checks only: true while the last block ran two models (the 20 ms fade from one to the next). */
     bool runningTwoModels() const noexcept      { return twoRunning.load (std::memory_order_relaxed); }
+    /** For the checks only: true while the model rests (below). */
+    bool modelResting() const noexcept          { return modelAsleep.load (std::memory_order_relaxed); }
+    /** For the checks only: false keeps the model working whatever it is fed (the amp of every build before). */
+    void letModelRest (bool may) noexcept       { mayRest = may; }
+
+    /** With its Reverb up the amp rings on, and a chain that is changed runs the old row from the amp on silence until
+        the springs have died away (Chain::processInner), seconds of a second model beside the new row's (review,
+        1 Jan 2027: a DSP spike on every song change with the amp's Reverb up). So with Reverb up, once the amp has been
+        fed nothing but exact silence for a tenth of a second and its model has put out under a millionth all that
+        while, the model rests: it is not worked on and puts out silence, and the springs and Vibrato carry on. The first
+        sample that is not silence wakes it where it was. With Reverb at 1 (every amp saved before the Reverb) it never
+        rests: not one sample changes. */
+    static constexpr double restAfterSeconds = 0.1;
+    static constexpr float restBelow = 1.0e-6f;
 
 private:
     struct Model;
@@ -153,6 +167,11 @@ private:
     int pReverb = -1;
     ampreverb::Reverb reverb;
     bool reverbAsleep = true;           // at 1 and run down: nothing is worked on and no sample is touched
+
+    // The model's rest (above). Audio thread, but for the flag the checks read.
+    std::atomic<bool> modelAsleep { false };
+    bool mayRest = true;
+    int quietFor = 0, restAfter = 1;    // samples at the model's rate fed silence with the model all but silent; how many put it to rest
 };
 
 } // namespace gigrig::fx
