@@ -232,21 +232,25 @@ GR.screens.songs = (root) =>
     };
 
     root.append (
-        h ('section', { class: 'card now' },
-            h ('div', { class: 'card-title' }, h ('small', { text: 'Loaded' }), h ('h2', { text: cur ? cur.name : 'No song' })),
-            h ('p', { class: 'hint', text: s.songStatus }),
+        // The Loaded card as one line (Trial S3): the name with its status line under it at the left, the four buttons beside it;
+        // the status is one line, a tap on it shows the whole sentence. Narrow screens: the buttons under the name, two a row on a phone.
+        h ('section', { class: 'card now now-one' },
+            h ('div', { class: 'now-line' },
+                h ('div', { class: 'now-left' },
+                    h ('div', { class: 'card-title now-name' }, h ('small', { text: 'Loaded' }), h ('h2', { text: cur ? cur.name : 'No song' })),
+                    h ('p', { class: 'hint now-status', text: s.songStatus, title: s.songStatus, onclick: (ev) => ev.currentTarget.classList.toggle ('open') })),
+                h ('div', { class: 'row now-buttons' },
+                    h ('button', { class: 'btn', onclick: () => GR.ask ('Save the current sounds (all chains) to this song?', 'Save', () => GR.send ({ op: 'song.keep' })) }, 'Save sounds to song'),
+                    h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'song.again' }) }, 'Reload sounds'),
+                    h ('button', { class: 'btn', onclick: () => GR.go ('build') }, 'Looper layout'),
+                    h ('button', { class: 'btn' + (GR.looperOff() ? ' on' : ''), onclick: () => GR.setLooper (GR.looperOff()) }, GR.looperOff() ? 'Looper on' : 'Looper off'))),
             s.songNote ? h ('p', { class: 'hint', text: s.songNote }) : null,
             s.songWaiting >= 0 && s.songs[s.songWaiting] ? h ('div', { class: 'note warn' },
                 h ('b', { text: 'Next: ' + s.songs[s.songWaiting].name }), h ('div', { text: 'Loads when the longest loop ends.' }),
                 h ('div', { class: 'row' },
                     h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'song.waiting', do: 'now' }) }, 'Now'),
                     h ('button', { class: 'btn ghost', onclick: () => GR.send ({ op: 'song.waiting', do: 'cancel' }) }, 'Cancel'))) : null,
-            s.songProblems.length ? h ('div', { class: 'note warn' }, h ('b', { text: 'Unusable lines in the song file:' }), s.songProblems.map ((p) => h ('div', { text: p }))) : null,
-            h ('div', { class: 'row wrap' },
-                h ('button', { class: 'btn', onclick: () => GR.ask ('Save the current sounds (all chains) to this song?', 'Save', () => GR.send ({ op: 'song.keep' })) }, 'Save sounds to song'),
-                h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'song.again' }) }, 'Reload sounds'),
-                h ('button', { class: 'btn', onclick: () => GR.go ('build') }, 'Looper layout'),
-                h ('button', { class: 'btn' + (GR.looperOff() ? ' on' : ''), onclick: () => GR.setLooper (GR.looperOff()) }, GR.looperOff() ? 'Looper on' : 'Looper off'))),
+            s.songProblems.length ? h ('div', { class: 'note warn' }, h ('b', { text: 'Unusable lines in the song file:' }), s.songProblems.map ((p) => h ('div', { text: p }))) : null),
         h ('div', { class: 'row' },
             h ('input', { type: 'search', class: 'grow', placeholder: 'Search', value: GR.ui.songFilter, 'aria-label': 'Find a song',
                           oninput: (ev) => { GR.ui.songFilter = ev.target.value; list.replaceChildren (...rows()); } }),
@@ -443,7 +447,7 @@ const railSetBy = (el) => !! (el && el.classList && el.classList.contains ('rail
     one row less to scroll on the board's screen; they are gone, but a page that still has an .eq-readout gets it there.) */
 const paneOf = (it) =>
 {
-    const body = it.build();
+    let body = it.build();
     const title = h ('h3', { class: 'pane-title', text: it.title || it.label });
     let readout = null;
     [].concat (body).forEach ((el) => { if (! readout && el && el.querySelector) readout = el.querySelector ('.eq-wrap:not(.eq-full) > .eq-readout'); });
@@ -453,6 +457,24 @@ const paneOf = (it) =>
     let eqHead = null;
     [].concat (body).forEach ((el) => { if (! eqHead && el && el.matches && el.matches ('.eq-wrap:not(.eq-full)')) eqHead = el.querySelector (':scope > .eq-head'); });
     if (eqHead) eqHead.classList.add ('eq-head-up');
+    // Trial M3 (UI sweep, 1 Jan 2027): on the Mixer's pages a block's on switch (and an effect slot's Type) go up on the title's
+    // row and the block's own head row (its group word and the switch) goes, so the face is a row higher; a channel's Input page
+    // takes its From / Name / Colour / On row up beside the title the same way. Only where things sit: the same controls.
+    let up = null;
+    if (GR.ui.tab === 'mixer' && ! eqHead && ! head && ! readout)
+    {
+        const els = [].concat (body).filter ((el) => el && el.querySelector);
+        const blockHead = els.map ((el) => el.matches ('.blocks.solo') ? el.querySelector (':scope > .block > .block-head') : null).find (Boolean);
+        const chTop = els.find ((el) => el.matches ('.ch-top'));
+        if (blockHead && ! blockHead.closest ('.block').querySelector ('.f-sat'))
+        {
+            const sw = blockHead.querySelector (':scope > .toggle');
+            const type = els.map ((el) => el.matches ('.fx-after') ? el : el.querySelector ('.fx-after')).find (Boolean);
+            if (sw) { blockHead.classList.add ('moved-up'); up = h ('div', { class: 'pane-up' }, type, sw); body = [].concat (body).filter ((el) => el !== type); }
+        }
+        else if (chTop) { chTop.classList.add ('ch-top-up'); up = chTop; body = [].concat (body).filter ((el) => el !== chTop); }
+    }
+    if (up) return h ('div', { class: 'pane pane-m3' }, h ('div', { class: 'pane-head' }, title, up), body);
     return h ('div', { class: 'pane' + (eqHead ? ' pane-eq' : '') }, readout || head || eqHead ? h ('div', { class: 'pane-head' }, title, head, eqHead, readout) : title, body);
 };
 
@@ -705,19 +727,24 @@ function pedalPage (root, c, i)
     GR.ui.open[key] = true;
     tint (root, colourOfName (chain.name));
 
+    // The on switch and Move / Remove sit in the page head (UI sweep, 1 Jan 2027): the block's own head line (the name again and
+    // its switch) and the tools row under the face took 108 points on every effect's page. Same controls, same orders.
+    const head = withClass ('fx-head', pageHead (back, 'Pedalboard', ((GR.gearNameOf && GR.gearNameOf (slot)) || {}).name || shortName (type.name), chain.name + ', ' + (i + 1) + ' of ' + chain.slots.length, stepButtons (i, chain.slots.length, (to) => go (to, true), 'effect')));
+    head.classList.add ('lifted');
+    head.insertBefore (h ('div', { class: 'fx-tools' },
+        GR.toggle (slot.on, (on) => { slot.on = on; GR.send ({ op: 'fx.slotOn', chain: c, slot: i, on }, true); GR.render(); }, type.name),
+        h ('button', { class: 'btn tiny', disabled: i === 0, onclick: () => move (i - 1) }, '◂ Move'),
+        h ('button', { class: 'btn tiny', disabled: i === chain.slots.length - 1, onclick: () => move (i + 1) }, 'Move ▸'),
+        h ('button', { class: 'btn tiny danger-ghost', onclick: remove }, 'Remove')), head.lastChild);
+
     root.append (
-        withClass ('fx-head', pageHead (back, 'Pedalboard', ((GR.gearNameOf && GR.gearNameOf (slot)) || {}).name || shortName (type.name), chain.name + ', ' + (i + 1) + ' of ' + chain.slots.length, stepButtons (i, chain.slots.length, (to) => go (to, true), 'effect'))),
-        h ('div', { class: 'pedal-page' + (GR.hasFace && GR.hasFace (slot) ? ' faced' : '') },
+        head,
+        h ('div', { class: 'pedal-page lifted' + (GR.hasFace && GR.hasFace (slot) ? ' faced' : '') },
             // A pedal drawn as a face (gear.js) is its own picture; the small one is only for the sliders.
             GR.hasFace && GR.hasFace (slot) ? null : h ('div', { class: 'pedal-hero' }, pedalPicture (slot)),
             h ('div', { class: 'blocks solo' }, GR.block (key, slot, {
                 setOn: (on) => GR.send ({ op: 'fx.slotOn', chain: c, slot: i, on }, true),
                 setParam: (id, value) => GR.sendValue ('fx' + c + '.' + i + id, { op: 'fx.param', chain: c, slot: i, id, value }),
-                tools: [
-                    h ('button', { class: 'btn tiny', disabled: i === 0, onclick: () => move (i - 1) }, '◂ Move'),
-                    h ('button', { class: 'btn tiny', disabled: i === chain.slots.length - 1, onclick: () => move (i + 1) }, 'Move ▸'),
-                    h ('button', { class: 'btn tiny danger-ghost', onclick: remove }, 'Remove'),
-                ],
             })),
             // The amp's model, as big buttons (Tom, 1 Dec 2026: tapping the amp gave no way to choose the model).
             slot.type === 'amp' && GR.ampPicks ? h ('div', { class: 'pedal-model' }, h ('h3', { text: 'Model' }), GR.ampPicks (c, i)) : null));
@@ -745,7 +772,7 @@ GR.screens.effects = (root) =>
     const coarse = window.matchMedia && window.matchMedia ('(pointer: coarse)').matches;
     const width = Math.min (1100, (main ? main.clientWidth : 360)) - 32 - (coarse ? 40 : 0);
     const gap = 14;
-    const cols = GR.clamp (Math.floor ((width + gap) / ((width < 520 ? 84 : 118) + gap)), 2, 8);
+    let cols = GR.clamp (Math.floor ((width + gap) / ((width < 520 ? 84 : 118) + gap)), 2, 8);
     const pedalButton = (slot, i) => h ('button', { class: 'pedal-btn', 'aria-label': 'Open ' + typeOf (slot.type).name + (slot.on ? ', on' : ', off'),
         onclick: () => { GR.ui.fxPage = { c, i }; GR.toTop(); GR.render(); } }, GR.pedalPicture (slot));
 
@@ -763,6 +790,19 @@ GR.screens.effects = (root) =>
     for (let i = run.last; i < chain.slots.length; ++i) run.push ({ slot: chain.slots[i], i });
     run.push ({ jack: 'OUT', sub: 'mixer' });
     segs.push ({ run });
+
+    // On the board and a landscape tablet (Trial E2, UI sweep 1 Jan 2027): more, smaller pedals to a row, down to the phone's
+    // 84 points, until the whole chain fits the screen's height without scrolling. Past that, the usual count.
+    if (document.documentElement.classList.contains ('rail') && main)
+    {
+        const boardW = Math.min (1100, main.clientWidth) - 32;
+        const rowsAt = (n) => segs.reduce ((t, seg) => t + (seg.region ? 1.15 : Math.ceil (seg.run.length / n)), 0);
+        const heightAt = (n) => { const cw = (boardW - 20 - (n - 1) * gap) / n; return rowsAt (n) * (Math.min (170, cw) * 4 / 3 + gap) + 26; };
+        const room = main.clientHeight - 190;       // the top row, the row of ways in, the gaps and the screen's own padding
+        if (heightAt (cols) > room)
+            for (let n = cols + 1; (boardW - 20 - (n - 1) * gap) / n >= 84; ++n)
+                if (heightAt (n) <= room) { cols = n; break; }
+    }
 
     const cells = [];
     let row = 0, entry = 1;
@@ -802,6 +842,7 @@ GR.screens.effects = (root) =>
     board.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
 
     root.append (
+        h ('div', { class: 'fx-top' },
         h ('div', { class: 'row between' },
             h ('h2', { text: 'Effects' }),
             h ('label', { class: 'inline' }, fx.enabled ? 'FX on' : 'FX off',
@@ -813,13 +854,14 @@ GR.screens.effects = (root) =>
         chainChips,
         h ('div', { class: 'row between' },
             h ('button', { class: 'btn', onclick: () => chainPresetSheet (c) }, 'Presets'),
-            h ('label', { class: 'inline' }, chain.name + (chain.on ? ' on' : ' off'), GR.toggle (chain.on, (on) => { chain.on = on; GR.send ({ op: 'fx.chainOn', chain: c, on }); GR.render(); }, chain.name))),
+            h ('label', { class: 'inline' }, chain.name + (chain.on ? ' on' : ' off'), GR.toggle (chain.on, (on) => { chain.on = on; GR.send ({ op: 'fx.chainOn', chain: c, on }); GR.render(); }, chain.name)))),
         chain.slots.length === 0 ? h ('p', { class: 'hint', text: 'Empty chain.' }) : null,
         board,
+        h ('div', { class: 'fx-foot' },
         h ('div', { class: 'row between' },
             h ('button', { class: 'btn primary', onclick: () => addEffectSheet (c) }, 'Add effect'),
             h ('span', { class: 'hint', text: chain.slots.length + '/' + GR.state.fxMaxSlots + ' · Tempo ' + fx.tempo })),
-        GR.fxNavs ? GR.fxNavs (c) : null);
+        GR.fxNavs ? GR.fxNavs (c) : null));
 };
 
 // ---------------------------------------------------------------- Mixer: the faders, and a page for each channel, effect and output
@@ -1113,16 +1155,20 @@ const eqKindItem = (c, ch, i, item) =>
 /** Stereo (Tom, 7 Dec 2026: a duo partner's keyboard on two sockets): one strip and one fader for two sockets. Any channel but an
     in-ear one: press Stereo, pick L from and R from. Inside the rig a spare channel that is not in use carries the right side and
     follows every setting (the rig picks it, ch.right is its number); it has no strip while it does, and no channel beside this one changes. */
-function stereoBox (c)
+function stereoBox (c, under)
 {
     const m = GR.state.mixer, ch = m.channels[c], right = ch.right ? m.channels[ch.right - 1] : null;
-    if (ch.iem || ch.linked) return null;
+    // Trial M1 (UI sweep, 1 Jan 2027): IEM and Direct sit in this right-hand box under Mode, so the Input page fits the board.
+    under = (under || []).filter (Boolean);
+    if (ch.linked) return null;
+    if (ch.iem) return under.length ? h ('div', { class: 'in-stereo in-side' }, under) : null;
     const sockets = [{ id: 0, label: 'None' }].concat (GR.inChoices (m.sockets || 16));
     const turn = (on) => GR.send ({ op: 'mix.ch', c, key: 'link', value: on }).then (() => GR.render());
     return h ('div', { class: 'in-stereo' + (ch.link ? ' on' : '') }, h ('div', { class: 'gk-cap', text: 'Mode' }),
         h ('button', { class: 'btn' + (ch.link ? ' on' : ''), 'aria-pressed': ch.link ? 'true' : 'false', onclick: () => turn (! ch.link) }, ch.link ? 'Stereo' : 'Mono'),
         ch.link && right ? h ('div', { class: 'param ch-from' }, h ('label', { text: 'R from' }),
-            GR.select (sockets, right.socket || 0, (v) => { right.socket = Number (v); GR.send ({ op: 'mix.ch', c: ch.right - 1, key: 'socket', value: right.socket }, true).then (() => GR.render()); }, 'R from')) : null);
+            GR.select (sockets, right.socket || 0, (v) => { right.socket = Number (v); GR.send ({ op: 'mix.ch', c: ch.right - 1, key: 'socket', value: right.socket }, true).then (() => GR.render()); }, 'R from')) : null,
+        under.length ? h ('div', { class: 'in-under' }, under) : null);
 }
 
 /** The strip's colour (Tom, 23 Dec 2026: Nikayla likes green): a button with the colour on it that opens a sheet of swatches.
@@ -1212,10 +1258,10 @@ function channelItems (c)
                     ? h ('div', { class: 'in-pan fixed' }, h ('div', { class: 'gk-cap', text: 'Pan' }), h ('b', { text: 'L + R' }), h ('span', { class: 'hint', text: 'Stereo' }))
                     : h ('div', { class: 'in-pan' }, GR.gearKnob ({ id: 'pan', label: 'Pan', unit: '', min: -1, max: 1, def: 0 }, ch.pan, (v) => { ch.pan = v; set ('pan', v); },
                         { size: 'L', style: 'black', marks: [{ f: 0, t: 'L' }, { f: 0.5, t: 'C' }, { f: 1, t: 'R' }], say: panText })),
-                stereoBox (c)),
-            h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
-                GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')),
-            directParam (c, ch) ] },
+                stereoBox (c, [
+                    h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
+                        GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')),
+                    directParam (c, ch) ])) ] },
     ].concat (stripOrder (ch).map ((i) => eqKindItem (c, ch, i, blockItem ('ch' + c + '.' + i, ch.strip[i], {
         rta: { where: 'ch', i: c }, name: ch.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: i, id: 'on', value: on }, true),
@@ -2108,6 +2154,16 @@ GR.screens.mixer = (root) =>
     // Too many tabs for the row beside the tools (a phone on its side with two pages of inputs and of outputs, Tom 21 Dec 2026):
     // the tabs then take the whole width and the tools a row of their own under them, so every tab stays wide enough to tap.
     const mixTop = h ('div', { class: 'mix-top' });
+    const phoneSide = window.matchMedia ('(orientation: landscape) and (max-height: 520px)').matches;
+    const mixerOff = () => GR.ask ('Switch the mixer off? The rig goes back to sounding exactly as it did without a mixer, at once.', 'Switch the mixer off',
+        () => GR.send ({ op: 'mix.on', on: false }), { danger: true });
+    const moreSheet = () => GR.openSheet ({ small: true, title: 'More', build: (close) => [
+        h ('div', { class: 'mix-more-list' },
+            h ('button', { class: 'btn', onclick: () => { close(); bankSheet(); } }, 'Banks'),
+            h ('button', { class: 'btn mute-in' + (m.inMute ? ' on' : ''), 'aria-pressed': m.inMute ? 'true' : 'false',
+                onclick: () => { m.inMute = ! m.inMute; GR.send ({ op: 'mix.muteIn', on: m.inMute }).then (() => { GR.render(); GR.renderSheets(); }); } }, 'Mute in'),
+            h ('span', { class: 'tag lim-tag lim-more ' + limit.className.replace ('tag lim-tag', '').trim(), text: limit.textContent || 'Lim 0.0 dB' }),
+            h ('button', { class: 'btn ghost', onclick: () => { close(); mixerOff(); } }, 'Mixer off')) ] });
     (root.settle = root.settle || []).push (() =>
     {
         const wraps = (b) => { const r = document.createRange(); r.selectNodeContents (b); return r.getClientRects().length > 1; };
@@ -2135,10 +2191,14 @@ GR.screens.mixer = (root) =>
                 h ('button', { class: 'btn mute-in' + (m.inMute ? ' on' : ''), 'aria-pressed': m.inMute ? 'true' : 'false', title: 'Mute every input for a break',
                                onclick: () => { m.inMute = ! m.inMute; GR.send ({ op: 'mix.muteIn', on: m.inMute }).then (() => GR.render()); } }, 'Mute in'),
                 limit,
-                h ('button', { class: 'btn tiny ghost', onclick: () => GR.ask ('Switch the mixer off? The rig goes back to sounding exactly as it did without a mixer, at once.', 'Switch the mixer off',
-                    () => GR.send ({ op: 'mix.on', on: false }), { danger: true }) }, 'Mixer off'))),
-        h ('div', { class: 'mix-bar' }, sendsRow),
+                h ('button', { class: 'btn tiny ghost mix-off', onclick: mixerOff }, 'Mixer off'),
+                // Trial M4 (UI sweep, 1 Jan 2027): on a phone on its side Banks, Mute in, Lim and Mixer off are in this More sheet,
+                // so the tabs, Presets and More are one row and the faders get the room back. Elsewhere More is not drawn.
+                h ('button', { class: 'btn mix-more' + (m.inMute ? ' muted' : ''), onclick: moreSheet }, 'More'))),
+        // Trial M4: on a phone on its side the send choices join the top row too (a strip that scrolls sideways).
+        phoneSide ? null : h ('div', { class: 'mix-bar' }, sendsRow),
         stripsRow);
+    if (phoneSide) mixTop.insertBefore (h ('div', { class: 'mix-bar mix-bar-up' }, sendsRow), mixTop.querySelector (':scope > .mix-bar-tools'));
 
     if (! built[GR.ui.mixSel]) GR.ui.mixSel = null;
     showPicked();
@@ -2155,6 +2215,7 @@ GR.screens.mixer = (root) =>
         const lim = l.mix.limit || 0;
         limit.textContent = l.mix.guard ? 'Level guard tripped' : lim < -0.5 ? 'Lim ' + lim.toFixed (1) + ' dB' : 'Lim 0.0 dB';
         limit.className = 'tag lim-tag' + (l.mix.guard ? ' bad' : lim < -0.5 ? ' warn' : ' dim');
+        document.querySelectorAll ('.lim-more').forEach ((e) => { e.textContent = limit.textContent; e.className = limit.className + ' lim-more'; });
     };
 };
 
@@ -2230,14 +2291,14 @@ GR.screens.tools = (root) =>
             h ('button', { class: 'btn danger-ghost', disabled: exLearning || ! ex.set, onclick: () => GR.ask ('Forget the expression pedal? It then moves nothing until you press Learn again.', 'Forget it',
                 () => exSend ('exp.forget'), { danger: true }) }, 'Forget'))) : null;
 
-    root.append (
-        h ('section', { class: 'card' },
+    const tunerCard = h ('section', { class: 'card tuner-card' },
             h ('div', { class: 'row between' },
                 h ('h2', { text: 'Tuner' }),
                 h ('label', { class: 'inline' }, tunerOn ? 'On' : 'Off', GR.toggle (tunerOn, (on) => { GR.send ({ op: 'tuner.on', on }, true).then (() => GR.render()); if (GR.live && GR.live.tuner) GR.live.tuner.on = on; GR.render(); }, 'Tuner'))),
             tunerBody,
             tunerOn && GR.ui.strobeHidden ? h ('button', { class: 'btn primary', onclick: () => { GR.ui.strobeHidden = false; GR.render(); } }, 'Full-screen strobe') : null,
-            h ('p', { class: 'hint', text: GR.strobe.words (s) }),
+            // (the sentence says what the Guitar channels chips below say: left out where they show, Trial R3)
+            GR.strobe.silence (tu) === 'guitars' && (tu.channels || []).length ? null : h ('p', { class: 'hint', text: GR.strobe.words (s) }),
             h ('div', { class: 'row wrap' },
                 h ('label', { class: 'field grow tuner-mute' }, 'Mute', GR.select ([{ id: 'guitars', label: 'Guitars only' }, { id: 'main', label: 'Main mix' }, { id: 'nothing', label: 'Nothing' }],
                     GR.strobe.silence (tu), (v) => { tu.silence = v; tu.mutes = v !== 'nothing'; GR.send ({ op: 'tuner.set', key: 'silence', value: v }, true).then (() => GR.render()); GR.render(); }, 'Mute while tuning')),
@@ -2252,9 +2313,9 @@ GR.screens.tools = (root) =>
                 h ('div', { class: 'row wrap' }, tu.channels.map ((ch) =>
                     h ('button', { class: 'chip' + (ch.silent ? ' on' : ''), 'aria-pressed': ch.silent ? 'true' : 'false',
                                    onclick: () => { ch.silent = ! ch.silent; GR.send ({ op: 'tuner.set', key: 'channel', name: ch.name, value: ch.silent }, true).then (() => GR.render()); GR.render(); } },
-                        ch.name + (ch.silent ? ': mute' : ': live'))))) : null),
+                        ch.name + (ch.silent ? ': mute' : ': live'))))) : null);
 
-        h ('section', { class: 'card' },
+    const breakCard = h ('section', { class: 'card' },
             h ('div', { class: 'row between' }, h ('h2', { text: 'Break music' }), state),
             line,
             h ('div', { class: 'break-fade', title: 'Fade' }, fade),
@@ -2274,17 +2335,28 @@ GR.screens.tools = (root) =>
                     h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'break.up' }, true) }, 'Fade up'),
                     h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'break.down' }, true) }, 'Fade down'),
                     h ('h3', { text: 'Auto fade down on' }),
-                    tick ('Footswitch', 'onSwitch'), tick ('Song load', 'onSong'), tick ('Input signal', 'onSound')))),
+                    tick ('Footswitch', 'onSwitch'), tick ('Song load', 'onSong'), tick ('Input signal', 'onSound'))));
 
-        pgCard,
-
-        exCard,
-
-        h ('section', { class: 'card' },
+    const knobCard = h ('section', { class: 'card' },
             h ('h2', { text: 'ENC 5 (venue / break music)' }),
             knobLine,
             h ('div', { class: 'row wrap' }, ['left', 'right', 'push', 'hold'].map ((what) =>
-                h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'knob', do: what }, true) }, { left: '◂ Turn', right: 'Turn ▸', push: 'Push', hold: 'Hold' }[what])))));
+                h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'knob', do: what }, true) }, { left: '◂ Turn', right: 'Turn ▸', push: 'Push', hold: 'Hold' }[what]))));
+
+    // One card at a time, picked on a row of chips along the top (UI sweep, 1 Jan 2027, Trial R3): each fits the board's screen
+    // with no scroll. The tuner first, and the tuner again whenever the screen is opened afresh (toolsPage is a sub-page, core.js).
+    const cards = [
+        { id: 'tuner', label: 'Tuner',       card: tunerCard },
+        { id: 'break', label: 'Break music', card: breakCard },
+        { id: 'pages', label: 'Pages',       card: pgCard },
+        { id: 'exp',   label: 'Exp pedal',   card: exCard },
+        { id: 'knob',  label: 'ENC 5',       card: knobCard },
+    ].filter ((x) => x.card);
+    const shown = cards.find ((x) => x.id === (GR.ui.toolsPage && GR.ui.toolsPage.id)) || cards[0];
+    root.classList.add ('tools-paged');
+    root.append (
+        GR.chips (cards.map ((x) => ({ id: x.id, label: x.label })), shown.id, (id) => { GR.ui.toolsPage = { kind: 'card', id }; GR.toTop(); GR.render(); }, 'tools-tabs'),
+        shown.card);
 
     let wasOn = tunerOn;
 
@@ -2466,7 +2538,7 @@ function recMixItems()
             const put = (o) => { r.order = o; r.orderStd = false; GR.send ({ op: 'rec.set', key: 'order', value: o }, true).then (() => GR.render()); GR.render(); };
             const move = (at, by) => { const o = order.slice(), to = at + by; if (to < 0 || to >= o.length) return; [o[at], o[to]] = [o[to], o[at]]; put (o); };
             return [
-                h ('div', { class: 'rec-order' }, order.map ((i, at) => h ('div', { class: 'rec-order-row' + (r.chain[i].on ? ' on' : '') },
+                h ('div', { class: 'rec-order', style: { '--rows': String (Math.ceil (order.length / 2)) } }, order.map ((i, at) => h ('div', { class: 'rec-order-row' + (r.chain[i].on ? ' on' : '') },
                     h ('span', { class: 'rec-order-n', text: String (at + 1) }), h ('b', { text: name (i) }),
                     h ('button', { class: 'btn', disabled: at === 0, 'aria-label': 'Earlier', onclick: () => move (at, -1) }, '\u25B2'),
                     h ('button', { class: 'btn', disabled: at === order.length - 1, 'aria-label': 'Later', onclick: () => move (at, 1) }, '\u25BC')))),
@@ -2684,6 +2756,9 @@ GR.screens.record = (root) =>
         const items = recMixItems();
         if (GR.cameInto ('rec')) GR.ui.recRail = 0;
         const picked = GR.clamp (GR.ui.recRail || 0, 0, items.length - 1);
+        // Laid out as the Remaster window (UI sweep, 1 Jan 2027, Trial R1): the title and meters stand still, the list of blocks
+        // and the block's page each scroll on their own (app.css, "Trial R1").
+        root.classList.add ('recmix');
         root.append (
             // Opened from the Remix window's Chain, Back goes back there (Tom found it went to the Record front page).
             page.from === 'remix' ? pageHead (() => go ({ kind: 'remix' }), 'Remix', 'Rec mix', r.hear ? 'On main' : 'File only')
@@ -2943,7 +3018,7 @@ GR.screens.rig = (root) =>
         return;
     }
 
-    GR.ui.rigPage = null;
+    if (! (page && page.kind === 'card')) GR.ui.rigPage = null;
 
     // ---- the health list: green, amber or red, one line each ----
     const healthList = h ('ul', { class: 'health' });
@@ -3221,22 +3296,12 @@ GR.screens.rig = (root) =>
     // The Board check's door: the plywood test board, part by part (boardcheck.js). A workshop tool, so it sits low on the screen.
     const bringDoor = GR.boardCheckDoor();
 
-    root.append (
-        GR.demo ? h ('section', { class: 'card demo-card' },
+    const demoCard = GR.demo ? h ('section', { class: 'card demo-card' },
             h ('h2', { text: 'This is the demo' }),
             h ('p', { text: 'Nothing here is connected to the rig, so nothing can break. The songs, sounds and mixer are a copy of Tom\'s laptop set-up. The looper is a simple stand-in that follows the switches, so the loops are pretend and the meters are made up.' }),
             h ('p', { class: 'hint', text: 'Loading a preset or a mixer set-up only says what would happen, because the demo does not have those files. Everything else can be changed, built, tried and saved, and is forgotten when the demo starts again.' }),
-            h ('button', { class: 'btn', onclick: () => GR.ask ('Start the demo again from the beginning?', 'Start again', () => { GR.demoRig.reset(); GR.toast ('The demo is back at the start.'); }) }, 'Start the demo again')) : null,
-        startButton,
-        offButton,
-        gigCard,
-        h ('section', { class: 'card' }, healthHead, healthList),
-        histCard,
-        backupCard,
-        recoverCard,
-        spareCard,
-        wifiCard,
-        h ('section', { class: 'card' },
+            h ('button', { class: 'btn', onclick: () => GR.ask ('Start the demo again from the beginning?', 'Start again', () => { GR.demoRig.reset(); GR.toast ('The demo is back at the start.'); }) }, 'Start the demo again')) : null;
+    const factsCard = h ('section', { class: 'card' },
             h ('h2', { text: 'Rig' }),
             h ('dl', { class: 'facts' },
                 h ('dt', { text: 'Audio' }), h ('dd', { text: r.open ? r.device : 'No audio device is open' }),
@@ -3244,17 +3309,46 @@ GR.screens.rig = (root) =>
                 r.pedal ? h ('dt', { text: 'RC-600' }) : null, r.pedal ? h ('dd', { text: 'Connected' }) : null,     // only while plugged in (14 Dec 2026)
                 h ('dt', { text: 'DSP peak' }), h ('dd', {}, load),
                 h ('dt', { text: 'Late' }), h ('dd', {}, late),
-                h ('dt', { text: 'Build' }), h ('dd', { text: s.build }))),
-        audioCard,
-        dimCard,
-        clockCard,
-        bringDoor.el,
-        notesCard,
-        r.warnings.map ((w) => h ('div', { class: 'note warn', text: w })),
-        h ('section', { class: 'card' },
+                h ('dt', { text: 'Build' }), h ('dd', { text: s.build })));
+    const reportCard = h ('section', { class: 'card' },
             h ('h2', { text: 'Report' }),
             h ('button', { class: 'btn primary', onclick: copyReport }, 'Copy report'),
-            reportBox));
+            reportBox);
+
+    // The Rig screen as a front page of doors, like Record (UI sweep, 1 Jan 2027, Trial R2): the start-up check, Shut down, Gig mode
+    // and the health list stay on the front; every other card has a page of its own, whole, with Back. Only where a card is reached
+    // from changes.
+    const doors = [
+        { id: 'backup',  label: 'Backup',         cards: [backupCard] },
+        { id: 'wifi',    label: 'Wi-Fi',          cards: [wifiCard] },
+        { id: 'dim',     label: 'Brightness',     cards: [dimCard] },
+        { id: 'clock',   label: 'Clock',          cards: [clockCard] },
+        { id: 'hist',    label: 'History',        cards: [histCard] },
+        { id: 'audio',   label: 'Audio',          cards: [factsCard, audioCard] },
+        { id: 'spare',   label: 'Spare drive',    cards: [spareCard] },
+        { id: 'recover', label: 'Crash recovery', cards: [recoverCard] },
+        { id: 'notes',   label: 'Report',         cards: [reportCard, notesCard] },
+        { id: 'demo',    label: 'Demo',           cards: [demoCard] },
+    ].filter ((d) => d.cards[0]);
+    const door = page && page.kind === 'card' ? doors.find ((d) => d.id === page.id) : null;
+    if (page && ! door) GR.ui.rigPage = null;
+
+    if (door)
+    {
+        root.classList.add ('rig-card', 'rig-card-' + door.id);
+        root.append (pageHead (() => { GR.rigGo (null); }, 'Rig', door.label), door.cards);
+    }
+    else
+    {
+        root.classList.add ('rig-front');
+        root.append (
+            h ('div', { class: 'rig-top' }, startButton, offButton, gigCard),
+            r.warnings.map ((w) => h ('div', { class: 'note warn', text: w })),
+            h ('section', { class: 'card rig-health' }, healthHead, healthList),
+            h ('div', { class: 'choices rig-doors' },
+                doors.map ((d) => h ('button', { class: 'choice go', onclick: () => { GR.rigGo ({ kind: 'card', id: d.id }); } }, h ('b', { text: d.label }))),
+                bringDoor.el));
+    }
 
     watchBackup (backupLine, (l) =>
     {
@@ -3287,8 +3381,8 @@ function startCheck (root)
     // Where a tap on a tile goes: the place that fixes it.
     const goes = {
         song: () => GR.go ('songs', true),
-        backup: back,
-        restore: back,
+        backup: () => { GR.rigGo ({ kind: 'card', id: 'backup' }); },      // the Backup card's own page (Trial R2)
+        restore: () => { GR.rigGo ({ kind: 'card', id: 'backup' }); },
     };
 
     const tileFor = (x) =>

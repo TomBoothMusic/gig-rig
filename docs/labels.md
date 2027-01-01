@@ -467,6 +467,7 @@ for an effect or an output), then the button down the left that holds the contro
 | **REC MIX ON MAIN** (top of every screen, amber) | Hear is on: the main speakers are playing the recording mix in place of the main mix. Tap it to put the main mix back |
 | **MIXER SILENCED · RESET** (top of every screen, red) | The mixer turned itself off because its main mix howled (a loop). Find the loop, then tap it |
 | **Banks** (Mixer, beside Presets) | Your own fader banks: make, change or remove a page of the faders you choose. Saved with the act. |
+| **More** (Mixer, beside Presets, on a phone on its side only) | Opens Banks, Mute in, the limiter reading (Lim) and Mixer off, which have no room on that row. Red edge while Mute in is on. |
 | **Edit bank** (Mixer, above the faders of one of your banks) | Change that bank's name and faders |
 | **Main levels** (Mixer, on one of your banks) | Every fader on this page is its own level in the main mix, not a send |
 | **From** (a channel's Input page) | The input socket the channel listens to. "In 3" is socket 3; None is no socket. The laptop calls it Comes from. |
@@ -610,6 +611,9 @@ Added 30 Nov 2026 with the big-button builder. The words saved in song files did
 | Label | Means |
 |---|---|
 | **Health: All good, Check, Fix first** | The worst of the health list: everything green, something amber, something red. |
+| **Backup**, **Wi-Fi**, **Brightness**, **Clock**, **History**, **Audio**, **Spare drive**, **Crash recovery**, **Report**, **Demo** (front page buttons, 1 Jan 2027) | Each opens that card on its own page. **Audio** also shows the rig's facts, **Report** also has Tom's Notes. **Demo** is in the demo only. |
+| **Tuner**, **Break music**, **Pages**, **Exp pedal**, **ENC 5** (chips on Tools, 1 Jan 2027) | Which one of the Tools cards is shown. |
+| **1 ...**, **2 ...** (chips on the Amp page, 1 Jan 2027) | One chip for each amp in a chain with more than one, numbered in order with the capture's name. A dim chip is an amp that is switched off. |
 | **Audio**, **DSP**, **Late**, **Pedal**, **Disk**, **Backup**, **Restore**, **Lock** | The health list's lines: the audio device, how busy the busiest block was, late blocks since the start, the board heard (the RC-600 is named only while one is plugged in), space for recordings, how old the newest backup is, a backup put back or waiting, the carry lock. |
 | **Trend** | A health line: dropouts and seconds close to overload in the last 7 days against the 30 days before. Amber when they are coming more often (`docs/health-warning.md`). |
 | **DROPOUT**, **SOUND LOST**, **DSP 180%**, **DSP x3** (top bar) | The health warning's chip. Red SOUND LOST: the interface is taking less sound than the sample rate calls for, so part of it is missing (use a bigger buffer). Red DROPOUT: a block of audio came late or the driver counted a dropout, so the sound may have clicked. Amber DSP 180%: a block used 175% or more of its time. Amber DSP x3: three blocks in a row ran over their time and together came as close. It goes by itself after 30 seconds. |

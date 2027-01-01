@@ -91,15 +91,23 @@ function orderPage (root, c)
             h ('button', { class: 'btn tiny ghost forder-open', 'aria-label': 'Open ' + type.name, onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.toTop(); GR.render(); } }, 'Edit'));
     };
 
+    // On the board and a landscape tablet (Trial E6, UI sweep 1 Jan 2027): the chain chips up in the head line and the effects in
+    // two columns, still read top to bottom (first half left, second half right). Elsewhere as before.
+    const rail = document.documentElement.classList.contains ('rail');
+    const head = GR.pageHead (back, 'Pedalboard', 'Order', chain.name + ' · ' + chain.slots.length + ' FX');
+    if (rail) { head.classList.add ('forder-head'); head.append (chainChips (c, () => GR.render())); }
+    const rows = h ('div', { class: 'forder-rows' }, chain.slots.length ? chain.slots.map (row) : h ('p', { class: 'hint', text: 'Empty chain.' }));
+    rows.style.setProperty ('--rows', String (Math.max (1, Math.ceil (chain.slots.length / 2))));
+
     paint (root, chainColour (c));
     root.append (
-        GR.pageHead (back, 'Pedalboard', 'Order', chain.name + ' · ' + chain.slots.length + ' FX'),
-        chainChips (c, () => GR.render()),
+        head,
+        rail ? null : chainChips (c, () => GR.render()),
         moving !== null && moving !== undefined && chain.slots[moving]
             ? h ('div', { class: 'note forder-note', text: 'Moving ' + GR.shortName (GR.typeOf (chain.slots[moving].type).name) + ': tap its new place.' }) : null,
         h ('div', { class: 'forder' },
             h ('div', { class: 'forder-jack', text: 'IN · ' + GR.inName (chain.socket) }),
-            chain.slots.length ? chain.slots.map (row) : h ('p', { class: 'hint', text: 'Empty chain.' }),
+            rows,
             h ('div', { class: 'forder-jack', text: 'OUT · mixer' })));
 }
 
@@ -146,12 +154,20 @@ function ampPage (root, c)
     const colour = chainColour (c);
     const amps = chain.slots.map ((slot, i) => ({ slot, i })).filter ((x) => x.slot.type === 'amp');
 
+    // A chain with more than one amp (Trial E5, UI sweep 1 Jan 2027): a chip per amp, and one amp's cards at a time, with its
+    // On / Off and Knobs side by side (for one amp too).
+    const shown = amps.length > 1 ? GR.clamp (GR.ui.fxAmp || 0, 0, amps.length - 1) : -1;
+    const ampChips = amps.length > 1 ? GR.chips (amps.map (({ slot }, n) => ({ id: n, label: (n + 1) + ' ' + ampLabel (modelOf (slot)).label, cls: slot.on ? '' : 'dim' })), shown,
+        (n) => { GR.ui.fxAmp = n; GR.render(); }, 'amp-chips') : null;
+    if (ampChips) [...ampChips.children].forEach ((chip) => { chip.classList.add ('hue'); chip.style.setProperty ('--chain', colour); });
+
     paint (root, colour);
     root.append (
         GR.pageHead (() => go (null), 'Pedalboard', 'Amp', chain.name),
-        chainChips (c, () => GR.render()),
-        amps.length ? amps.map (({ slot, i }, n) => [
+        ampChips ? h ('div', { class: 'amp-chiprow' }, chainChips (c, () => GR.render()), ampChips) : chainChips (c, () => GR.render()),
+        amps.length ? amps.filter ((x, n) => shown < 0 || n === shown).map (({ slot, i }) => { const n = amps.findIndex ((x) => x.i === i); return [
             section (amps.length > 1 ? 'Model ' + (n + 1) : 'Model', GR.ampPicks (c, i)),
+            h ('div', { class: 'amp-pair' },
             section ('On / Off', picks ('', [pick (GR.shortName (GR.typeOf (slot.type).name), slot.on, () =>
             {
                 slot.on = ! slot.on;
@@ -160,8 +176,8 @@ function ampPage (root, c)
             }, { sub: slot.on ? 'On' : 'Off', colour })])),
             section ('Knobs', h ('div', { class: 'blinks' },
                 kit().hue (h ('button', { class: 'blink', onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.toTop(); GR.render(); } },
-                    h ('b', { text: 'Input / Output' }), h ('span', { class: 'bnav-go', text: '›' })), colour))),
-        ]) : h ('p', { class: 'hint', text: 'No amp in ' + chain.name + '.' }),
+                    h ('b', { text: 'Input / Output' }), h ('span', { class: 'bnav-go', text: '›' })), colour)))),
+        ]; }) : h ('p', { class: 'hint', text: 'No amp in ' + chain.name + '.' }),
         h ('div', { class: 'row wrap' },
             h ('button', { class: 'btn', onclick: () => GR.ask ('Keep the sounds as they are now for "' + ((s.songs[s.current] || {}).name || 'this song') + '"? This includes the amp model.', 'Keep',
                 () => GR.send ({ op: 'song.keep' })) }, 'Keep for song'),

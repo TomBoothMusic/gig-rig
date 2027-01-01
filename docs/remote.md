@@ -11,6 +11,8 @@ exactly as it did before. Switching it on does not touch the sound.
 A demo that needs no rig at all is at the link in the design doc, and inside the page itself
 (see "The demo" below).
 
+Several pages were laid out afresh on 1 Jan 2027: see "The layouts Tom kept" under "The UI sweep" below.
+
 ## Switching it on
 
 1. Put the phone or tablet on the same Wi-Fi (or the same network cable) as the computer that
@@ -94,11 +96,11 @@ Looper green, Songs orange, Switches lime (12 Dec 2026), Build pink, Effects pur
 | **Songs** | The same list as the Songs tab. Tap a song to load it (it asks first if loops are running). **Save sounds to song** and **Reload sounds** do what **Keep these sounds for this song** and **Put the song's sounds back** do on the Songs tab, and **New song** adds one. |
 | **Switches** | Every foot switch's job in one place, the looper's and the effects' together (12 Dec 2026). See "The Switches screen" below. |
 | **Build** | The looper arrangement builder. See the next part. |
-| **Effects** | A pedalboard for each of the four chains. Every effect is a small drawing of a pedal, a rack unit or an amp, joined by a line that runs from IN to OUT in the order the sound meets them, snaking back along the next row. A lit lamp means the effect is on. Tap a drawing and the screen becomes that effect's own page: its on switch, its settings, **◂ Move**, **Move ▸** (earlier and later in the chain) and **Remove** (its settings travel with it), and two arrows to step to the effect before or after it. **‹ Pedalboard** goes back. **Add effect** lists every effect the rig has, by kind, puts the one you tap on the end of the chain and opens its page. **Presets** opens a sheet to load a preset onto the chain, **Save as** a new preset, and **Update** (saves the chain's changes back into the preset or presets it was made from, exactly as **Update its presets** on the Effects tab does). A preset saved here joins the laptop's own preset list within a second. |
-| **Mixer** | Faders only, in three banks chosen by the tabs along the top: **Inputs** (the channels, and at their end the Bluetooth fader **BT** where the phone's sound can be played; it is drawn after the last channel of the last Inputs tab and never counted among the faders that make the tabs, so **+ Ch** still shows and Bluetooth never gets a tab of its own), **FX** (the reverbs and delays: the effect slots in use, with **+ FX** to add a spare one; on an upright phone one tab that turns its page past five faders) and **Outputs**. Before them come your own banks if you have made any (5 Dec 2026): **Banks** in the row above the faders makes, changes and removes them, each a name and up to eight faders of any kind in your order (channels, returns, outputs, Bluetooth), saved with the act; the screen opens on the first (`docs/mixer.md`, "Your own fader banks"). **Custom**, at the right end of the tabs, swaps between your banks and the standard three. **Mute in** silences every input for a set break and turns red while it does; a red **INPUTS MUTED** chip then shows at the top of every screen, and a tap on it brings them back (`docs/mixer.md`, "Mute inputs"). Every fader is the same width in every bank and nothing scrolls sideways. An upright phone shows five faders to a bank, so there the inputs take two tabs (**In 1-5** and **In 6-8**), and since 11 Dec 2026 the outputs too (**Out 1-5**, which starts with the FOH fader, and **Out 6-8**), and the faders run most of the height of the screen. Each strip is tinted with its sound's colour: red for the vocal, yellow for the acoustic, blue for the electric, orange for the bass (a channel takes the colour of the effects chain on its input socket), and the same colours mark the chains on the Effects screen. On Inputs the row of buttons above the faders chooses what they send to: the main mix, a monitor, or one of the four effects. Drag a fader from anywhere on it (it never jumps to your finger). Tap a fader to pick it, then the Adjust knob moves it by 1 dB a click, 0.1 dB with Fine (see "The board's screen" below). The four step buttons that stood in for the knob under the faders were taken off on 23 Dec 2026 (Tom: the faders get that height); the top bar's **Adj** box names the picked fader and its level. **Open** on a fader leaves the faders for that channel's own page: its signal chain runs down the left as small pictures, top to bottom in the order the sound meets them (Input, each block of processing, Sends), and the one you tap fills the rest of the screen. A green dot on a picture means that block is on. The two arrows step to the next channel and stay on the same block. **‹ Faders** goes back. **Presets** (at the right end of the row of send choices, with the act and venue loaded under it, so the faders get the height; 3 Dec 2026) loads an act or a monitor set-up, and saves each one: **Save** over the one that is loaded, or **Save as** under a name you type. Its **Venues** button opens the Venue page (4 Dec 2026): one big row for each venue with **Load** (or **Last time** and **Saved** where the last night there ended with changes not saved), **Save**, **New venue**, and **Room EQ** and **Limiter** to jump to the main output's EQ (full screen) and limiter; `docs/mixer.md`, "What an act and a venue recall". A channel's **Input** page has **Name** (saved with the act) and **Song name** (for the loaded song alone). If the mixer is off the screen says so and offers to switch it on. |
+| **Effects** | A pedalboard for each of the four chains. Every effect is a small drawing of a pedal, a rack unit or an amp, joined by a line that runs from IN to OUT in the order the sound meets them, snaking back along the next row. A lit lamp means the effect is on. Tap a drawing and the screen becomes that effect's own page: its on switch, its settings, **◂ Move**, **Move ▸** (earlier and later in the chain) and **Remove** (its settings travel with it), and two arrows to step to the effect before or after it. **‹ Pedalboard** goes back. Since 1 Jan 2027 the on switch, Move and Remove are in the page's top line. **Add effect** lists every effect the rig has, by kind, puts the one you tap on the end of the chain and opens its page. **Presets** opens a sheet to load a preset onto the chain, **Save as** a new preset, and **Update** (saves the chain's changes back into the preset or presets it was made from, exactly as **Update its presets** on the Effects tab does). A preset saved here joins the laptop's own preset list within a second. |
+| **Mixer** | Faders only, in three banks chosen by the tabs along the top: **Inputs** (the channels, and at their end the Bluetooth fader **BT** where the phone's sound can be played; it is drawn after the last channel of the last Inputs tab and never counted among the faders that make the tabs, so **+ Ch** still shows and Bluetooth never gets a tab of its own), **FX** (the reverbs and delays: the effect slots in use, with **+ FX** to add a spare one; on an upright phone one tab that turns its page past five faders) and **Outputs**. Before them come your own banks if you have made any (5 Dec 2026): **Banks** in the row above the faders makes, changes and removes them, each a name and up to eight faders of any kind in your order (channels, returns, outputs, Bluetooth), saved with the act; the screen opens on the first (`docs/mixer.md`, "Your own fader banks"). **Custom**, at the right end of the tabs, swaps between your banks and the standard three. **Mute in** silences every input for a set break and turns red while it does; a red **INPUTS MUTED** chip then shows at the top of every screen, and a tap on it brings them back (`docs/mixer.md`, "Mute inputs"). Every fader is the same width in every bank and nothing scrolls sideways. An upright phone shows five faders to a bank, so there the inputs take two tabs (**In 1-5** and **In 6-8**), and since 11 Dec 2026 the outputs too (**Out 1-5**, which starts with the FOH fader, and **Out 6-8**), and the faders run most of the height of the screen. Each strip is tinted with its sound's colour: red for the vocal, yellow for the acoustic, blue for the electric, orange for the bass (a channel takes the colour of the effects chain on its input socket), and the same colours mark the chains on the Effects screen. On Inputs the row of buttons above the faders chooses what they send to: the main mix, a monitor, or one of the four effects. Drag a fader from anywhere on it (it never jumps to your finger). Tap a fader to pick it, then the Adjust knob moves it by 1 dB a click, 0.1 dB with Fine (see "The board's screen" below). The four step buttons that stood in for the knob under the faders were taken off on 23 Dec 2026 (Tom: the faders get that height); the top bar's **Adj** box names the picked fader and its level. **Open** on a fader leaves the faders for that channel's own page: its signal chain runs down the left as small pictures, top to bottom in the order the sound meets them (Input, each block of processing, Sends), and the one you tap fills the rest of the screen. A green dot on a picture means that block is on. The two arrows step to the next channel and stay on the same block. **‹ Faders** goes back. **Presets** (at the right end of the row of send choices, with the act and venue loaded under it, so the faders get the height; 3 Dec 2026) loads an act or a monitor set-up, and saves each one: **Save** over the one that is loaded, or **Save as** under a name you type. Its **Venues** button opens the Venue page (4 Dec 2026): one big row for each venue with **Load** (or **Last time** and **Saved** where the last night there ended with changes not saved), **Save**, **New venue**, and **Room EQ** and **Limiter** to jump to the main output's EQ (full screen) and limiter; `docs/mixer.md`, "What an act and a venue recall". On a phone on its side **Presets** is in the top row, and **Banks**, **Mute in** and **Mixer off** are under **More** (1 Jan 2027). A channel's **Input** page has **Name** (saved with the act) and **Song name** (for the loaded song alone). If the mixer is off the screen says so and offers to switch it on. |
 | **Record** | One big **Record** button with the time, a meter and how many hours fit on the drive. Under it, two big buttons that each open a page: **Channels** (tap a channel, then tap where it is recorded; channels that are switched off, such as the duo partner's on a solo night, are listed underneath, and a tap switches one on; a channel's own page has **Switch this channel off**) and **Rec mix** (the recording mix, laid out like a mixer channel's page: its balance as upright faders, its pans as faders lying on their side, its EQ, bus compressor and limiter, and its level as one big knob that the Adjust knob turns as soon as the page opens; two quick taps on any of them, or **Reset**, puts it back). A third, **Recordings**, lists what is on the drive: tap one to play it back as a virtual soundcheck, keep it, copy it to USB or delete it, and at the bottom copy or clear all of them. Then the mixes to write and the list of files Record will make. What is recorded is locked while it records; the recording mix is not. `docs/recording.md` explains every choice. |
-| **Tools** | **Tuner**: on and off, a small note and needle, what goes silent while tuning (the guitars, the whole main mix or nothing), which channels are guitars, which input it listens to and what A is (`docs/tuner.md`). While the tuner is on, the **full-screen strobe** lies over every screen (Done switches the tuner off, Options comes here). **Break music**: choose a mix, Play, Restart, Stop, Fade up, Fade down, its level, the fade times and what counts as starting to play (`docs/break-music.md`). **ENC 5** (the venue knob): Turn left, Turn right, Push and Hold, with the line the board's screen would show. |
-| **Rig** | **Start-up check** (a big button coloured by the worst line, opening the page below), the **health list** (one line each for audio, inputs heard, the song loaded, DSP, late blocks, pedal, disk space, backup, a restore and the lock, green, amber or red: `src/Health.*`, live `health` and `worst`), the **Backup** card (back up to a USB drive or this computer, put one back: see `docs/backup.md`), whether audio is running, **Notes** (Tom's words for a later Claude, kept in `Documents/GigRig/Notes for Claude.txt` and put at the end of the report), the warnings, and **Copy report**: the same text as the Copy report button in the app. |
+| **Tools** | One card at a time, picked on chips along the top (1 Jan 2027). **Tuner**: on and off, a small note and needle, what goes silent while tuning (the guitars, the whole main mix or nothing), which channels are guitars, which input it listens to and what A is (`docs/tuner.md`). While the tuner is on, the **full-screen strobe** lies over every screen (Done switches the tuner off, Options comes here). **Break music**: choose a mix, Play, Restart, Stop, Fade up, Fade down, its level, the fade times and what counts as starting to play (`docs/break-music.md`). **ENC 5** (the venue knob): Turn left, Turn right, Push and Hold, with the line the board's screen would show. |
+| **Rig** | A front page with the check, Shut down, Gig mode, the health list and a button for each other card's own page (1 Jan 2027). **Start-up check** (a big button coloured by the worst line, opening the page below), the **health list** (one line each for audio, inputs heard, the song loaded, DSP, late blocks, pedal, disk space, backup, a restore and the lock, green, amber or red: `src/Health.*`, live `health` and `worst`), the **Backup** card (back up to a USB drive or this computer, put one back: see `docs/backup.md`), whether audio is running, **Notes** (Tom's words for a later Claude, kept in `Documents/GigRig/Notes for Claude.txt` and put at the end of the report), the warnings, and **Copy report**: the same text as the Copy report button in the app. |
 
 The dot at the top left is green when the page is talking to the rig and audio is running,
 amber when the rig has no audio device open, red when the rig has stopped answering (the page
@@ -377,6 +379,7 @@ as a soft tint. Under the pedalboard are the ways in (`remote/fxpages.js`):
   it into the chain's presets.
 - **Switches.** Opens the Switches screen (12 Dec 2026, below), where each switch's effect job is set beside its
   looper job. Until then the Effects screen had its own Switches pages with the same picks.
+- The **Order** and **Amp** pages and the pedalboard were laid out afresh on 1 Jan 2027 ("The layouts Tom kept", below).
 - **Looper: On / Off** (3 Dec 2026, Tom's band-gig idea; `song.looper`, docs/songs.md "Looper off"), now on the
   Switches screen's **⋯**: off clears every loop and saves `use looper = no` in the song. Then no looper job can be
   set and none waits under any switch. The Looper and Build screens show a **Looper off** card with **Looper on**,
@@ -408,6 +411,7 @@ effect switch rows (`GR.fxSwKit` in `fxpages.js`), with their orders (`layout.tr
   the looper job is its first combo: **Track** and **Does**); for the effects **Does**, **Chain** and **FX**, as on
   the old Effects pages. **Also** lists everything else the press does (**Looper: T2 Stop**, **FX: Electric Delay**);
   **+ Add** adds a looper action, or with an effect job asks **FX** or **Looper**. ◂ ▸ step along the switches.
+  On the board and a tablet on its side this page is two columns (1 Jan 2027, "The layouts Tom kept", below).
 - **One job each** (Tom, 1 Dec 2026): a switch with an effect job is never heard by the looper, so picking **FX**
   leaves its looper job waiting (the page says which; picking **Looper** brings it back) and picking **Looper** takes
   its effect rows off. **Free** takes both off. A looper combo fires on any switch, whatever its job.
@@ -620,7 +624,7 @@ the board's 8 inch screen, landscape first:
   A socket the rig fills itself is left out (Tom, 25 Dec 2026, after "Bass not heard" at every start): one an effects chain
   plays into (the Bass chain's, heard only while BASS is pressed), the kick's socket (unless a piezo is plugged into it) and
   any socket past the interface's last input. Sockets are named as the screens name them (`inputs::label`: In 1, Loop 1).
-- A tap on **Song** opens the Songs screen; a tap on **Backup** or **Restore** goes back to the Rig screen's Backup card.
+- A tap on **Song** opens the Songs screen; a tap on **Backup** or **Restore** opens the Rig screen's **Backup** page.
 - **Check again** starts every socket unheard (order `start.reset`); **Ready** goes to the Looper.
 
 **It opens by itself on the board's own screen** (the page opened with `?board`), once each time the app starts (Tom, 3 Dec
@@ -664,7 +668,7 @@ The Rig screen's **Audio** card (shown while an interface is open) has the emerg
 
 ## The Board check (4 Dec 2026)
 
-The Rig screen's **Board check** button (low on the screen: it is a workshop tool) opens the guided test of the
+The Rig screen's **Board check** button (last among the front page's buttons: it is a workshop tool) opens the guided test of the
 plywood test board. What it checks and what each fail means is in `docs/bench-test.md`, "The board check".
 
 - The page is `remote/boardcheck.js`, landscape first: six stage buttons with their scores, the board's picture (or the
@@ -741,7 +745,8 @@ the recording mix.
   that for every point at once, after asking.
 - **Above the graph** the picked band has knobs in a row: Freq, Gain, and Q for the
   bells (higher is narrower); a bell's Dyn knobs are in a row under the graph, apart from them (Tom, 21 Dec 2026; they were
-  all under the graph before). Drag a knob up or to
+  all under the graph before). Since 1 Jan 2027, on the board and a tablet on its side, the Mixer's
+  EQ pages have the Dyn knobs on the same row as Freq, Gain and Q, and **RTA** on the title row. Drag a knob up or to
   the right to turn it up; two quick taps put it back. Sliders until 19 Dec 2026 (Tom: "knobs
   would probably be easier to use and navigate than sliders on a touch screen"); a row of knobs
   is short enough for a phone on its side, even in Full. The row of names (HPF, LS, B1 to B6, HS, LPF) picks a band without touching the graph.
@@ -840,6 +845,66 @@ that jump. Rules that came out of it, for any new page:
 - **The Desk typeface is asked for at the start**, and the Mixer draws once more if it came late (it measured its tabs
   with the wrong letters and jumped 50 px).
 - Layout changes that move a control to a new place are shown to Tom as before and after pictures first.
+
+### The layouts Tom kept (1 Jan 2027)
+
+Tom tried eighteen changes of layout from the sweep and kept every one, with one extra ask for the mixer (below). This is how the
+pages are now. Only where things sit has changed: every control gives the same order as before. In the code, `html.rail` means the
+screen's buttons are down the left (the board, a tablet on its side). The rules for each are blocks in `remote/app.css`, headed by
+the short name in brackets here.
+
+**Looper side**
+
+- **A switch's page** (S1). On the board and a tablet on its side it is two columns: **Job**, **Bank 2 FX** and **Also** on the left
+  (the BASS switch: Job, Now, Switch), the job's own picks on the right (Bass and Pedal). A switch with an FX job still scrolls on
+  the board. Code: `columns`, `late` and `last` in `remote/switches.js`; `.sw-cols`, which is `display: contents` elsewhere.
+- **A track's page in Build** (S2). On the board and a tablet on its side **Level** is a narrow column down the right, its fader the
+  height of **In**, **Length** and **Restart / Stop** beside it. Code: `.bt-cols` in `remote/builder.js`.
+- **Songs** (S3). The **Loaded** card is one line: the song's name with the status sentence under it, and the four buttons beside it
+  where there is room, two a row on a phone. A tap shows the whole sentence. Code: `.now-one`, `.now-status.open`.
+
+**Effects**
+
+- **An effect's own page** (E1). The on switch, **Move** and **Remove** are in the top line with the step arrows (on a phone, a line
+  of their own under the name). The long name and its group are no longer shown. Code: `.page-head.fx-head.lifted` with `.fx-tools`.
+- **The pedalboard** (E2). On the board and a tablet on its side there is one top line, **Add effect** shares a row with **Order**,
+  **Drive**, **Amp**, **Stomp** and **Switches**, and the pedals get smaller until the chain fits the height. A chain with a split
+  can still scroll. Code: `.fx-top`, `.fx-foot`; the count to a row is worked out in `GR.screens.effects`.
+- **The Stomp page** (E3). On a short landscape screen the drum module is two rows, with **Presets** and **Song** below it. Code: `.sd-body`.
+- **A compact pedal on the board** (E4). It is drawn small enough to fit the height, with its strip to its right. Code: `.gf-compact`
+  and `--e4-zoom`.
+- **The Amp page** (E5). With several amps there is a chip per amp and one amp's cards show at a time. **On / Off** and **Knobs** sit
+  side by side. Code: `GR.ui.fxAmp` (which amp), `.amp-chiprow`, `.amp-pair` in `remote/fxpages.js`.
+- **The Order page** (E6). On the board and a tablet on its side the chain chips are in the top line and the effects are in two
+  columns, read top to bottom, left first. Code: `.forder-head`, `.forder-rows` and `--rows`.
+
+**Mixer**
+
+- **A channel's Input page** (M1). **IEM** and **Direct** are in the right-hand box under **Mode**. Code: `stereoBox (c, under)`,
+  `.in-under`, and `.in-side` for an in-ear channel.
+- **A mixer EQ's page** (M2). On the board and a tablet on its side the **RTA** buttons are on the title row and the **Dyn** knobs
+  share the row with **Freq**, **Gain** and **Q**, so the curve has the rest. Full screen and the Record screen's EQ are as before.
+  Code: `up` in `GR.eqCurve` (`remote/eq-curve.js`), `.eq-top-dyn`, `.pane-eq`.
+- **A block's page** (M3). The on switch, and an effect slot's **Type**, are on the title row. A channel's Input page has **From**,
+  **Name**, **Colour** and **On** there too. The saturator keeps its own switch on its face. Code: `paneOf`, `.pane-m3`, `.moved-up`.
+- **The faders on a phone on its side** (M4). One top row holds the bank tabs, the send choices (they slide sideways), **Presets**
+  and **More**. **More** opens a sheet with **Banks**, **Mute in**, the limiter reading and **Mixer off**; its edge is red while
+  Mute in is on. The faders keep the length they had before this row (Tom: the trial had squeezed them onto one screen), so the
+  strips are at least 342 px high and the page scrolls a little to reach MUTE. Code: `phoneSide` and `moreSheet` in `GR.screens.mixer`, `.mix-more`, `.mix-bar-up`.
+- **The block list on the board** (M5). Rows are 40 px with the picture beside the word, so all ten blocks of a channel show at
+  once. Code: `.screen-mixer .chain-page > .rail`.
+
+**Record, Rig and Tools**
+
+- **Rec mix** (R1). The title and meters stand still, and the block list and the block's page each scroll on their own. **Balance**
+  is one row of faders, **Pan** and **Order** are two columns where there is room. Not on a phone on its side. Code: `.recmix`.
+- **Rig** (R2). The front page has **Start-up check**, **Shut down**, **Gig mode**, the health list and any warnings, then a button
+  for each other card, which opens on its own page with Back. **Audio** holds the Rig facts and Audio cards, **Report** holds the
+  Report and Notes cards. Code: `doors` and `GR.rigGo ({ kind: 'card', id })` in `GR.screens.rig`, `.rig-front`, `.rig-card`.
+- **Tools** (R3). One card at a time, picked on chips: **Tuner**, **Break music**, **Pages**, **Exp pedal**, **ENC 5**. It opens on the
+  Tuner each time, and the Tuner card is shorter. Code: `GR.ui.toolsPage`, added to `subPages` in `remote/core.js`.
+- **The Remix window on an upright phone** (R4). The Speakers knob, **OUT 1+2** and the meters are in one row above the faders, and
+  the faders are one row that slides sideways. Code: the portrait block for `.screen-record.remix`.
 
 ## Not built yet
 

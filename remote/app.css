@@ -3949,3 +3949,300 @@ html.work-full .remaster > .chain-page > .rail { max-height: none; }
    a channel's Rec point fit with no scroll. */
 @media (max-width: 520px) { .rec-files { gap: 0 24px; line-height: 1.25; } }
 @media (max-height: 420px) { .screen-record .choice { min-height: 48px; padding-top: 6px; padding-bottom: 6px; } .screen-record .card { padding-top: 8px; padding-bottom: 8px; } }
+
+/* ---------------------------------------------------------------- Trial S1 (UI sweep, 1 Jan 2027): a switch's page in two columns */
+/* On the board and a landscape tablet (html.rail): Job, Bank 2 FX, Also (and the BASS switch's Now and Switch) down the left, the
+   job's own picks down the right, each column as tall as it needs. Everywhere else the columns are no boxes at all, so the cards stand
+   in one column in the order of before (a late card after the right column's cards, the last hints after that). */
+.sw-cols, .sw-col { display: contents; }
+/* the cards in the columns keep the page's tint, as cards straight on the page have it */
+.bpage .sw-col > .card:not(.bbar) { border-color: color-mix(in srgb, var(--page) 20%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--page) 5%, var(--panel)), var(--panel) 60%); }
+.bpage .sw-col > .card .label { color: color-mix(in srgb, var(--page) 55%, var(--muted)); }
+.sw-cols .sw-late { order: 1; }
+.sw-cols .sw-last { order: 2; }
+html.rail .sw-cols:not(.single) { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 10px; align-items: start; }
+/* the left column is narrow: Looper / FX / Free one under another, Also's hint over its button */
+html.rail .sw-cols:not(.single) .sw-left .picks { grid-template-columns: minmax(0, 1fr); }
+html.rail .sw-cols:not(.single) .sw-left .card.also-none { flex-direction: column; align-items: stretch; gap: 6px; }
+html.rail .sw-cols:not(.single) > .sw-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+html.rail .sw-cols:not(.single) .sw-late, html.rail .sw-cols:not(.single) .sw-last { order: 0; }
+html.rail .sw-cols:not(.single) .hint { margin: 0; }
+
+/* ---------------------------------------------------------------- Trial S2 (UI sweep, 1 Jan 2027): Build > Track, Level down the right */
+/* On the board and a landscape tablet (html.rail): In, Length and Restart / Stop one under another on the left, the Level card a narrow
+   column on the right as tall as they are, its fader filling it with +, - and 100 beside. Elsewhere: one column, as before. */
+.bt-cols, .bt-col { display: contents; }
+html.rail .bt-cols { display: grid; grid-template-columns: minmax(0, 1fr) 164px; gap: 10px; align-items: stretch; }
+html.rail .bt-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+html.rail .bt-right > .card { flex: 1 1 auto; }
+html.rail .bt-right .fader-row { flex: 1 1 auto; margin: 0; flex-wrap: nowrap; gap: 10px; min-height: 0; }
+html.rail .bt-right .fader-row > .send { height: auto; min-height: 200px; }
+html.rail .bt-right .fader-side { flex: 0 0 52px; min-width: 52px; max-width: 52px; }
+html.rail .bt-right .fader-side > .btn { padding-left: 0; padding-right: 0; }
+.bpage .bt-col > .card:not(.bbar) { border-color: color-mix(in srgb, var(--page) 20%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--page) 5%, var(--panel)), var(--panel) 60%); }
+.bpage .bt-col > .card .label { color: color-mix(in srgb, var(--page) 55%, var(--muted)); }
+/* on the board the left column is 174 px narrower: seven inputs and eleven lengths still on one line each */
+@media (max-height: 640px) {
+    html.rail .bt-left .picks.sources { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); }
+    html.rail .bt-left .picks.lengths { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
+}
+
+/* ---------------------------------------------------------------- Trial S3 (UI sweep, 1 Jan 2027): Songs, the Loaded card as one line */
+/* LOADED and the song's name on one line, the status sentence on one line under it (a tap shows it whole), the four buttons beside them
+   where the width allows (the board, a landscape tablet), else under them; two a row on a phone. */
+.card.now-one { gap: 8px; }
+.now-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+.now-left { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.now-name { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.now-name h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now-status { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.now-status.open { white-space: normal; }
+.now-buttons { flex: 0 1 auto; flex-wrap: wrap; }
+@media (max-width: 520px) {
+    .now-buttons { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .now-buttons > .btn { min-height: 44px; padding-left: 6px; padding-right: 6px; }
+}
+
+/* ---- Trial E1 (UI sweep, 1 Jan 2027): an effect's page carries its on switch and Move / Remove in the page head, and the
+   block's own head line (the name again with its switch) is not drawn: 108 points back on every effect's page. */
+.page-head.fx-head.lifted .fx-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+.page-head.fx-head.lifted .fx-tools .btn.tiny { min-height: 40px; }
+.page-head.fx-head.lifted .fx-tools .toggle { margin-right: 6px; }
+.pedal-page.lifted > .blocks.solo > .block > .block-head { display: none; }
+.pedal-page.lifted > .blocks.solo > .block > .block-body { border-top: 0; padding-top: 0; }
+@media (max-width: 760px) {           /* a phone or narrow tablet: the switch and tools on a line of their own under the name */
+    .page-head.fx-head.lifted { flex-wrap: wrap; row-gap: 6px; }
+    .page-head.fx-head.lifted .page-title { flex: 1 1 0; }
+    .page-head.fx-head.lifted .fx-tools { order: 5; flex: 1 1 100%; justify-content: flex-end; }
+    .page-head.fx-head.lifted .fx-tools .toggle { margin-right: auto; }
+}
+
+/* ---- Trial E2 (UI sweep, 1 Jan 2027): the pedalboard on the board and a landscape tablet. One row on top (Effects, the chain
+   chips, Presets, the chain's switch, FX on), Add effect beside the ways in, those on one row; the pedals' count to a row is
+   worked out in screens.js so the chain fits the height. Elsewhere the two wrappers stack as the rows always did. */
+.fx-top, .fx-foot { display: flex; flex-direction: column; gap: 12px; }
+html.rail .fx-top { flex-direction: row; align-items: center; gap: 10px; }
+html.rail .fx-top > .row { display: contents; }
+html.rail .fx-top h2 { order: 0; margin: 0; flex: none; }
+html.rail .fx-top > .chips { order: 1; flex: 1 1 auto; min-width: 0; margin: 0; padding: 2px 0; }
+html.rail .fx-top > .row:last-child > .btn { order: 2; flex: none; }
+html.rail .fx-top > .row:last-child > .inline { order: 3; flex: none; }
+html.rail .fx-top > .row:first-child > .inline { order: 4; flex: none; }
+html.rail .fx-foot { flex-direction: row; align-items: stretch; gap: 8px; }
+html.rail .fx-foot > .row { flex-direction: column; justify-content: center; align-items: stretch; gap: 2px; flex: 0 0 150px; min-width: 0; }
+html.rail .fx-foot > .row > .btn { flex: 1 1 auto; }
+html.rail .fx-foot > .row > .hint { text-align: center; font-size: 11px; line-height: 1.2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html.rail .fx-foot > .bnavs { flex: 1 1 auto; min-width: 0; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+html.rail .fx-foot .bnav { min-height: 64px; padding: 4px 22px 4px 10px; }
+html.rail .fx-foot .bnav .bnav-go { right: 6px; }
+html.rail .fx-foot .bnav small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+
+/* ---- Trial E3 (UI sweep, 1 Jan 2027): the Stomp page on the board. The drum module in two rows, DRUM + DYN over EQ + OUT (it
+   wrapped into three rows there), the Level fader a little shorter: the whole module fits. Only on a short landscape screen: a
+   landscape tablet already had the room for its two rows. */
+@media (max-height: 720px) {
+    html.rail .sd-body { display: grid; grid-template-columns: max-content max-content; grid-template-areas: "drum dyn" "eq out"; gap: 8px 18px; justify-content: start; }
+    html.rail .sd-body > .sd-group:nth-child(1) { grid-area: drum; }
+    html.rail .sd-body > .sd-group:nth-child(2) { grid-area: eq; border-left: 0; padding-left: 4px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 6px; }
+    html.rail .sd-body > .sd-group:nth-child(3) { grid-area: dyn; }
+    html.rail .sd-body > .sd-group:nth-child(4) { grid-area: out; border-top: 1px solid rgba(255,255,255,.1); padding-top: 6px; }
+    html.rail .sd-outrow { height: 160px; }
+    html.rail .sd-face { padding-top: 8px; padding-bottom: 8px; }
+}
+
+/* ---- Trial E4 (UI sweep, 1 Jan 2027): a compact pedal on the board's wide, short screen is drawn at the height that fits, with
+   its strip (our extras) to its right in the room that was empty beside it. The pedal itself is the same drawing, only smaller.
+   Only on a short landscape screen; a tablet and a phone draw it as before. */
+@media (min-width: 900px) and (max-height: 720px) {
+    .gface:has(> .gf-compact) { display: flex; align-items: center; justify-content: center; gap: 28px; }
+    .gface > .gf-compact { zoom: var(--e4-zoom, .6); flex: none; width: 400px; margin: 0; }
+    .gface > .gf-compact.wide { width: 540px; --e4-zoom: .54; }
+    .gface:has(> .gf-compact) > .gf-added { flex: 0 1 auto; align-self: center; margin: 0; max-width: 300px; }
+}
+/* With Trial E1 (the switch and tools up in the page head) there is room for the pedal a size bigger. */
+@media (min-width: 900px) and (max-height: 720px) { .pedal-page.lifted .gface > .gf-compact { --e4-zoom: .8; } .pedal-page.lifted .gface > .gf-compact.wide { --e4-zoom: .7; } }
+
+/* ---- Trial E5 (UI sweep, 1 Jan 2027): the Amp page of a chain with several amps. A chip per amp under the chain chips, one
+   amp's cards at a time (on the board and a landscape tablet the amp chips sit beside the chain chips); On / Off and Knobs side
+   by side, for one amp too. */
+.amp-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.amp-pair > .card { margin: 0; }
+.amp-chiprow { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+html.rail .amp-chiprow { flex-direction: row; align-items: center; gap: 14px; }
+html.rail .amp-chiprow > .chips.scroll { margin: 0; padding: 2px 0; flex: 0 1 auto; min-width: 0; }
+html.rail .amp-chiprow > .amp-chips { border-left: 1px solid var(--line); padding-left: 14px; }
+
+/* ---- Trial E6 (UI sweep, 1 Jan 2027): the Order page on the board and a landscape tablet. The chain chips in the head line,
+   the effects in two columns read top to bottom (the first half on the left), rows a little lower on a short screen. */
+.forder-rows { display: contents; }
+html.rail .forder-rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 1), auto); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+html.rail .page-head.forder-head > .chips { margin: 0 0 0 auto; padding: 2px 0; flex: 0 1 auto; min-width: 0; }
+html.rail .page-head.forder-head .page-title { flex: 0 1 auto; }
+@media (max-height: 720px) { html.rail .forder-rows .forder-main, html.rail .forder-rows .forder-open { min-height: 46px; } html.rail .forder-rows .forder-main { padding-top: 3px; padding-bottom: 3px; } }
+/* ---- Trial M1 (UI sweep, 1 Jan 2027): a channel's Input page. IEM and Direct stand in the right-hand box under Mode
+   (their own two full-width rows are gone), so the page with the Scarlett's controls fits the board. ---- */
+.in-stereo .in-under { display: flex; flex-direction: column; gap: 8px; align-self: stretch; }
+@media (min-width: 760px) and (min-height: 521px) { .in-stereo .in-under { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); } }
+.in-stereo.in-side { justify-content: flex-start; }
+.in-stereo.in-side .in-under, .in-stereo.in-side > .param { margin: 0; padding: 0; border: 0; }
+.in-stereo .in-under .param, .in-stereo.in-side > .param { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 0; min-width: 0; }
+.in-stereo .in-under .param label, .in-stereo.in-side > .param label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); text-align: center; }
+.in-stereo .in-under select, .in-stereo.in-side > .param select { width: 100%; min-width: 0; max-width: 220px; }
+.in-stereo .in-under .hint { font-size: 11px; text-align: center; }
+@media (max-width: 520px) { .in-stereo.in-side { padding: 0; margin-top: -14px; border: 0; background: none; min-width: 0; flex: 1 1 100%; align-items: stretch; } }   /* an upright phone: an in-ear channel's IEM as the plain row it was */
+@media (min-width: 900px) and (max-height: 640px) { .in-gain .gk.gk-size-L .gk-dial { --d: 124px; } }   /* the board: the Gain dial a little smaller, so 48V to Auto fit under it */
+
+/* ---- Trial M2 (UI sweep, 1 Jan 2027): a mixer EQ's page. Row 1: title, Curve / Console / Program, RTA, Flat, Full.
+   Row 2: EQ on and the band chips. Row 3: Freq, Gain, Q and the Dyn knobs. The curve takes the rest of the screen. ---- */
+.screen-mixer .eq-top.eq-top-dyn { max-width: none; justify-content: center; flex-wrap: wrap; gap: 4px 14px; }
+.screen-mixer .eq-top-dyn .eq-dyn-band { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 4px 6px; padding-left: 10px; border-left: 1px solid var(--line); }
+.screen-mixer .eq-top-dyn .eq-dyn-band > .hint { flex: none; align-self: center; writing-mode: vertical-rl; transform: rotate(180deg); text-transform: uppercase; letter-spacing: .1em; font-size: 11px; }
+html.rail .screen-mixer .eq-head .eq-rta { flex-wrap: nowrap; gap: 6px; }
+html.rail .screen-mixer .eq-head .eq-rta .chips { flex-wrap: nowrap; gap: 4px; }
+html.rail .screen-mixer .pane-eq .pane-head { row-gap: 8px; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-head-up { display: contents; }
+html.rail .screen-mixer .pane-eq .pane-head > .pane-title { order: 0; }
+html.rail .screen-mixer .pane-eq .pane-head > .eq-kinds { order: 1; flex: 0 1 250px; margin: 0 auto 0 4px; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-rta { order: 2; margin-left: auto; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-acts { order: 3; gap: 6px; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-acts .btn { padding-left: 10px; padding-right: 10px; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-rta > .hint { font-size: 12px; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-rta .chip { padding: 6px 8px; min-height: 40px; font-size: 13px; }
+html.rail .screen-mixer .pane-eq .pane-head::after { content: ""; order: 4; flex: 1 0 100%; height: 0; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-head-up > label.inline { order: 5; }
+html.rail .screen-mixer .pane-eq .pane-head .eq-bands { order: 6; flex: 1 1 0; min-width: 0; justify-content: flex-start; }
+html.rail .screen-mixer .pane-eq .eq-box { height: clamp(220px, calc(100dvh - 366px), 400px); }
+
+/* ---- Trial M3 (UI sweep, 1 Jan 2027): a mixer block's on switch (and an effect slot's Type) up on the title's row; the block's
+   own head row (group word and switch) is gone. A channel's Input page has its From / Name / Colour / On row beside the title. ---- */
+.pane-m3 > .pane-head { flex-wrap: nowrap; align-items: center; }
+.pane-m3 > .pane-head > .pane-title { flex: none; margin: 0; }
+.pane-m3 .pane-up { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: 1 1 auto; min-width: 0; }
+.pane-m3 .pane-up .fx-after { margin: 0; flex: 0 1 240px; min-width: 0; }
+.pane-m3 .pane-up .fx-after .fx-type { flex-direction: row; align-items: center; gap: 8px; min-width: 0; width: 100%; font-size: 12px; }
+.pane-m3 .pane-up .fx-after .fx-type select { min-height: 40px; min-width: 0; flex: 1 1 auto; }
+.pane-m3 .block-head.moved-up { display: none; }
+.pane-m3 .blocks.solo .block-head.moved-up + .block-body { padding-top: 0; border-top: 0; }
+.pane-m3 > .pane-head > .ch-top-up { flex: 1 1 auto; min-width: 0; margin: 0; }
+@media (max-width: 520px) { .pane-m3 > .pane-head { flex-wrap: wrap; } .pane-m3 > .pane-head > .ch-top-up { flex-basis: 100%; } }
+
+/* ---- Trial M4 (UI sweep, 1 Jan 2027): the faders on a phone on its side. One top row: the bank tabs, Presets and More (Banks,
+   Mute in, Lim, Mixer off are in More's sheet); the rows a little lower, so the value box and MUTE are on the screen. ---- */
+.mix-more { display: none; }
+.mix-more.muted { box-shadow: inset 0 0 0 2px var(--bad, #e5484d); }
+.mix-more-list { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 10px; }
+.mix-more-list .btn { min-height: 48px; }
+.mix-more-list .btn.mute-in.on { background: var(--bad, #e5484d); border-color: var(--bad, #e5484d); color: #fff; }
+.mix-more-list .lim-tag { justify-self: center; }
+@media (orientation: landscape) and (max-height: 520px) {
+    .screen-mixer .mix-top, .screen-mixer .mix-top.stacked { flex-wrap: nowrap; gap: 6px; }
+    .screen-mixer .mix-top > .banks, .screen-mixer .mix-top.stacked > .banks { flex: 1 1 auto; flex-basis: auto; }
+    .screen-mixer .mix-top > .mix-bar-tools { margin-left: 0; }
+    .screen-mixer .mix-top .mix-banks, .screen-mixer .mix-top .mute-in, .screen-mixer .mix-top .lim-tag, .screen-mixer .mix-top .mix-off, .screen-mixer .mix-top .setups-now { display: none; }
+    .screen-mixer .mix-top .mix-more { display: inline-flex; align-items: center; }
+    .screen-mixer .mix-top .bank, .screen-mixer .mix-top .mix-presets, .screen-mixer .mix-top .mix-more { min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0; justify-content: center; }
+    .screen-mixer .mix-bar .chip { min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
+    .screen-mixer .mix-top > .banks { flex: 0 1 300px; }
+    .screen-mixer .mix-top > .mix-bar-up { flex: 1 1 0; min-width: 96px; overflow: hidden; }
+    .screen-mixer .mix-bar-up .sends { min-width: 0; } .screen-mixer .mix-bar-up .chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .screen-mixer .mix-bar-up .chip { flex: none; }
+    .screen-mixer.faders { padding-bottom: 8px; }
+    /* Tom, 1 Jan 2027, on keeping M4: the faders as long as before the one top row (the well 178 px), the page may scroll to them. */
+    .screen-mixer.faders .strips { min-height: 240px; height: max(342px, calc(100dvh - 114px)); flex: none; }
+    .screen-mixer.faders .mute { min-height: 36px; } .screen-mixer.faders .strip-open { min-height: 32px; }
+    .screen-mixer.faders .strip .fader-well { min-height: 0; flex: 1 1 0; padding-top: 8px; padding-bottom: 6px; }
+}
+
+/* ---- Trial M5 (UI sweep, 1 Jan 2027): the board's block list on the Mixer's pages: 40 px rows with the picture beside the word,
+   so all ten blocks of a channel show at once and the list never scrolls. Only the board's size of screen. ---- */
+@media (orientation: landscape) and (min-width: 900px) and (max-height: 640px) {
+    .screen-mixer .chain-page > .rail .rail-item { min-height: 40px; height: 40px; flex-direction: row; justify-content: flex-start; gap: 5px; padding: 2px 14px 2px 6px; margin-bottom: 6px; text-align: left; font-size: 10px; line-height: 1.1; }
+    .screen-mixer .chain-page > .rail .rail-item .ico, .screen-mixer .chain-page > .rail .rail-item > svg { width: 18px; height: 18px; flex: none; }
+    .screen-mixer .chain-page > .rail .rail-item:not(:last-child)::after { height: 7px; }
+    .screen-mixer .chain-page > .rail .rail-item .rail-led { top: 4px; right: 4px; }
+}
+/* ===== Trial R1 (UI sweep proposals, 1 Jan 2027): the Rec mix laid out as the Remaster window. The page head and the meter
+   bar stand still; the list of blocks and the block's page each scroll on their own, so the meters stay in view while a block
+   is worked on. Not on a phone on its side (too little height under the meters: it scrolls as a whole, as before). */
+@media (min-height: 500px) {
+    .screen-record.recmix { height: var(--main-h, 100%); min-height: 0; padding-bottom: 12px; overflow: hidden; }
+    .screen-record.recmix > * { flex: none; }
+    .screen-record.recmix > .chain-page { flex: 1 1 auto; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+    .screen-record.recmix > .chain-page > .rail { position: static; max-height: none; overflow-y: auto; min-height: 0; }
+    .screen-record.recmix > .chain-page > .pane { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+    /* Balance: every fader in one row that takes the pane's height (sideways when there are more than fit) */
+    .screen-record.recmix .rec-faders { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(50px, 1fr);
+        grid-template-rows: minmax(0, 1fr); gap: 0 6px; flex: 1 1 auto; min-height: 240px; overflow-x: auto; overflow-y: hidden; }
+    .screen-record.recmix .rec-faders > .rec-send { height: auto; min-width: 0; }
+    .screen-record.recmix .pane:has(> .rec-faders) { overflow-y: hidden; }
+    .screen-record.recmix .rec-faders .send-name { font-size: 11.5px; line-height: 1.1; min-height: 2.5em; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    /* Order: Standard beside the title */
+    .screen-record.recmix .pane:has(> .rec-order) { position: relative; }
+    .screen-record.recmix .pane > .rec-order + .fader-side { position: absolute; top: 6px; right: 12px; margin: 0; }
+    .screen-record.recmix .pane > .rec-order + .fader-side .btn { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
+}
+/* An upright phone: each strip wide enough for its name; the row goes sideways */
+@media (min-height: 500px) and (max-width: 520px) { .screen-record.recmix .rec-faders { grid-auto-columns: minmax(62px, 1fr); } }
+/* Pan and Order in two columns where the pane is wide enough (the board and the tablets) */
+@media (min-height: 500px) and (min-width: 700px) {
+    .screen-record.recmix .pan-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+    .screen-record.recmix .pan-row { grid-template-columns: minmax(60px, 96px) 1fr 52px auto; gap: 8px; padding: 3px 8px; }
+    .screen-record.recmix .rec-order { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 7), auto); gap: 4px 12px; margin-bottom: 0; }
+    .screen-record.recmix .rec-order-row { padding: 1px 8px; }
+    .screen-record.recmix .rec-order-row .btn { min-height: 40px; padding-top: 4px; padding-bottom: 4px; }
+}
+/* The Level knob a little smaller on a short screen (the board's), so the page fits under the meters */
+@media (min-height: 500px) and (max-height: 640px) { .screen-record.recmix .rec-master { gap: 6px; padding: 2px 0; } .screen-record.recmix .rec-master .mk-dial { --d: 150px; margin-top: 30px; margin-bottom: 4px; } }
+
+/* ===== Trial R2 (UI sweep proposals, 1 Jan 2027): the Rig screen as a front page of doors, like Record. The front: the start-up
+   check, Shut down and Gig mode in a row, the health list, and a door for every other card; each card on a page of its own. */
+.screen-rig.rig-front .rig-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; align-items: stretch; }
+.screen-rig.rig-front .rig-top > * { margin: 0; }
+.screen-rig.rig-front .rig-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; }
+.screen-rig.rig-front .rig-doors .choice { min-height: 52px; padding-top: 8px; padding-bottom: 8px; }
+.screen-rig.rig-front .gig-card .hint { margin: 4px 0 0; }
+html.rail .screen-rig.rig-front { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+html.rail .screen-rig.rig-front > .rig-top { grid-column: 1 / -1; grid-template-columns: 1fr 1fr 1.3fr; }
+html.rail .screen-rig.rig-front > .rig-doors { grid-column: 2; grid-row: span 2; }
+html.rail .screen-rig.rig-front > .rig-health { grid-column: 1; }
+/* A card's own page: one column, the card at its natural size */
+html.rail .screen-rig.rig-card { display: flex; flex-direction: column; max-width: 900px; }
+html.rail .screen-rig.rig-card { align-items: stretch; }
+/* Brightness on its own page, wide: the knobs and set-ups on the left, how each screen dims on the right */
+@media (min-width: 900px) {
+    .screen-rig.rig-card-dim > .card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 24px; align-items: center; }
+    .screen-rig.rig-card-dim > .card > h2, .screen-rig.rig-card-dim > .card > .note { grid-column: 1 / -1; } }
+
+/* ===== Trial R3 (UI sweep proposals, 1 Jan 2027): Tools one card at a time, picked on chips along the top; the Tuner card shorter
+   (Mute, Input, A =, Full screen and Guitars stay in monitors in one row where there is room, labels beside their boxes). */
+html.rail .screen-tools.tools-paged { display: flex; flex-direction: column; align-items: stretch; }
+.screen-tools.tools-paged > .card { margin: 0; }
+.screen-tools .tools-tabs .chip { min-width: 96px; }
+.screen-tools .tuner-card > .row.wrap { align-items: center; gap: 8px 14px; }
+.screen-tools .tuner-card .field { flex-direction: row; align-items: center; gap: 8px; }
+.screen-tools .tuner-card .field.grow { flex: 1 1 190px; }
+.screen-tools .tuner-card .field.grow select { flex: 1 1 auto; min-width: 0; }
+.screen-tools .tuner-card h3 { margin: 4px 0 6px; }
+.screen-tools .tuner-card .tuner-words { min-height: 0; }
+.screen-tools .tuner-card .field { white-space: nowrap; }
+.screen-tools.tools-paged > .card > .row.wrap > select { flex: 1 1 260px; width: auto; min-width: 0; }
+
+/* ===== Trial R4 (UI sweep proposals, 1 Jan 2027): the Remix window on an upright phone. The Speakers knob, OUT 1+2 and the meters
+   in a row over the faders, and every fader in one row that goes sideways (as the mixer's banks) and takes the height that is
+   left, in place of three faders a row and 900 px of scroll. Only an upright phone; every other size is as before. */
+@media (max-width: 640px) and (orientation: portrait) {
+    html.work-full .screen-record.remix { height: var(--main-h, 100%); min-height: 0; overflow: hidden; padding-bottom: 8px; }
+    html.work-full .screen-record.remix > * { flex: none; }
+    html.work-full .screen-record.remix > .remix-body { flex: 1 1 auto; min-height: 0; flex-direction: column; gap: 8px; }
+    .screen-record.remix .remix-side { order: -1; width: auto; flex: none; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 12px;
+        border-top: 0; border-bottom: 1px solid var(--line); padding: 0 0 6px; }
+    .screen-record.remix .remix-side > .btn { flex: none; }
+    .screen-record.remix .remix-side > .rec-meters { flex: 1 1 auto; min-width: 0; }
+    .screen-record.remix .remix-speakers { width: auto; flex: none; }
+    .screen-record.remix .remix-speakers .mk-dial { --d: 72px; margin: 26px 34px 20px; }
+    .screen-record.remix .remix-speakers .mk-mark { font-size: 9px; }
+    .screen-record.remix .remix-speakers .mk-val { min-width: 70px; font-size: 14px; padding: 2px 6px; }
+    html.work-full .screen-record.remix .remix-faders { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 64px;
+        grid-template-rows: minmax(0, 1fr); gap: 0 8px; flex: 1 1 auto; min-height: 220px; overflow-x: auto; overflow-y: hidden; align-content: stretch; }
+    html.work-full .screen-record.remix .remix-faders > .rec-send { height: auto; }
+}

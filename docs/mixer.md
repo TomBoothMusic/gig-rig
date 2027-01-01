@@ -167,6 +167,11 @@ low shelf, **six bells** (each with where, how much and how wide), a high shelf 
   but one, "Stereo channels").
 - **The tools (Presets, Banks, Mute in, the limiter's tag, Mixer off) sit beside the bank tabs**,
   so the row of send choices under them has the whole width and none is covered.
+  Since 1 Jan 2027, on a phone on its side, the tabs, the send choices and Presets share one row, Banks, Mute in, the limiter's
+  reading and Mixer off are under **More**, and the faders keep their length, so the page scrolls a little to reach MUTE.
+- **Laid out again on 1 Jan 2027:** a channel's Input page has IEM and Direct under Mode, a block's on switch is on its title
+  row, and on the board and a tablet on its side the EQ page has RTA on the title row and Dyn beside Freq, Gain and Q
+  ([remote.md](remote.md), "The layouts Tom kept").
 - **On the Outputs tab a fill that follows the main mix says "delay"** under its name (it is the
   delay speaker's output), one on its own sends says "aux", and one with no socket says so.
 
@@ -1589,7 +1594,7 @@ menu away. A solo night and a duo night want different pages, so there can be se
   their own levels and keep the main colour, as the masters do on the CQ.
 - **A bank changes no sound.** It only says which faders the page draws together. The same
   fader in a bank and in Inputs, FX or Outputs is one fader: move it in either place.
-- **Making one.** On the phone or tablet page (or the board's screen): Mixer, **Banks**,
+- **Making one.** On the phone or tablet page (or the board's screen): Mixer, **Banks** (on a phone on its side, under **More**),
   **New bank**. Type a name, then tap the faders in the order you want them from left to right
   (each shows its place as a number; tap again to take it out), then **Done**. **Edit** and
   **Remove** are on the same page, and **Edit bank** is above the faders of a bank.
@@ -1738,7 +1743,7 @@ break music plays, in place of muting every channel by hand.
   delay tail rings out.
 - **Your own mutes are not touched.** A channel you had muted is still muted afterwards, and one
   you had not is back exactly as it was.
-- **Where it is.** **Mute in** on the Mixer screen, in the row above the faders: it turns red
+- **Where it is.** **Mute in** on the Mixer screen, in the row above the faders (on a phone on its side, under **More**): it turns red
   while the inputs are muted. On the board, **hold ENC 2 (MON 1) for one second**; hold it again
   to bring the inputs back. The carry lock locks it like every other control.
 - **You cannot miss that it is on.** A red **INPUTS MUTED** chip sits in the top bar of every

@@ -655,6 +655,19 @@ GR.eqCurve = (key, block, o, rta) =>
     // Both keep their place when the screen is built again (the full EQ scrolls inside itself, not the page: Tom, 19 Dec 2026,
     // its column jumped back to the top at every news from the rig).
     const sideless = ! dynEls.length && ! rta;
+    // Trial M2 (UI sweep, 1 Jan 2027): in its page (not full screen) the RTA chips go up into the head row and the Dyn knobs onto
+    // the Freq / Gain / Q row, so the curve has the rest of the screen and the board needs no scroll. Full screen is as it was.
+    const dynEl = dynEls.length ? h ('div', { class: 'eq-band eq-dyn-band' }, h ('span', { class: 'hint', text: 'Dyn' }), ...dynEls, ...dynAll) : null;
+    const rtaEl = rta ? h ('div', { class: 'eq-rta' },
+        h ('span', { class: 'hint', text: 'RTA' }),
+        GR.chips ([{ id: 'off', label: 'Off' }, { id: 'before', label: liveWords[rta.where].before }, { id: 'after', label: liveWords[rta.where].after }], mode,
+            (m) => { GR.remember ('rta', m); asked = { key: '', at: 0 }; GR.render(); }),
+        mode !== 'off' ? h ('button', { class: 'chip' + (peakOn ? ' on' : ''), 'aria-pressed': peakOn ? 'true' : 'false',
+            onclick: () => { GR.remember ('rtaPeak', peakOn ? 'off' : 'on'); GR.render(); } }, 'Peak') : null,
+        ! GR.state.mixer.on ? h ('p', { class: 'hint', text: 'Mixer off: no signal.' }) : null) : null;
+    // Only the Mixer's pages, and only with the screens' buttons down the left (the board, a tablet on its side): the Record
+    // screen's EQ, phones and an upright tablet keep their layout.
+    const up = ! full && GR.ui.tab === 'mixer' && document.documentElement.classList.contains ('rail');
     return h ('div', { class: 'eq-wrap' + (full ? ' eq-full' : '') + (sideless ? ' sideless' : ''), 'data-eq': key, 'data-keep-scroll': 'eq-wrap ' + key },
         h ('div', { class: 'row between wrap eq-head' },
             full && o.name ? h ('b', { class: 'eq-title', text: o.name + ' EQ' }) : null,
@@ -662,23 +675,16 @@ GR.eqCurve = (key, block, o, rta) =>
             // The band buttons sit up here, between EQ on and Flat / Full (Tom, 14 Dec 2026: saves the board's screen a scroll).
             // Where they do not fit beside them (a phone, an upright tablet) they take a line of their own under them.
             h ('div', { class: 'chips eq-bands' }, chipEls),
+            up ? rtaEl : null,
             h ('span', { class: 'row eq-acts' },
                 h ('button', { class: 'btn', onclick: flat }, 'Flat'),
                 h ('button', { class: 'btn eq-pop' + (full ? ' on' : ''), 'aria-label': full ? 'Close the full screen EQ' : 'Show this EQ full screen', onclick: () => setFull (! full) }, full ? 'Close' : 'Full'))),
         // The picked band's Freq, Gain and Q knobs sit above the graph (Tom, 21 Dec 2026: the Freq / Gain / Q buttons that
         // were here overlapped the graph, and with knobs they are not needed: touch a knob and the Adjust knob has it). The
         // knobs are in reach without scrolling on the board's screen, and the band's EQ sits apart from its dynamics below.
-        h ('div', { class: 'eq-band eq-top' }, freqEl, gainEl, qEl),
+        h ('div', { class: 'eq-band eq-top' + (up ? ' eq-top-dyn' : '') }, freqEl, gainEl, qEl, up ? dynEl : null),
         box,
-        h ('div', { class: 'eq-side', 'data-keep-scroll': 'eq-side ' + key },
-            dynEls.length ? h ('div', { class: 'eq-band eq-dyn-band' }, h ('span', { class: 'hint', text: 'Dyn' }), ...dynEls, ...dynAll) : null,
-            rta ? h ('div', { class: 'eq-rta' },
-                h ('span', { class: 'hint', text: 'RTA' }),
-                GR.chips ([{ id: 'off', label: 'Off' }, { id: 'before', label: liveWords[rta.where].before }, { id: 'after', label: liveWords[rta.where].after }], mode,
-                    (m) => { GR.remember ('rta', m); asked = { key: '', at: 0 }; GR.render(); }),
-                mode !== 'off' ? h ('button', { class: 'chip' + (peakOn ? ' on' : ''), 'aria-pressed': peakOn ? 'true' : 'false',
-                    onclick: () => { GR.remember ('rtaPeak', peakOn ? 'off' : 'on'); GR.render(); } }, 'Peak') : null,
-                ! GR.state.mixer.on ? h ('p', { class: 'hint', text: 'Mixer off: no signal.' }) : null) : null));
+        up ? null : h ('div', { class: 'eq-side', 'data-keep-scroll': 'eq-side ' + key }, dynEl, rtaEl));
 };
 
 // Escape closes a full screen EQ, as Close does.
