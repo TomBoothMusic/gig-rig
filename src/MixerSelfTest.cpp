@@ -2806,6 +2806,22 @@ void runMixerSelfTest (const Check& check)
                                           && mixer.setup().fx[1].name == fx2;
             const bool kept = mixer.loadAct ("Six effects").isEmpty() && mixer.setup().fx[5].on && mixer.setup().fx[5].name == "Big hall"
                                 && std::abs (mixer.setup().channel[0].fxDb[5] + 9.0f) < 0.01f && mixer.setup().fx[1].name == fx2;
+            // A slot Tom removed (1 Jan 2027) is kept removed by the act that was saved with it, and an act that says nothing
+            // of it (every older one) has none removed. Removed never outlives the slot being on.
+            {
+                auto gone = mixer.setup().fx[2];
+                gone.on = false;
+                gone.removed = true;
+                mixer.setFx (2, gone);
+                const bool saved = mixer.saveAct ("Three effects").isEmpty();
+                const auto text = folder.getChildFile ("Acts").getChildFile ("Three effects.txt").loadFileAsString();
+                const bool plainActClears = mixer.loadAct ("Six effects").isEmpty() && ! mixer.setup().fx[2].removed;
+                const bool keptGone = mixer.loadAct ("Three effects").isEmpty() && mixer.setup().fx[2].removed && ! mixer.setup().fx[2].on;
+                folder.getChildFile ("Acts").getChildFile ("Three effects.txt").replaceWithText (text.replace ("on=0\r\nremoved=1", "on=1\r\nremoved=1").replace ("on=0\nremoved=1", "on=1\nremoved=1"));
+                const bool onWins = mixer.loadAct ("Three effects").isEmpty() && mixer.setup().fx[2].on && ! mixer.setup().fx[2].removed;
+                check (saved && text.contains ("removed=1") && ! file.contains ("removed=") && plainActClears && keptGone && onWins,
+                       "effect slots: an act saved with a slot removed keeps it removed, an act that says nothing of it has none removed, and a slot that is on is never a removed one");
+            }
             check (startOff && oldSwitchesOff && kept,
                    "effect slots: slots 5 to 8 start switched off with nothing sent to them, an act keeps one that is in use and every send to it, and an act saved before they existed switches them off again");
             mixer.loadAct ("Old act");

@@ -885,7 +885,8 @@ juce::var RemoteApi::mixerJson()
         auto* o = obj();
         o->setProperty ("name", e.name.isNotEmpty() ? e.name : "Effect " + juce::String (f + 1));
         o->setProperty ("on", e.on);
-        o->setProperty ("spare", f >= firstSpareFx);     // slots 5 to 8 (28 Dec 2026): the screens leave one out until it is switched on (+ FX)
+        // Slots 5 to 8 (28 Dec 2026), and any slot Tom removed (1 Jan 2027): the screens leave one out until + FX switches it on.
+        o->setProperty ("spare", f >= firstSpareFx || e.removed);
         o->setProperty ("ret", tidy (e.returnDb));
         o->setProperty ("mon", floats (e.monDb.data(), numMixMonitors));
         o->setProperty ("fill", floats (e.fillDb.data(), numMixFills));
@@ -4497,7 +4498,44 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
         auto e = now.fx[(size_t) i];
 
         if (key == "ret")               e.returnDb = db (mixOffDb, 10.0f);
-        else if (key == "on")           e.on = (bool) value;
+        else if (key == "on")           { e.on = (bool) value; if (e.on) e.removed = false; }
+        else if (key == "remove")
+        {
+            // Remove the slot (Tom, 1 Jan 2027): it goes back to how a slot starts, switched off, with nothing sent to it from
+            // any channel, and leaves every screen until + FX adds it again. Its level into the main mix is the venue's and stays.
+            // A song's own lines for it are left in the song's file: they do nothing while the slot is off.
+            const float level = e.returnDb;
+            e = defaultMixerSetup().fx[(size_t) i];
+            e.returnDb = level;
+            e.on = false;
+            e.removed = true;
+
+            for (int ch = 0; ch < numMixChannels; ++ch)
+                if (now.channel[(size_t) ch].fxDb[(size_t) i] > mixOffDb)
+                {
+                    auto strip = now.channel[(size_t) ch];
+                    strip.fxDb[(size_t) i] = mixOffDb;
+                    mixer.setChannel (ch, strip);
+                }
+
+            mixer.clearSongFx (i);
+            answer = "FX " + juce::String (i + 1) + " removed. Save the act to keep it that way.";
+        }
+        else if (key == "reset")
+        {
+            // Back to how a fresh slot starts (Tom, 1 Jan 2027: start each effect from scratch, then name it once it sounds right):
+            // its name, colour, which effect it holds with every setting, and a flat EQ in front. Whether it is on, where it is
+            // sent (main, monitors, fills, the recording mix) and every channel's send to it stay as they are.
+            const auto was = e;
+            e = defaultMixerSetup().fx[(size_t) i];
+            e.on = was.on;
+            e.removed = was.removed && ! was.on;
+            e.returnDb = was.returnDb;
+            e.monDb = was.monDb;
+            e.fillDb = was.fillDb;
+            e.recDb = was.recDb;
+            answer = "FX " + juce::String (i + 1) + " is as a fresh slot starts. Save the act to keep it that way.";
+        }
         else if (key == "mon0")         e.monDb[0] = db (mixOffDb, 10.0f);
         else if (key == "mon1")         e.monDb[1] = db (mixOffDb, 10.0f);
         else if (key.startsWith ("fill") && key.length() == 5 && key[4] >= '0' && key[4] < '0' + numMixFills)
@@ -4806,7 +4844,8 @@ juce::String RemoteApi::doMixer (const juce::String& op, const juce::var& c, juc
 
     if (op == "mix.keepFx")
     {
-        answer = book.keepMixerEffect ((int) c.getProperty ("f", -1), false);
+        // "default": true writes it into Default sounds, for every song with none of its own in that slot (the page's Save as default, 1 Jan 2027).
+        answer = book.keepMixerEffect ((int) c.getProperty ("f", -1), (bool) c.getProperty ("default", false));
         return {};
     }
 

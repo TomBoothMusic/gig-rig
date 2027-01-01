@@ -284,6 +284,10 @@ that In-ears output off it (`settledRigSocket`). Locked only: **on the rig's soc
 `remote/screens.js`, state `spare`), **an off slot changes no sample whatever is sent to it, and an act saved before them switches them off again with
 nothing sent** (checks). Slots 1 to 4 keep their numbers; `[fx 5]` to `[fx 8]` and `fx5=` to `fx8=` are only added. **On an upright phone the FX bank
 is one tab that turns its page (FX 1/2): never add a tab or a row there** (Tom: tabs squashed too small to press, faders kept long).
+**A slot's pages** (Tom, 1 Jan 2027; `docs/mixer.md`, "A slot's pages"; **not seen by Tom until he says so**): Setup (Name, Colour, On / Off, Save to song,
+Save as default, **Reset** (`mix.fx` key `reset`: name, colour, effect and EQ to a fresh slot's; on, levels and sends stay), **Remove FX**), Feeds (every channel's send to it: the channels' own sends, `mix.ch` key `fxN`), EQ, the effect, Sends. `mix.fx` key `remove`:
+the slot back to how one starts, off, every send to it gone, `MixFxSetup::removed` (act key `removed=` in `[fx N]`, written only when set, never rename; **a
+slot that is on is never removed**; state `spare` is true for it, so the page's `hiddenFx` needs nothing more). Its level into the main mix is the venue's and stays.
 **The effect slots** (Tom, 28 Dec 2026; `docs/mixer.md`, "The effect slots"; **not seen by Tom until he says so**): the mixer effects belong to no job.
 A fresh rig names them FX 1 to FX 4 with a flat EQ in front; `MixFxSetup::name` and `colour` are Tom's own (the act's: `[fx N]` keys `name=`, `colour=`, never
 rename; orders `mix.name` with `f`, `mix.fx` key `colour`; **looks only, a check**). **What a slot may hold is every effect whose line in

@@ -2163,6 +2163,12 @@ html.rail .dim-chip { font-size: 15px; padding: 6px 12px; }
 /* A mixer effect slot's Type drop-down, its Name and Colour (28 Dec 2026): one row under the effect's face */
 .fx-after .fx-type { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); margin: 0; min-width: 150px; }
 .fx-after .fx-type select { min-height: 48px; font-size: 16px; }
+/* A whole effect slot's On / Off in its page's head, and the note under the head while it is off (1 Jan 2027). */
+.fx-off-note { margin: 6px 0 0; }
+.fx-setup-save { gap: 10px; flex-wrap: wrap; margin-top: 18px; } .fx-setup-save .btn { min-height: 44px; }
+.send.feed-off .send-name { opacity: .55; }
+.fx-setup-end { justify-content: flex-end; gap: 10px; margin-top: 28px; } .fx-setup-end .btn { min-height: 44px; } .fx-setup-end .btn.fx-remove { min-height: 44px; }
+.strip.fxret.dim .strip-name { opacity: 1; } .strip.fxret.dim .strip-name small { color: #b3261e; font-weight: 700; }
 
 /* An upright tablet, and a phone on its side (a face of 400 to 740 points) */
 @container (max-width: 740px) {

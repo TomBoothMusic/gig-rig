@@ -280,7 +280,13 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Type** (a mixer effect slot's page), with **Reverbs** and **Delays** | The drop-down that picks which reverb or delay the slot holds (28 Dec 2026; it was a row of buttons: Plate, Room, Spring, Digital, Tape, Analog, Hall, Studio). The names in it are the effects' own, without the word reverb or delay. |
 | **+ FX** (Mixer, FX bank) | Add an effect slot: switches the next spare slot (FX 5 to FX 8) on and opens its page. Spare slots that are off are on no screen. |
 | **FX 1/2**, **FX 2/2** (the FX tab on an upright phone) | More than five faders to show: tap the lit tab again to turn the page. |
-| **FX 1** to **FX 8** | The mixer's effect slots as a fresh rig names them (FX 5 to FX 8 are spare: off and hidden until **+ FX**). **Name** and **Colour** under a slot's effect rename and colour it; both are saved with the act. |
+| **FX 1** to **FX 8** | The mixer's effect slots as a fresh rig names them (FX 5 to FX 8 are spare: off and hidden until **+ FX**). **Name** and **Colour** on a slot's Setup page rename and colour it; both are saved with the act. |
+| **Setup** (first page of an effect slot) | The slot's basics, as a channel's Input page: Name, Colour, On / Off, Save to song, Save as default, Remove FX. |
+| **Feeds** (an effect slot) | Every channel's send to this effect, one fader each. The same sends as on each channel's Sends page. |
+| **Reset** (an effect slot's Setup page) | Name, colour, effect and EQ back to a fresh slot's. Levels and sends stay. |
+| **+ IEM** (after a monitor's name on an effect's Sends page) | That send also feeds the same person's in-ears. |
+| **Remove FX** | Clears the slot, switches it off, takes away every send to it and takes it off the screens. **+ FX** brings a fresh one back. |
+| **OFF** (under a name on the FX faders) | That effect slot is switched off. |
 | **Harmony**, **Voice 2**, **Level 2** | The vocal harmony's first voice, its second voice and the second voice's level. |
 | **Reverberation Time**, **Input Filter**, **Equalizer**, **Blend**, **Pre Delay** | The plate's boxes: decay (the gauge with the red line, dragged up and down), the HPF, tone, and the pre-delay and mix. Its meter is only lit: the plate has no reading for it. |
 | **Treble** (the booster) | Its Bright setting, as a white booster pedal prints it. **Gain** is the boost. |

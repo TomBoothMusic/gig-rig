@@ -715,6 +715,49 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                        "remote: the state marks effect slots 5 to 8 as spare (off on a fresh rig, so the page leaves them out until + FX), and a spare slot is switched on, sent to and named like the first four");
             }
 
+            // Removing a slot (Tom, 1 Jan 2027: "couldn't find a way to delete them"): any of the eight, FX 2 here. It is switched
+            // off, goes back to how a slot starts (its level into the main mix stays: that is the venue's), every channel's send
+            // to it is taken away, the state marks it spare so the screens leave it out, and + FX (key on) brings it back as an
+            // ordinary slot. No other slot and no other send moves.
+            {
+                auto mine = before.fx[1];
+                mine.name = "Slap";
+                mine.on = true;
+                mine.returnDb = -3.0f;
+                mine.monDb[0] = -8.0f;
+                mixer.setFx (1, mine);
+                auto sender = before.channel[2];
+                sender.fxDb[1] = -6.0f;
+                sender.fxDb[0] = -4.0f;
+                mixer.setChannel (2, sender);
+                const auto others = mixer.setup();
+                const bool removed = fine (cmd ("{\"op\":\"mix.fx\",\"f\":1,\"key\":\"remove\",\"value\":true}"));
+                const auto& now = mixer.setup();
+                const auto plain = defaultMixerSetup().fx[1];
+                bool gone = removed && ! now.fx[1].on && now.fx[1].removed && now.fx[1].name == plain.name && now.fx[1].monDb[0] <= mixOffDb
+                              && std::abs (now.fx[1].returnDb + 3.0f) < 0.01f && now.fx[1].effect.toText() == plain.effect.toText()
+                              && (bool) api.state()["mixer"]["fx"][1]["spare"] && ! (bool) api.state()["mixer"]["fx"][0]["spare"];
+                for (int c = 0; c < numMixChannels; ++c)
+                    gone = gone && now.channel[(size_t) c].fxDb[1] <= mixOffDb;
+                const bool restUntouched = std::abs (now.channel[2].fxDb[0] + 4.0f) < 0.01f && now.fx[0].name == others.fx[0].name && now.fx[0].on == others.fx[0].on
+                                             && now.fx[2].name == others.fx[2].name && now.fx[2].on == others.fx[2].on;
+                // Reset (the same day): the slot's name, effect and EQ go back to how a fresh slot starts; whether it is on, where
+                // it is sent and every channel's send to it stay.
+                mixer.setFx (0, [&] { auto x = before.fx[0]; x.name = "Vocal plate"; x.on = true; x.returnDb = -5.0f; x.monDb[1] = -7.0f; x.effect.slots[0].type = "hall"; return x; }());
+                const bool wasReset = fine (cmd ("{\"op\":\"mix.fx\",\"f\":0,\"key\":\"reset\",\"value\":true}"))
+                                        && mixer.setup().fx[0].name == defaultMixerSetup().fx[0].name && mixer.setup().fx[0].effect.toText() == defaultMixerSetup().fx[0].effect.toText()
+                                        && mixer.setup().fx[0].eq.toText() == defaultMixerSetup().fx[0].eq.toText()
+                                        && mixer.setup().fx[0].on && ! mixer.setup().fx[0].removed && std::abs (mixer.setup().fx[0].returnDb + 5.0f) < 0.01f
+                                        && std::abs (mixer.setup().fx[0].monDb[1] + 7.0f) < 0.01f && std::abs (mixer.setup().channel[2].fxDb[0] + 4.0f) < 0.01f;
+                mixer.setFx (0, before.fx[0]);
+                const bool back = fine (cmd ("{\"op\":\"mix.fx\",\"f\":1,\"key\":\"on\",\"value\":true}")) && mixer.setup().fx[1].on && ! mixer.setup().fx[1].removed
+                                    && ! (bool) api.state()["mixer"]["fx"][1]["spare"];
+                mixer.setFx (1, before.fx[1]);
+                mixer.setChannel (2, before.channel[2]);
+                check (gone && restUntouched && wasReset && back && screens.contains ("fxRemoveButton") && screens.contains ("fxSetupPage") && screens.contains ("fxFeedsPage") && screens.contains ("'Save as default'") && screens.contains ("fx-off-note"),
+                       "remote: removing an effect slot switches it off, clears it and every channel's send to it and takes it off the screens, nothing else moves, and + FX brings it back; Reset puts a slot's name, effect and EQ back to a fresh slot's and leaves its levels and every send; the slot's first page, Setup, has its name, colour, On / Off, both saves and Remove, its Feeds page has every channel's send, and every page of the slot says so while it is off");
+            }
+
             // Tom's front, middle, back and room reverbs (28 Dec 2026): a slot set up as one becomes the classic reverb with E/L on
             // and that one's settings, the EQ in front gets its HPF and LPF, an "FX N" name becomes the role's; its sends, return and
             // on switch stay as they were. A name of Tom's own is kept, and a word that is no role is refused.

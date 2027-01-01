@@ -1245,27 +1245,82 @@ const fxNameButtons = (f, e) => [
         (name) => GR.send ({ op: 'mix.name', f, name })) }, h ('small', { text: 'Name' }), h ('b', { text: e.name })),
     swatchButton (e, colourOfName (e.name), fxColour (e), (id) => GR.send ({ op: 'mix.fx', f, key: 'colour', value: id }, true)) ];
 
+/** Remove an effect slot (Tom, 1 Jan 2027: "couldn't find a way to delete them"): the slot is switched off, every channel's send
+ *  to it is taken away, it goes back to how a slot starts and it leaves every screen until + FX adds it again. The rig asks first,
+ *  and says how many channels send to it. */
+function fxRemoveButton (f, e)
+{
+    const m = GR.state.mixer;
+    const sending = m.channels.filter ((ch) => ch.fx[f] > m.offDb).length;
+    const text = 'Remove ' + e.name + '? The slot is switched off and cleared, and '
+        + (sending ? (sending === 1 ? 'the 1 channel that sends to it stops' : 'the ' + sending + ' channels that send to it stop') + ' sending.' : 'no channel sends to it now.')
+        + ' + FX brings a fresh slot back. Save the act to keep it that way.';
+    return h ('button', { class: 'btn danger-ghost fx-remove', 'aria-label': 'Remove ' + e.name, onclick: () => GR.ask (text, 'Remove', () =>
+        GR.send ({ op: 'mix.fx', f, key: 'remove', value: true }, true).then (() => { GR.ui.mixPage = null; GR.render(); }), { danger: true }) }, 'Remove FX');
+}
+
+/** An effect slot's first page, Setup (Tom, 1 Jan 2027: "it needs its own input page ... a little bit more cohesive with the channel
+ *  faders"): the slot's own basics before its EQ and the effect itself, laid out as a channel's Input page is: Name, Colour and
+ *  On / Off on the top line, Remove at the bottom. Tom is still deciding what else belongs here, so the page is a plain column
+ *  that takes more rows. A slot drawn grey on the faders looked no different inside until this page and the note under the head. */
+function fxSetupPage (f, e)
+{
+    return [
+        h ('div', { class: 'row between ch-top fx-setup' },
+            fxNameButtons (f, e),
+            h ('label', { class: 'inline fx-power' }, e.on ? 'On' : 'Off', GR.toggle (e.on, (on) => { e.on = on; GR.send ({ op: 'mix.fx', f, key: 'on', value: on }); GR.render(); }, e.name + ' on or off'))),
+        // Save to song and Save as default, together (Tom, 1 Jan 2027): which reverb or delay the slot holds and every setting
+        // of it, into the loaded song's file or into Default sounds, which every song without a line of its own uses.
+        h ('div', { class: 'row fx-setup-save' },
+            h ('button', { class: 'btn', onclick: () => GR.ask ('Save this effect and its settings to the loaded song? The act is not changed.', 'Save', () => GR.send ({ op: 'mix.keepFx', f })) }, 'Save to song'),
+            h ('button', { class: 'btn', onclick: () => GR.ask ('Save this effect and its settings as the default? Every song with no effect of its own in this slot then uses it. The act is not changed.', 'Save',
+                () => GR.send ({ op: 'mix.keepFx', f, default: true })) }, 'Save as default')),
+        h ('div', { class: 'row fx-setup-end' },
+            h ('button', { class: 'btn fx-reset', onclick: () => GR.ask ('Reset ' + e.name + '? Its name, colour, effect and EQ go back to how a fresh slot starts. Its levels and every channel\'s send to it stay. Save the act to keep it that way.',
+                'Reset', () => GR.send ({ op: 'mix.fx', f, key: 'reset', value: true }, true).then (() => GR.render()), { danger: true }) }, 'Reset'),
+            fxRemoveButton (f, e)) ];
+}
+
+/** An effect slot's Feeds page (Tom, 1 Jan 2027: "it would be really useful to have that all in one place ... mixing in the effect
+ *  on an already somewhat balanced audio mix, rather than having to mix the effect at channel level each time"): every channel's
+ *  send to this effect, one fader each, so a feed is brought in or balanced from the effect's side. They are the very sends on each
+ *  channel's own Sends page (mix.ch key fxN). Every channel the faders page draws is here, off or on, and a fader fully down is
+ *  no send. In-ear channels are left out: they never feed a mixer effect. */
+function fxFeedsPage (f, e)
+{
+    const m = GR.state.mixer;
+    const feeds = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => shownChannel (x.ch) && ! x.ch.iem);
+    const inUse = feeds.filter ((x) => x.ch.fx[f] > m.offDb).length;
+    return [
+        h ('div', { class: 'row between' },
+            h ('span', { class: 'hint', text: inUse ? inUse + ' of ' + feeds.length + ' sending' : 'No channel sends here yet' })),
+        h ('div', { class: 'send-faders fx-feeds' },
+            feeds.map ((x) => sendFader (x.ch.name + (x.ch.fxSong[f] ? ' (song)' : ''), 'v-fx' + (x.ch.on ? '' : ' feed-off'), x.ch.fx[f],
+                (v) => { x.ch.fx[f] = v; GR.sendValue ('ch' + x.c + 'fx' + f, { op: 'mix.ch', c: x.c, key: 'fx' + f, value: v }); }))) ];
+}
+
 function fxItems (f)
 {
     const m = GR.state.mixer, e = m.fx[f];
     const set = (key, value) => GR.sendValue ('fx' + f + key, { op: 'mix.fx', f, key, value });
 
-    return e.eq.map ((b, i) => blockItem ('mfxeq' + f + '.' + i, b, {
+    return [{ ico: 'input', label: 'Setup', build: () => fxSetupPage (f, e) },
+            { ico: 'level', label: 'Feeds', build: () => fxFeedsPage (f, e) }].concat (e.eq.map ((b, i) => blockItem ('mfxeq' + f + '.' + i, b, {
         dyn: { where: 'fx', i: f },
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'fxeq', i: f, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('mfxeqp' + f + '.' + i + id, { op: 'mix.param', where: 'fxeq', i: f, slot: i, id, value }),
-    })).concat (e.effect.map ((b, i) => blockItem ('mfx' + f + '.' + i, b, {
+    }))).concat (e.effect.map ((b, i) => blockItem ('mfx' + f + '.' + i, b, {
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'fx', i: f, slot: i, id: 'on', value: on }, true),
         setParam: (id, value) => GR.sendValue ('mfxp' + f + '.' + i + id, { op: 'mix.param', where: 'fx', i: f, slot: i, id, value }),
-    }, () => h ('div', { class: 'fx-after' }, fxTypePick (f, e), fxNameButtons (f, e),
-        h ('button', { class: 'btn', onclick: () => GR.ask ('Save this effect and its settings to the loaded song? The act is not changed.', 'Save', () => GR.send ({ op: 'mix.keepFx', f })) }, 'Save to song')))), [
+    }, () => h ('div', { class: 'fx-after' }, fxTypePick (f, e)))), [
         { ico: 'sends', label: 'Sends', build: () => [
             h ('div', { class: 'row between' },
                 h ('span', { class: 'hint', text: e.song ? 'Song settings' : 'Act settings' }),
                 h ('label', { class: 'inline' }, e.on ? 'On' : 'Off', GR.toggle (e.on, (on) => { e.on = on; GR.send ({ op: 'mix.fx', f, key: 'on', value: on }); GR.render(); }))),
             h ('div', { class: 'send-faders' },
                 sendFader ('Main', 'v-main', e.ret, (v) => { e.ret = v; set ('ret', v); }),
-                monitorsOf (m).map ((o, i) => sendFader (o.name, 'v-mon', e.mon[i], (v) => { e.mon[i] = v; set ('mon' + i, v); })),
+                // A monitor's send is also its in-ears' (an In-ears output takes its monitor's sends), so the fader says so while they are live (Tom, 1 Jan 2027).
+                monitorsOf (m).map ((o, i) => sendFader (o.name + (m.outputs.some ((x) => x.ears === i + 1 && x.connected) ? ' + IEM' : ''), 'v-mon', e.mon[i], (v) => { e.mon[i] = v; set ('mon' + i, v); })),
                 ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', fillSend (e, x.i), (v) => { e.fill[x.i] = v; set ('fill' + x.i, v); }))) ] },
     ]);
 }
@@ -1423,8 +1478,10 @@ function mixPage (root, page)
     root.append (
         pageHead (() => { GR.ui.mixPage = null; GR.render(); }, 'Faders', list[i].name + (kind === 'out' ? ' output' : ''),
             (kind === 'ch' ? 'Ch ' : kind === 'fx' ? 'FX ' : 'Out ') + (kind === 'fx' ? (fxAt.indexOf (i) + 1) + '/' + fxAt.length : (i + 1) + '/' + list.length) + (kind === 'ch' && ! isStandardOrder (list[i]) ? ' · ⇅' : ''),
-            [kind === 'ch' ? h ('button', { class: 'btn', 'aria-label': 'Order of this channel\'s processing', onclick: () => { GR.ui.mixPage = { kind, i, order: true }; GR.ui.mixMoving = null; GR.render(); } }, 'Order') : null]
+            [kind === 'ch' ? h ('button', { class: 'btn', 'aria-label': 'Order of this channel\'s processing', onclick: () => { GR.ui.mixPage = { kind, i, order: true }; GR.ui.mixMoving = null; GR.render(); } }, 'Order')
+                : null]
                 .concat (kind === 'fx' ? fxSteps : stepButtons (i, list.length, (to) => { GR.ui.mixPage = { kind, i: to }; GR.render(); }, what))),
+        kind === 'fx' && ! list[i].on ? h ('p', { class: 'note warn fx-off-note', text: 'This effect is switched off, so nothing is heard from it. Switch it on on its Setup page.' }) : null,
         chainPage (items, picked, (n) => { GR.ui.mixRail[kind] = n; GR.ui.mixRailName[kind] = items[n].label; GR.render(); }));
 }
 
@@ -1839,7 +1896,7 @@ GR.screens.mixer = (root) =>
         {
             const toMon = kind === 'mon', toFill = kind === 'fill', key = toMon ? 'mon' + n : toFill ? 'fill' + n : 'ret';
             strips.push (strip ({
-                key: 'fx' + f, name: e.name, cls: 'fxret', colour: fxColour (e), db: toMon ? e.mon[n] : toFill ? fillSend (e, n) : e.ret, dim: ! e.on, sub: e.on ? '' : 'off',
+                key: 'fx' + f, name: e.name, cls: 'fxret', colour: fxColour (e), db: toMon ? e.mon[n] : toFill ? fillSend (e, n) : e.ret, dim: ! e.on, sub: e.on ? '' : 'OFF',
                 change: (v) => { if (toMon) e.mon[n] = v; else if (toFill) { fillSend (e, n); e.fill[n] = v; } else e.ret = v; GR.sendValue ('fx' + f + key, { op: 'mix.fx', f, key, value: v }); },
                 open: () => { GR.ui.mixPage = { kind: 'fx', i: f }; GR.render(); },
                 meter: (el) => { meters.fx[f] = el; },
