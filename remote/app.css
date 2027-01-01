@@ -4034,3 +4034,16 @@ html.rail .fx-foot > .bnavs { flex: 1 1 auto; min-width: 0; grid-template-column
 html.rail .fx-foot .bnav { min-height: 64px; padding: 4px 22px 4px 10px; }
 html.rail .fx-foot .bnav .bnav-go { right: 6px; }
 html.rail .fx-foot .bnav small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+
+/* ---- Trial E3 (UI sweep, 1 Jan 2027): the Stomp page on the board. The drum module in two rows, DRUM + DYN over EQ + OUT (it
+   wrapped into three rows there), the Level fader a little shorter: the whole module fits. Only on a short landscape screen: a
+   landscape tablet already had the room for its two rows. */
+@media (max-height: 720px) {
+    html.rail .sd-body { display: grid; grid-template-columns: max-content max-content; grid-template-areas: "drum dyn" "eq out"; gap: 8px 18px; justify-content: start; }
+    html.rail .sd-body > .sd-group:nth-child(1) { grid-area: drum; }
+    html.rail .sd-body > .sd-group:nth-child(2) { grid-area: eq; border-left: 0; padding-left: 4px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 6px; }
+    html.rail .sd-body > .sd-group:nth-child(3) { grid-area: dyn; }
+    html.rail .sd-body > .sd-group:nth-child(4) { grid-area: out; border-top: 1px solid rgba(255,255,255,.1); padding-top: 6px; }
+    html.rail .sd-outrow { height: 160px; }
+    html.rail .sd-face { padding-top: 8px; padding-bottom: 8px; }
+}
