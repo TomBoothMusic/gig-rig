@@ -3776,3 +3776,56 @@ main { overscroll-behavior: none; }
    core.js) and scrolls on its own when it is longer. The Rec mix, the Remaster window and the mixer's channel and output pages. */
 .chain-page > .rail { top: 8px; max-height: calc(var(--main-h, 100vh) - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 2px; }
 .chain-page > .rail::-webkit-scrollbar { display: none; }
+
+/* ---------------------------------------------------------------- the shell (UI sweep, 1 Jan 2027) */
+/* The toast sits above the player bar while the bar shows (--bar-h is set by drawPlayerBar in core.js), never over its buttons. */
+html.has-bar .toast { bottom: calc(76px + var(--bar-h, 0px) + env(safe-area-inset-bottom, 0px)); }
+html.rail.has-bar .toast, html.work-full.has-bar .toast, html.book-full.has-bar .toast { bottom: calc(14px + var(--bar-h, 0px)); }
+/* A phone upright: the ten tabs share the width by their words, so no name is cut (Switches is the longest). */
+@media (max-width: 520px) {
+    .tab { flex: 1 1 0; min-width: min-content; letter-spacing: -0.01em; }
+    .tab > span:last-child { text-overflow: clip; }
+    /* A warning chip in the top bar: the tempo and the beat make room for it, so the chips keep to one line and the page does not jump
+       down under a finger (DROPOUT and DSP come and go by themselves). The song's name may shrink further, with its ellipsis. */
+    .top:has(.warn-chip:not([hidden])) .tempo, .top:has(.warn-chip:not([hidden])) .beat { display: none; }
+    .top:has(.warn-chip:not([hidden])) .top-left { flex-basis: 70px; }
+}
+/* Chrome on its side (240 high): the ten tabs share the height, so the page can not be dragged. */
+@media (orientation: landscape) and (max-height: 260px) {
+    html:not(.rail) .tabs { min-height: 0; overflow: hidden; }
+    html:not(.rail) .tab { flex: 1 1 0; min-height: 0; padding-top: 0; padding-bottom: 0; }
+}
+/* The Switches and Build pages on the board's screen (a short rail screen): the cards and their big buttons a little tighter, so a
+   switch's page and Build's Song page fit with no scroll where they can. The landscape tablet is untouched. */
+@media (max-height: 640px) {
+    html.rail .screen-switches.bpage .card, html.rail .screen-build.bpage .card { padding: 8px 12px; gap: 6px; }
+    html.rail .screen-switches.bpage .pick, html.rail .screen-build.bpage .pick { min-height: 52px; }
+    html.rail .screen-switches.bpage .picks.jobs .pick { min-height: 48px; }
+    html.rail .screen-switches .card.also-none { flex-direction: row; align-items: center; gap: 12px; }
+    html.rail .screen-switches .card.also-none > .hint { flex: 1 1 auto; margin: 0; }
+    html.rail .screen-switches .card.also-none > .btn { flex: 0 0 auto; min-width: 120px; }
+}
+/* The caption under a board-look switch on a phone: at the smallest switches "Hold + D/E: song" was cut by 2 px; it may run 24 px past
+   the switch (the next switch's caption is short, and the columns are wider than the switches). Board and tablets: as before. */
+#main .bl-cap { max-width: max(calc(var(--scr) * 1.2), calc(var(--scr) + 24px)); }
+#main .bl-cap > .pad-fx { display: block; white-space: nowrap; overflow-wrap: normal; text-overflow: ellipsis; }
+/* Build's Link, "Which switch?" and "SWn: also" sheets on a short screen (the board, a phone on its side): big buttons 50 high, so
+   the Link sheet fits the board's screen with no scroll inside it. */
+@media (max-height: 640px) { .sheet.bsheet .pick { min-height: 50px; } .sheet.bsheet .picks { gap: 6px; } .sheet.bsheet .sheet-body { gap: 6px; } }
+/* Songs: the Search row stays at the top while the list scrolls under it (it went with the first flick). */
+.screen-songs > .row:has(> input[type=search]) { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 6px 0; margin: -6px 0; }
+/* The songbook on a tablet or a phone on its side: the Scroll button holds its width when the scroll starts ("0:02 / 3:35"), the Key
+   button never shrinks to one letter, so the bar stands still between songs; the list's rows and buttons are finger-sized (38+). */
+@media (min-width: 700px) {
+    .bk-scroll { min-width: 108px; }
+    .bk-key { min-width: 84px; }
+    .bk-row { padding-top: 11px; padding-bottom: 11px; }
+    .bk-which, .bk-search, .bk-listfoot .btn { min-height: 38px; }
+}
+/* Small buttons on a phone, on the Looper, Switches and Build screens (Feet, Clear all loops), and the setlists' Edit: finger-sized. */
+@media (max-width: 520px), (orientation: landscape) and (max-height: 520px) {
+    .screen-looper .btn.tiny, .screen-switches .btn.tiny, .screen-build .btn.tiny { min-height: 36px; }
+}
+.bk-setrow > .btn.tiny { min-height: 38px; min-width: 52px; }
+/* Looper: every track's state word at one height, whether its inputs take one line or two. */
+.tk-top { min-height: 32px; }

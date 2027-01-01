@@ -348,7 +348,7 @@ GR.renderSheets = () =>
         const body = h ('div', { class: 'sheet-body' }, sheet.build (close));
 
         host.append (h ('div', { class: 'sheet-back', onclick: (ev) => { if (ev.target === ev.currentTarget) close(); } },
-            h ('div', { class: 'sheet' + (sheet.small ? ' small' : ''), role: 'dialog', 'aria-label': sheet.title },
+            h ('div', { class: 'sheet' + (sheet.small ? ' small' : '') + (sheet.cls ? ' ' + sheet.cls : ''), role: 'dialog', 'aria-label': sheet.title },
                 h ('div', { class: 'sheet-head' },
                     h ('h2', { text: sheet.title }),
                     h ('button', { class: 'btn ghost', onclick: close, 'aria-label': 'Close' }, 'Close')),
@@ -1100,6 +1100,7 @@ function startCheckAtPowerOn (l)
     subPages.forEach ((k) => { GR.ui[k] = null; });
     GR.ui.rigPage = { kind: 'start' };
     GR.ui.tab = 'rig';
+    GR.toTop();
     if (GR.state) GR.render (true);
 }
 GR.startCheckAtPowerOn = startCheckAtPowerOn;
@@ -1139,6 +1140,7 @@ function openEffectOnHold (l)
     GR.ui.fxChain = o.c;
     GR.ui.fxPage = o.i >= 0 ? { c: o.c, i: o.i } : null;
     GR.ui.tab = 'effects';
+    GR.toTop();
     GR.render (true);
 }
 GR.openEffectOnHold = openEffectOnHold;
@@ -1232,6 +1234,10 @@ GR.render = (force) =>
     renderOwed = false;
 
     if (GR.gigOn() && gigClosed.includes (GR.ui.tab)) GR.ui.tab = 'looper';     // gig mode switched on with Build or Switches open
+    // The Remix, Remaster and Tune windows end with the Record screen, however the page left it (a held effect switch, the
+    // start-up check): left on, the top bar and the tabs stayed hidden over an effect's page (sweep, 1 Jan 2027).
+    if (GR.ui.tab !== 'record') document.documentElement.classList.remove ('work-full');
+    if (GR.ui.tab !== 'book') document.documentElement.classList.remove ('book-full');
     document.querySelectorAll ('.tab').forEach ((b) => { b.classList.toggle ('on', b.dataset.tab === GR.ui.tab); b.classList.toggle ('gig-shut', GR.gigOn() && gigClosed.includes (b.dataset.tab)); });
     liveHead.gig.hidden = ! GR.gigOn();
     document.getElementById ('app').dataset.screen = GR.ui.tab;
@@ -1679,6 +1685,7 @@ function drawPlayerBar (l)
     ui.el.hidden = false;
     ui.kind = kind; ui.c = c; ui.m = m;
     ui.el.className = 'player-bar ' + kind + (kind === 'master' ? (m.rec ? ' recording' : '') : (c.rec ? ' recording' : '') + (c.paused ? ' paused' : ''));
+    document.documentElement.style.setProperty ('--bar-h', ui.el.offsetHeight + 'px');     // the toast sits above the bar (app.css)
 
     const round = kind === 'check' && c.round ? c.round : null;       // a loop block or a section going round
     const playing = kind === 'master' ? !! m.play : ! c.paused || !! round;
@@ -2290,13 +2297,18 @@ GR.fitBoardLook = () =>
     // and sized from that the switches grew with every scroll down and made the page longer still (Tom, 1 Jan 2027, a phone
     // on its side: they grew when he scrolled past the bottom).
     const main = plate.closest ('main'), top = box.top + (main ? main.scrollTop : 0);
+    // The bottom of the page itself: the tabs along the bottom, or the player bar, which shortens #main while a soundcheck or
+    // the master player is open (sweep, 1 Jan 2027: the third row sat under the bar).
     const tb = tabs ? tabs.getBoundingClientRect() : null;
-    const bottom = tb && tb.top > top + 40 ? tb.top : window.innerHeight;
+    const mb = main ? main.getBoundingClientRect().bottom : 0;
+    const bottom = mb > top + 40 ? mb : tb && tb.top > top + 40 ? tb.top : window.innerHeight;
     const sig = [box.width, top, bottom].map (Math.round).join (',');
     if (plate.dataset.fit === sig) return;
     plate.dataset.fit = sig;
     const caps = !! plate.querySelector ('.bl-cap');
-    const room = bottom - top - 10 - 2 * 8 - 2 * 10;        // the plate's own padding and the gaps between the rows
+    // A screen's bottom padding past the rail's 12 (a phone's is 24): left out, the third row ran 10 px under the player bar on a phone on its side.
+    const scrn = plate.closest ('.screen'), padMore = scrn ? Math.max (0, parseFloat (getComputedStyle (scrn).paddingBottom) - 12) : 0;
+    const room = bottom - top - 10 - padMore - 2 * 8 - 2 * 10;        // the plate's own padding and the gaps between the rows
     const scr = Math.max (40, Math.floor (Math.min ((box.width - 12) / 6 * .8, room / 3 / (caps ? 1.66 : 1.46))));
     plate.style.setProperty ('--scr', scr + 'px');
     GR.boardScr = scr;
