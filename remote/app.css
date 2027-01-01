@@ -4209,3 +4209,17 @@ html.rail .screen-rig.rig-card { align-items: stretch; }
 @media (min-width: 900px) {
     .screen-rig.rig-card-dim > .card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 24px; align-items: center; }
     .screen-rig.rig-card-dim > .card > h2, .screen-rig.rig-card-dim > .card > .note { grid-column: 1 / -1; } }
+
+/* ===== Trial R3 (UI sweep proposals, 1 Jan 2027): Tools one card at a time, picked on chips along the top; the Tuner card shorter
+   (Mute, Input, A =, Full screen and Guitars stay in monitors in one row where there is room, labels beside their boxes). */
+html.rail .screen-tools.tools-paged { display: flex; flex-direction: column; align-items: stretch; }
+.screen-tools.tools-paged > .card { margin: 0; }
+.screen-tools .tools-tabs .chip { min-width: 96px; }
+.screen-tools .tuner-card > .row.wrap { align-items: center; gap: 8px 14px; }
+.screen-tools .tuner-card .field { flex-direction: row; align-items: center; gap: 8px; }
+.screen-tools .tuner-card .field.grow { flex: 1 1 190px; }
+.screen-tools .tuner-card .field.grow select { flex: 1 1 auto; min-width: 0; }
+.screen-tools .tuner-card h3 { margin: 4px 0 6px; }
+.screen-tools .tuner-card .tuner-words { min-height: 0; }
+.screen-tools .tuner-card .field { white-space: nowrap; }
+.screen-tools.tools-paged > .card > .row.wrap > select { flex: 1 1 260px; width: auto; min-width: 0; }

@@ -2291,14 +2291,14 @@ GR.screens.tools = (root) =>
             h ('button', { class: 'btn danger-ghost', disabled: exLearning || ! ex.set, onclick: () => GR.ask ('Forget the expression pedal? It then moves nothing until you press Learn again.', 'Forget it',
                 () => exSend ('exp.forget'), { danger: true }) }, 'Forget'))) : null;
 
-    root.append (
-        h ('section', { class: 'card' },
+    const tunerCard = h ('section', { class: 'card tuner-card' },
             h ('div', { class: 'row between' },
                 h ('h2', { text: 'Tuner' }),
                 h ('label', { class: 'inline' }, tunerOn ? 'On' : 'Off', GR.toggle (tunerOn, (on) => { GR.send ({ op: 'tuner.on', on }, true).then (() => GR.render()); if (GR.live && GR.live.tuner) GR.live.tuner.on = on; GR.render(); }, 'Tuner'))),
             tunerBody,
             tunerOn && GR.ui.strobeHidden ? h ('button', { class: 'btn primary', onclick: () => { GR.ui.strobeHidden = false; GR.render(); } }, 'Full-screen strobe') : null,
-            h ('p', { class: 'hint', text: GR.strobe.words (s) }),
+            // (the sentence says what the Guitar channels chips below say: left out where they show, Trial R3)
+            GR.strobe.silence (tu) === 'guitars' && (tu.channels || []).length ? null : h ('p', { class: 'hint', text: GR.strobe.words (s) }),
             h ('div', { class: 'row wrap' },
                 h ('label', { class: 'field grow tuner-mute' }, 'Mute', GR.select ([{ id: 'guitars', label: 'Guitars only' }, { id: 'main', label: 'Main mix' }, { id: 'nothing', label: 'Nothing' }],
                     GR.strobe.silence (tu), (v) => { tu.silence = v; tu.mutes = v !== 'nothing'; GR.send ({ op: 'tuner.set', key: 'silence', value: v }, true).then (() => GR.render()); GR.render(); }, 'Mute while tuning')),
@@ -2313,9 +2313,9 @@ GR.screens.tools = (root) =>
                 h ('div', { class: 'row wrap' }, tu.channels.map ((ch) =>
                     h ('button', { class: 'chip' + (ch.silent ? ' on' : ''), 'aria-pressed': ch.silent ? 'true' : 'false',
                                    onclick: () => { ch.silent = ! ch.silent; GR.send ({ op: 'tuner.set', key: 'channel', name: ch.name, value: ch.silent }, true).then (() => GR.render()); GR.render(); } },
-                        ch.name + (ch.silent ? ': mute' : ': live'))))) : null),
+                        ch.name + (ch.silent ? ': mute' : ': live'))))) : null);
 
-        h ('section', { class: 'card' },
+    const breakCard = h ('section', { class: 'card' },
             h ('div', { class: 'row between' }, h ('h2', { text: 'Break music' }), state),
             line,
             h ('div', { class: 'break-fade', title: 'Fade' }, fade),
@@ -2335,17 +2335,28 @@ GR.screens.tools = (root) =>
                     h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'break.up' }, true) }, 'Fade up'),
                     h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'break.down' }, true) }, 'Fade down'),
                     h ('h3', { text: 'Auto fade down on' }),
-                    tick ('Footswitch', 'onSwitch'), tick ('Song load', 'onSong'), tick ('Input signal', 'onSound')))),
+                    tick ('Footswitch', 'onSwitch'), tick ('Song load', 'onSong'), tick ('Input signal', 'onSound'))));
 
-        pgCard,
-
-        exCard,
-
-        h ('section', { class: 'card' },
+    const knobCard = h ('section', { class: 'card' },
             h ('h2', { text: 'ENC 5 (venue / break music)' }),
             knobLine,
             h ('div', { class: 'row wrap' }, ['left', 'right', 'push', 'hold'].map ((what) =>
-                h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'knob', do: what }, true) }, { left: '◂ Turn', right: 'Turn ▸', push: 'Push', hold: 'Hold' }[what])))));
+                h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'knob', do: what }, true) }, { left: '◂ Turn', right: 'Turn ▸', push: 'Push', hold: 'Hold' }[what]))));
+
+    // One card at a time, picked on a row of chips along the top (UI sweep, 1 Jan 2027, Trial R3): each fits the board's screen
+    // with no scroll. The tuner first, and the tuner again whenever the screen is opened afresh (toolsPage is a sub-page, core.js).
+    const cards = [
+        { id: 'tuner', label: 'Tuner',       card: tunerCard },
+        { id: 'break', label: 'Break music', card: breakCard },
+        { id: 'pages', label: 'Pages',       card: pgCard },
+        { id: 'exp',   label: 'Exp pedal',   card: exCard },
+        { id: 'knob',  label: 'ENC 5',       card: knobCard },
+    ].filter ((x) => x.card);
+    const shown = cards.find ((x) => x.id === (GR.ui.toolsPage && GR.ui.toolsPage.id)) || cards[0];
+    root.classList.add ('tools-paged');
+    root.append (
+        GR.chips (cards.map ((x) => ({ id: x.id, label: x.label })), shown.id, (id) => { GR.ui.toolsPage = { kind: 'card', id }; GR.toTop(); GR.render(); }, 'tools-tabs'),
+        shown.card);
 
     let wasOn = tunerOn;
 

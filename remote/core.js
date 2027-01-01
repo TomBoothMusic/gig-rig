@@ -1066,7 +1066,7 @@ function frame()
 // A screen's own pages (a switch, a strip, an effect, a recording) live in these. A tap on a screen's tile or button opens
 // that screen's home page, never the page last left open there (Tom, 1 Dec 2026: you finish a job on a page and leave;
 // coming back you most likely want something else). Choices like the mixer's bank or a strip's block are kept.
-const subPages = ['swPage', 'buildPage', 'fxView', 'fxPage', 'fxMoving', 'mixPage', 'mixMoving', 'recPage', 'rigPage'];
+const subPages = ['swPage', 'buildPage', 'fxView', 'fxPage', 'fxMoving', 'mixPage', 'mixMoving', 'recPage', 'rigPage', 'toolsPage'];
 
 // The start-up check opens by itself on the board's own screen, once each time the app starts (Tom, 3 Dec 2026: the small
 // footswitch screens guide the looping, so the big screen may show the check at power-on). Live "start" is a new number at
