@@ -689,6 +689,15 @@ until **+ FX** switches one on, no work done for an off one, and an act saved be
 hidden one (`hiddenFx` in `remote/screens.js`), and on a phone the FX bank stays ONE tab that turns its page (Tom: no squashed
 tabs, no shorter faders). A new list of "four" things sized by `numMixFx` needs all eight filled in.
 
+**1 Jan 2027, a slot's pages, Duck and the in-ear level (unseen and unheard by Tom):** a slot opens on **Setup** (Name, Colour,
+On / Off, Save to song, Save as default, Duck, Reset, Remove FX), then **Feeds** (every channel's send to it, the channels' own
+sends), EQ, the effect, Sends (`docs/mixer.md`, "A slot's pages"). Remove FX puts a slot back to how one starts and hides it
+(`MixFxSetup::removed`; only an off slot is ever removed). **Duck** turns the slot's wet sound down while a key channel sounds
+(`duckKey`; in `Mixer::process`, after the wet filter); an effect has its own level in a live In-ears output (`earDb`; never
+set, the monitor's send feeds the in-ears as before). **The traps:** no key, or a silent key, must change no sample; an in-ear
+level must change that In-ears output only (checks, part `mixer`). The Bluetooth fader is drawn at the end of the Inputs now.
+Owed: Tom's look and ears; his acts' slots back to the fresh layout on the W1 (the thread with the W1).
+
 **28 Dec 2026, the review of everything since build 615 (Fable; merged by Claude, untried by Tom):** the whole self-test
 under the sound thread's watch and under the memory fault detectors found nothing. Found and mended: the looper's safety
 check is now told which switches the effects hold bank by bank (an effect job in Bank 2 only on the bank switch was

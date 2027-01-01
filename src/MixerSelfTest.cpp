@@ -2856,6 +2856,178 @@ void runMixerSelfTest (const Check& check)
                    "effect slots: a spare slot that is off changes no sample on any output whatever is sent to it, and the same slot switched on is heard");
         }
 
+        // Duck (Tom, 1 Jan 2027): a key channel turns an effect's wet sound down while it sounds. With no key, whatever the
+        // other Duck settings, and with a key that stays silent, every return carries exactly what it carries without Duck.
+        // While the key sounds the wet sound is down by the Depth and nothing else moves; after the key stops it comes all
+        // the way back. An act keeps the key and its settings, and an act that says nothing of them has no key.
+        {
+            auto base = defaultMixerSetup();
+            for (auto& c : base.channel)
+            {
+                c.on = false;
+                c.fxDb.fill (mixOffDb);
+            }
+            base.channel[0].on = true;
+            base.channel[0].fxDb[0] = 0.0f;
+            base.channel[1].on = true;
+            base.channel[1].faderDb = mixOffDb;
+            base.fx[0].on = true;
+            const int feeds = base.channel[0].socket, keys = base.channel[1].socket;
+
+            auto dryOnly = base, noKey = base, silentKey = base, ducked = base;
+            dryOnly.fx[0].on = false;
+            noKey.fx[0].duckDb = 24.0f;
+            noKey.fx[0].duckThreshDb = -60.0f;
+            for (auto* m : { &silentKey, &ducked })
+            {
+                m->fx[0].duckKey = 1;
+                m->fx[0].duckDb = 12.0f;
+                m->fx[0].duckThreshDb = -40.0f;
+                m->fx[0].duckReleaseMs = 300.0f;
+            }
+
+            Bench plainRig, dryRig, noKeyRig, silentRig, duckRig;
+            const auto feedOnly = [feeds] (int socket, juce::int64 t) { return socket == feeds ? tone (220.0, 0.2, t, 96000.0) : 0.0f; };
+            const auto withKey = [feeds, keys] (int socket, juce::int64 t)
+            {
+                if (socket == feeds)    return tone (220.0, 0.2, t, 96000.0);
+                if (socket == keys)     return t >= 96000 && t < 192000 ? tone (330.0, 0.2, t, 96000.0) : 0.0f;
+                return 0.0f;
+            };
+            plainRig.engine.mixer().setAll (base);
+            dryRig.engine.mixer().setAll (dryOnly);
+            noKeyRig.engine.mixer().setAll (noKey);
+            silentRig.engine.mixer().setAll (silentKey);
+            duckRig.engine.mixer().setAll (ducked);
+            for (auto* b : { &plainRig, &dryRig, &noKeyRig, &silentRig, &duckRig })
+            {
+                b->source = b == &silentRig ? std::function<float (int, juce::int64)> (feedOnly) : std::function<float (int, juce::int64)> (withKey);
+                b->engine.mixer().setOn (true);
+                b->run (4.0);
+            }
+            Bench plainQuiet;       // the plain rig again with the key's socket silent, to hold the silent-key rig to
+            plainQuiet.engine.mixer().setAll (base);
+            plainQuiet.source = feedOnly;
+            plainQuiet.engine.mixer().setOn (true);
+            plainQuiet.run (4.0);
+
+            bool untouched = feeds >= 0 && keys >= 0 && feeds != keys;
+            for (int r = 0; r < numReturns; ++r)
+                untouched = untouched && plainRig.heard[(size_t) r] == noKeyRig.heard[(size_t) r] && plainQuiet.heard[(size_t) r] == silentRig.heard[(size_t) r];
+
+            size_t main = 0;        // the return the main mix leaves on: the loudest
+            for (size_t r = 1; r < (size_t) numReturns; ++r)
+                if (peak (plainRig.heard[r]) > peak (plainRig.heard[main]))
+                    main = r;
+            const auto& p = plainRig.heard[main];
+            const auto& d = duckRig.heard[main];
+            const auto& dry = dryRig.heard[main];
+            const auto span = [&] (double from, double to, float& wet, float& cut)
+            {
+                wet = cut = 0.0f;
+                for (size_t i = (size_t) (from * 96000.0); i < (size_t) (to * 96000.0) && i < p.size(); ++i)
+                {
+                    wet = std::max (wet, std::abs (p[i] - dry[i]));
+                    cut = std::max (cut, std::abs (p[i] - d[i]));
+                }
+            };
+            float wetBefore, cutBefore, wetDuring, cutDuring, wetAfter, cutAfter;
+            span (0.5, 0.99, wetBefore, cutBefore);
+            span (1.6, 1.95, wetDuring, cutDuring);
+            span (3.7, 3.99, wetAfter, cutAfter);
+            const float share = wetDuring > 0.0f ? cutDuring / wetDuring : 0.0f;       // 12 dB down leaves a quarter: three quarters are taken away
+            float jump = 0.0f;
+            for (size_t i = 1; i < d.size(); ++i)
+                jump = std::max (jump, std::abs ((p[i] - d[i]) - (p[i - 1] - d[i - 1])));
+
+            auto& mixer = duckRig.engine.mixer();
+            const auto duckFolder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gigrig-duck-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+            mixer.setPresetRoot (duckFolder);
+            plainRig.engine.mixer().setPresetRoot (duckFolder);
+            mixer.saveAct ("Ducked");
+            const auto text = Mixer::presetFolder (Mixer::Preset::act, duckFolder).getChildFile ("Ducked.txt").loadFileAsString();
+            plainRig.engine.mixer().saveAct ("Not ducked");
+            const bool kept = text.contains ("duckkey=2") && text.contains ("duck=12") && text.contains ("duckrelease=300")
+                                && ! Mixer::presetFolder (Mixer::Preset::act, duckFolder).getChildFile ("Not ducked.txt").loadFileAsString().contains ("duck")
+                                && mixer.loadAct ("Not ducked").isEmpty() && mixer.setup().fx[0].duckKey == -1
+                                && mixer.loadAct ("Ducked").isEmpty() && mixer.setup().fx[0].duckKey == 1 && std::abs (mixer.setup().fx[0].duckDb - 12.0f) < 0.01f;
+
+            duckFolder.deleteRecursively();
+
+            check (untouched && wetBefore > 1.0e-3f && cutBefore == 0.0f && share > 0.72f && share < 0.78f && cutAfter < wetAfter * 0.01f && jump < wetDuring * 0.05f && kept,
+                   "duck: an effect with no key, or with a key that stays silent, plays every return exactly as without Duck; while the key sounds the wet sound is down by the Depth with no click, it comes all the way back after, and the act keeps the key (share taken "
+                     + juce::String (share, 3) + ", left after " + juce::String (wetAfter > 0.0f ? cutAfter / wetAfter : 0.0f, 4) + ")");
+        }
+
+        // An effect's own level in a monitor's in-ears (Tom, 1 Jan 2027). On the rig's sockets, where the in-ears outputs are
+        // live: never set, the in-ears get the monitor's send, as every build before; set, only that in-ears output changes,
+        // by exactly the difference in level, and the wedge and every other return carry what they carried. An act keeps it,
+        // and an act that says nothing of it hands the in-ears back to the monitor's send.
+        {
+            auto base = defaultMixerSetup();
+            for (auto& c : base.channel)
+            {
+                c.on = false;
+                c.fxDb.fill (mixOffDb);
+            }
+            base.channel[0].on = true;
+            base.channel[0].fxDb[0] = 0.0f;
+            base.fx[0].on = true;
+            base.fx[0].monDb[0] = -6.0f;
+            const int feeds = base.channel[0].socket;
+            auto own = base, none = base;
+            own.fx[0].earDb[0] = -20.0f;
+            none.fx[0].earDb[0] = mixOffDb;
+
+            Bench asMonitor, ownLevel, noLevel;
+            int at = 0;
+            for (auto* b : { &asMonitor, &ownLevel, &noLevel })
+            {
+                b->engine.mixer().setMainLocked (true);
+                b->engine.mixer().setAll (at == 0 ? base : at == 1 ? own : none);
+                b->source = [feeds] (int socket, juce::int64 t) { return socket == feeds ? tone (220.0, 0.2, t, 96000.0) : 0.0f; };
+                b->engine.mixer().setOn (true);
+                b->run (1.5);
+                ++at;
+            }
+            const bool live = asMonitor.engine.mixer().earsLive (0);
+            const int earsAt = earsReturn (firstEarsOutput);
+            bool othersSame = true, earsMoved = false;
+            for (int r = 0; r < numReturns; ++r)
+            {
+                if (r == earsAt || r == earsAt + 1)
+                    earsMoved = earsMoved || asMonitor.heard[(size_t) r] != ownLevel.heard[(size_t) r];
+                else
+                    othersSame = othersSame && asMonitor.heard[(size_t) r] == ownLevel.heard[(size_t) r] && asMonitor.heard[(size_t) r] == noLevel.heard[(size_t) r];
+            }
+            float wetAs = 0.0f, wetOwn = 0.0f;
+            const auto& a = asMonitor.heard[(size_t) earsAt];
+            const auto& o = ownLevel.heard[(size_t) earsAt];
+            const auto& z = noLevel.heard[(size_t) earsAt];
+            for (size_t i = 96000; i < a.size() && i < 140000; ++i)
+            {
+                wetAs = std::max (wetAs, std::abs (a[i] - z[i]));
+                wetOwn = std::max (wetOwn, std::abs (o[i] - z[i]));
+            }
+            const float ratio = wetAs > 0.0f ? wetOwn / wetAs : 0.0f;       // 14 dB apart: a fifth
+
+            auto& mixer = ownLevel.engine.mixer();
+            const auto earFolder = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("gigrig-ears-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+            mixer.setPresetRoot (earFolder);
+            asMonitor.engine.mixer().setPresetRoot (earFolder);
+            mixer.saveAct ("Own ears");
+            asMonitor.engine.mixer().saveAct ("As monitor");
+            const bool kept = Mixer::presetFolder (Mixer::Preset::act, earFolder).getChildFile ("Own ears.txt").loadFileAsString().contains ("ears1=-20")
+                                && ! Mixer::presetFolder (Mixer::Preset::act, earFolder).getChildFile ("As monitor.txt").loadFileAsString().contains ("ears1=")
+                                && mixer.loadAct ("As monitor").isEmpty() && mixer.setup().fx[0].earDb[0] >= earsAsMonitor
+                                && mixer.loadAct ("Own ears").isEmpty() && std::abs (mixer.setup().fx[0].earDb[0] + 20.0f) < 0.01f && mixer.setup().fx[0].earDb[1] >= earsAsMonitor;
+            earFolder.deleteRecursively();
+
+            check (live && othersSame && earsMoved && wetAs > 1.0e-4f && ratio > 0.19f && ratio < 0.21f && kept,
+                   "effect in-ear level: never set, an effect's send to a monitor feeds its in-ears as before; set, only that in-ears output changes, by the difference in level, and the wedge and every other return are untouched; the act keeps it (ratio "
+                     + juce::String (ratio, 3) + ")");
+        }
+
         // Tom's own fader banks (5 Dec 2026): a name and a row of faders the page draws together. Saved with the act; an act
         // saved before them has none; making one changes nothing that is heard.
         {

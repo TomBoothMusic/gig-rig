@@ -1275,10 +1275,38 @@ function fxSetupPage (f, e)
             h ('button', { class: 'btn', onclick: () => GR.ask ('Save this effect and its settings to the loaded song? The act is not changed.', 'Save', () => GR.send ({ op: 'mix.keepFx', f })) }, 'Save to song'),
             h ('button', { class: 'btn', onclick: () => GR.ask ('Save this effect and its settings as the default? Every song with no effect of its own in this slot then uses it. The act is not changed.', 'Save',
                 () => GR.send ({ op: 'mix.keepFx', f, default: true })) }, 'Save as default')),
+        fxDuckRow (f, e),
         h ('div', { class: 'row fx-setup-end' },
             h ('button', { class: 'btn fx-reset', onclick: () => GR.ask ('Reset ' + e.name + '? Its name, colour, effect and EQ go back to how a fresh slot starts. Its levels and every channel\'s send to it stay. Save the act to keep it that way.',
                 'Reset', () => GR.send ({ op: 'mix.fx', f, key: 'reset', value: true }, true).then (() => GR.render()), { danger: true }) }, 'Reset'),
             fxRemoveButton (f, e)) ];
+}
+
+/** Duck (Tom, 1 Jan 2027): a channel that turns this effect down while it sounds, so a reverb or delay dips while he sings
+ *  and comes up in the gaps. Key picks the channel (None = no ducking, and then nothing more is drawn); Depth is how far it
+ *  dips, Thresh how loud the key must be, Rel how long it takes to come back. The small figure is how far it is down now
+ *  (live mix.duck). */
+function fxDuckRow (f, e)
+{
+    const m = GR.state.mixer;
+    const set = (key, value) => GR.sendValue ('fx' + f + key, { op: 'mix.fx', f, key, value });
+    const keys = [{ id: 0, label: 'None' }].concat (m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => (shownChannel (x.ch) && ! x.ch.iem) || e.duckKey === x.c + 1)
+        .map ((x) => ({ id: x.c + 1, label: x.ch.name })));
+    const now = h ('span', { class: 'tag dim fx-duck-now', text: '0 dB' });
+    if (e.duckKey) GR.onLive = (l) =>
+    {
+        const d = ((l.mix || {}).duck || [])[f] || 0, text = d < -0.05 ? d.toFixed (1) + ' dB' : '0 dB';
+        if (now.textContent !== text) { now.textContent = text; now.className = 'tag fx-duck-now ' + (d < -0.5 ? 'warn' : 'dim'); }
+    };
+    return h ('div', { class: 'fx-duck' },
+        h ('div', { class: 'row fx-duck-top' },
+            h ('div', { class: 'param fx-duck-key' }, h ('label', { text: 'Duck key' }),
+                GR.select (keys, e.duckKey || 0, (v) => { e.duckKey = Number (v); GR.send ({ op: 'mix.fx', f, key: 'duckKey', value: e.duckKey }, true).then (() => GR.render()); }, 'Duck key')),
+            e.duckKey ? now : null),
+        ! e.duckKey ? null : h ('div', { class: 'send-faders fx-duck-faders' },
+            GR.valueFader ({ id: 'duck' + f, label: 'Depth', unit: 'dB', min: 0, max: 24, def: 6 }, e.duck, (v) => { e.duck = v; set ('duck', v); }),
+            GR.valueFader ({ id: 'duckThr' + f, label: 'Thresh', unit: 'dB', min: -60, max: 0, def: -40 }, e.duckThresh, (v) => { e.duckThresh = v; set ('duckThresh', v); }),
+            GR.valueFader ({ id: 'duckRel' + f, label: 'Rel', unit: 'ms', whole: true, min: 50, max: 2000, def: 300 }, e.duckRelease, (v) => { e.duckRelease = v; set ('duckRelease', v); })));
 }
 
 /** An effect slot's Feeds page (Tom, 1 Jan 2027: "it would be really useful to have that all in one place ... mixing in the effect
@@ -1320,7 +1348,16 @@ function fxItems (f)
             h ('div', { class: 'send-faders' },
                 sendFader ('Main', 'v-main', e.ret, (v) => { e.ret = v; set ('ret', v); }),
                 // A monitor's send is also its in-ears' (an In-ears output takes its monitor's sends), so the fader says so while they are live (Tom, 1 Jan 2027).
-                monitorsOf (m).map ((o, i) => sendFader (o.name + (m.outputs.some ((x) => x.ears === i + 1 && x.connected) ? ' + IEM' : ''), 'v-mon', e.mon[i], (v) => { e.mon[i] = v; set ('mon' + i, v); })),
+                // Its in-ears have a fader of their own beside it (Tom, 1 Jan 2027: "separate IEM send levels for FX"). Until that one is
+                // moved it sits at the monitor's level and follows it (the monitor's fader reads "+ IEM"); moved, it is its own.
+                monitorsOf (m).map ((o, i) =>
+                {
+                    const ears = m.outputs.some ((x) => x.ears === i + 1 && x.connected);
+                    const own = e.ear && e.ear[i] !== null && e.ear[i] !== undefined;
+                    return [
+                        sendFader (o.name + (ears && ! own ? ' + IEM' : ''), 'v-mon', e.mon[i], (v) => { e.mon[i] = v; set ('mon' + i, v); if (ears && ! own) GR.render(); }),
+                        ears ? sendFader (o.name + ' IEM', 'v-iem', own ? e.ear[i] : e.mon[i], (v) => { e.ear = e.ear || []; const was = own; e.ear[i] = v; set ('ear' + i, v); if (! was) GR.render(); }) : null ];
+                }),
                 ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', fillSend (e, x.i), (v) => { e.fill[x.i] = v; set ('fill' + x.i, v); }))) ] },
     ]);
 }
@@ -1753,7 +1790,10 @@ GR.screens.mixer = (root) =>
     const narrow = window.matchMedia && window.matchMedia ('(max-width: 520px)').matches;
     const per = narrow ? 5 : 8;
     // An in-ear channel is left out unless the gig is on in-ears and it is on (Tom, 29 Nov 2026).
-    const shown = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => shownChannel (x.ch));
+    // Bluetooth's fader is the last of the inputs (Tom, 1 Jan 2027: "that Bluetooth fader should probably go in the input
+    // section"; it was beside the effects' returns): the phone's sound is a source, like a channel. Only on a rig that can play it.
+    const shown = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => shownChannel (x.ch))
+        .concat (GR.state.bt && GR.state.bt.can ? [{ bt: true }] : []);
     const inBanks = [];
     for (let from = 0; from < shown.length; from += per)
         inBanks.push ({ id: 'in' + inBanks.length, from, to: Math.min (shown.length, from + per),
@@ -1778,11 +1818,10 @@ GR.screens.mixer = (root) =>
     for (let from = 0; from < outCount; from += per)
         outBanks.push ({ id: 'out' + (from ? '.' + outBanks.length : ''), from, to: Math.min (outCount, from + per),
                          label: outCount <= per ? 'Outputs' : bankSpan ('Out', from + 1, Math.min (outCount, from + per)) });
-    // The FX bank: the effect slots in use (a spare one, FX 5 to 8, only once it is switched on), Bluetooth, and + FX while a
+    // The FX bank: the effect slots in use (a spare one, FX 5 to 8, only once it is switched on), and + FX while a
     // spare slot is left. On an upright phone five to a tab, so a second tab is only there once there are more than five to
     // show (Tom, 28 Dec 2026); every other screen has them all in one row.
     const fxShown = m.fx.map ((e, f) => ({ e, f })).filter ((x) => ! hiddenFx (x.e)).map ((x) => ({ fx: x }));
-    if (GR.state.bt && GR.state.bt.can) fxShown.push ({ bt: true });
     const spareFx = m.fx.findIndex (hiddenFx);
     // + FX is a place in the row where there is room for it; on an upright phone it is a small button beside "Returns to",
     // so it never takes a fader's place or pushes the faders onto a second tab by itself.
@@ -1883,15 +1922,6 @@ GR.screens.mixer = (root) =>
             }));
         };
 
-    if (inBank)
-        shown.forEach (({ ch, c }, at) => { if (at >= inBank.from && at < inBank.to) chStrip (ch, c); });
-
-    // After the last input strip: the way to a spare channel that is still off (its page has From and On).
-    const spareAt = m.channels.findIndex (hiddenSpare);
-    if (inBank && inBank === inBanks[inBanks.length - 1] && spareAt >= 0 && strips.length < per)
-        strips.push (h ('button', { class: 'btn ghost add-ch', title: 'Set up a spare channel', onclick: () => { GR.ui.mixPage = { kind: 'ch', i: spareAt }; GR.render(); } },
-            h ('b', { text: '+ Ch' }), h ('small', { text: m.channels.filter (hiddenSpare).length + ' spare' })));
-
     const fxStrip = (e, f) =>
         {
             const toMon = kind === 'mon', toFill = kind === 'fill', key = toMon ? 'mon' + n : toFill ? 'fill' + n : 'ret';
@@ -1916,11 +1946,20 @@ GR.screens.mixer = (root) =>
             muted: bt.on, muteLabel: 'On', muteCls: 'bt-on',
         }));
 
+    // The inputs: every channel, then Bluetooth, which goes to the main output only and so is drawn only while the faders show the main mix.
+    if (inBank)
+        shown.forEach ((x, at) => { if (at >= inBank.from && at < inBank.to) { if (x.bt) { if (kind === 'main') btStrip(); } else chStrip (x.ch, x.c); } });
+
+    // After the last input strip: the way to a spare channel that is still off (its page has From and On).
+    const spareAt = m.channels.findIndex (hiddenSpare);
+    if (inBank && inBank === inBanks[inBanks.length - 1] && spareAt >= 0 && strips.length < per)
+        strips.push (h ('button', { class: 'btn ghost add-ch', title: 'Set up a spare channel', onclick: () => { GR.ui.mixPage = { kind: 'ch', i: spareAt }; GR.render(); } },
+            h ('b', { text: '+ Ch' }), h ('small', { text: m.channels.filter (hiddenSpare).length + ' spare' })));
+
     if (fxBank)
         fxBank.items.forEach ((it) =>
         {
             if (it.fx) fxStrip (it.fx.e, it.fx.f);
-            else if (it.bt) { if (kind === 'main' || kind === 'fx') btStrip(); }
             // The way to a spare effect slot that is still off: it is switched on and its page opens (Type, Name, Colour).
             else strips.push (h ('button', { class: 'btn ghost add-ch', title: 'Add an effect slot',
                 onclick: addFx },

@@ -2371,6 +2371,13 @@ GR.makeDemoRig = (data) =>
                 const e = m.fx[c.f], k = c.key;
                 if (! e) return fail ('There is no mixer effect with that number.');
                 if (k === 'ret') e.ret = level (c.value); else if (k === 'on') { e.on = !! c.value; if (e.on && c.f < 4) e.spare = false; }
+                else if (/^ear[01]$/.test (k))
+                {
+                    if (typeof c.value === 'string' && c.value !== 'monitor') return fail ('An effect\'s in-ear level is a number of dB, or "monitor" to follow the monitor\'s send.');
+                    e.ear = e.ear || [null, null]; e.ear[Number (k[3])] = typeof c.value === 'string' ? null : level (c.value);
+                }
+                else if (k === 'duckKey') { const n = Number (c.value) || 0; if (n < 0 || n > m.channels.length) return fail ('An effect\'s duck key is a channel\'s number, or 0 for none.'); e.duckKey = n; }
+                else if (k === 'duck') e.duck = num (c.value, 0, 24); else if (k === 'duckThresh') e.duckThresh = num (c.value, -60, 0); else if (k === 'duckRelease') e.duckRelease = num (c.value, 50, 2000);
                 else if (k === 'reset') { e.name = 'FX ' + (c.f + 1); e.colour = ''; return ok ('FX ' + (c.f + 1) + ' is as a fresh slot starts. Save the act to keep it that way.'); }
                 else if (k === 'remove')
                 {

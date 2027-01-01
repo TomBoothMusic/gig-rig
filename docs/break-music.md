@@ -96,8 +96,9 @@ Built 5 Dec 2026 (Tom's ask: he is used to Bluetooth arriving on a fader, as on 
 **Not proven on real hardware yet**, like the phone part above, and it needs the same set-up
 (steps 1 to 3 above). It only shows on the rig computer.
 
-1. On the phone or tablet page open **Mixer** and tap the **FX** bank, with the faders showing
-   the main mix. After the four effects there is a strip named **BT**.
+1. On the phone or tablet page open **Mixer**, on the **Inputs**, with the faders showing
+   the main mix. After the last channel there is a strip named **BT** (since 1 January 2027; it
+   was at the end of the FX bank before, and Tom asked for it with the inputs).
 2. Tap **On** under its fader (it lights green). Play something on the phone.
 3. The fader is its level. Tap **On** again to silence it.
 

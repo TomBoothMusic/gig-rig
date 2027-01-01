@@ -249,6 +249,11 @@ namespace
         t << "on=" << (s.on ? 1 : 0) << "\n";
         if (s.removed && ! s.on)                                // a slot Tom removed (1 Jan 2027): written only when set
             t << "removed=1\n";
+        for (int m = 0; m < numMixMonitors; ++m)                // its own level in a monitor's in-ears (1 Jan 2027): written only once set
+            if (s.earDb[(size_t) m] < earsAsMonitor)
+                t << "ears" << (m + 1) << "=" << num (s.earDb[(size_t) m]) << "\n";
+        if (s.duckKey >= 0)                                     // Duck (1 Jan 2027): written only while there is a key
+            t << "duckkey=" << (s.duckKey + 1) << "\nduck=" << num (s.duckDb) << "\nduckthresh=" << num (s.duckThreshDb) << "\nduckrelease=" << num (s.duckReleaseMs) << "\n";
         if (s.colour >= 0 && s.colour < numChannelColours)     // the slot's own colour (28 Dec 2026): written only when picked
             t << "colour=" << channelColourWords[s.colour] << "\n";
         t << "lowcut=" << num (s.lowCutHz) << "\n";
@@ -687,6 +692,23 @@ namespace
                 if (has ("on"))      fxs.on = b ("on");
                 // A slot Tom removed (1 Jan 2027) is off and on no screen: an act that says nothing of it (every older one) has none.
                 if (has ("on"))      fxs.removed = has ("removed") && b ("removed") && ! fxs.on;
+                // Its own level in a monitor's in-ears (1 Jan 2027): an act that says nothing of it has the monitor's send there.
+                if (has ("on"))
+                    for (int m = 0; m < numMixMonitors; ++m)
+                    {
+                        const auto key = "ears" + juce::String (m + 1);
+                        fxs.earDb[(size_t) m] = sec.values.containsKey (key) ? juce::jlimit (mixOffDb, 10.0f, sec.values[key].getFloatValue()) : earsAsMonitor;
+                    }
+                // Duck (1 Jan 2027): an act that says nothing of it (every older one) has no key, so nothing ducks.
+                if (has ("on"))
+                {
+                    fxs.duckKey = has ("duckkey") ? sec.values["duckkey"].getIntValue() - 1 : -1;
+                    if (fxs.duckKey < 0 || fxs.duckKey >= numMixChannels)
+                        fxs.duckKey = -1;
+                    if (has ("duck"))        fxs.duckDb = juce::jlimit (0.0f, duckMaxDb, f ("duck"));
+                    if (has ("duckthresh"))  fxs.duckThreshDb = juce::jlimit (-60.0f, 0.0f, f ("duckthresh"));
+                    if (has ("duckrelease")) fxs.duckReleaseMs = juce::jlimit (50.0f, 2000.0f, f ("duckrelease"));
+                }
                 // The slot's own colour (28 Dec 2026), the act's: a section that names the slot but no colour (every older act) is no colour.
                 if (has ("name"))    fxs.colour = has ("colour") ? channelColourIndex (sec.values["colour"].trim()) : -1;
                 if (has ("lowcut"))  fxs.lowCutHz = juce::jlimit (20.0f, 1000.0f, f ("lowcut"));
@@ -1507,6 +1529,18 @@ void Mixer::pushFx (int f, bool first)
     a.filter.setParam ("lowcut", s.lowCutHz);
     a.filter.setParam ("highcut", s.highCutHz);
     a.on.store (s.on);
+
+    if (s.duckKey < 0 || s.duckKey >= numMixChannels)
+        s.duckKey = -1;
+    s.duckDb = juce::jlimit (0.0f, duckMaxDb, s.duckDb);
+    s.duckThreshDb = juce::jlimit (-60.0f, 0.0f, s.duckThreshDb);
+    s.duckReleaseMs = juce::jlimit (50.0f, 2000.0f, s.duckReleaseMs);
+    for (int m = 0; m < numMixMonitors; ++m)
+        a.ear[(size_t) m].store (s.earDb[(size_t) m] < earsAsMonitor ? gainOf (s.earDb[(size_t) m]) : -1.0f);
+    a.duckFloor.store (gainOf (-s.duckDb));
+    a.duckThresh.store (gainOf (s.duckThreshDb));
+    a.duckRelease.store (s.duckReleaseMs * 0.001f);
+    a.duckKey.store (s.duckKey);
 
     if (songFxHas[(size_t) f])
         songFxModel[(size_t) f] = conformFx (songFxModel[(size_t) f]);
@@ -3908,6 +3942,12 @@ juce::String Mixer::reportText() const
           << (s.colour >= 0 && s.colour < numChannelColours ? ", colour " + juce::String (channelColourWords[s.colour]) : juce::String())
           << ", wet low cut " << juce::String (s.lowCutHz, 0) << " Hz, wet high cut " << juce::String (s.highCutHz, 0) << " Hz, return " << dbText (s.returnDb);
         for (int m = 0; m < numMixMonitors; ++m)
+            if (s.earDb[(size_t) m] < earsAsMonitor)
+                t << ", to in-ears " << (m + 1) << " " << dbText (s.earDb[(size_t) m]);
+        if (s.duckKey >= 0)
+            t << ", ducked " << juce::String (s.duckDb, 1) << " dB by channel " << (s.duckKey + 1) << " " << now.channel[(size_t) s.duckKey].name
+              << " (thresh " << juce::String (s.duckThreshDb, 0) << " dB, release " << juce::String (s.duckReleaseMs, 0) << " ms)";
+        for (int m = 0; m < numMixMonitors; ++m)
             if (s.monDb[(size_t) m] > mixOffDb)
                 t << ", to monitor " << (m + 1) << " " << dbText (s.monDb[(size_t) m]);
         for (int m = 0; m < firstSpareFill; ++m)
@@ -4686,6 +4726,42 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             }
         };
 
+        // Duck (Tom, 1 Jan 2027): a key channel turns the whole wet sound down while it sounds and lets it back up in the
+        // gaps. The key is that channel after its own processing and before its fader, its loops with it (every channel has
+        // been worked on by now). How loud the key is is read once a block; the gain then moves sample by sample, 10 ms down
+        // and the release up, so nothing clicks. With no key, and once the gain is back at 1, none of this runs and not one
+        // sample is touched.
+        {
+            const int key = f.duckKey.load (std::memory_order_relaxed);
+            const bool keyed = key >= 0 && key < numMixChannels;
+
+            if (keyed || f.duckNow != 1.0f)
+            {
+                const float heardNow = keyed && stripped[(size_t) key] ? peakOf (chanPost.data() + (size_t) key * (size_t) capacity, n) : 0.0f;
+                const float blockS = (float) n / (float) rate;
+                f.duckHeard = heardNow > f.duckHeard ? heardNow : f.duckHeard * std::exp (-blockS / 0.05f);
+
+                const float thresh = f.duckThresh.load (std::memory_order_relaxed);
+                const float overDb = f.duckHeard > 1.0e-6f ? 20.0f * std::log10 (f.duckHeard / thresh) : -100.0f;
+                const float amount = keyed ? juce::jlimit (0.0f, 1.0f, overDb / duckKneeDb) : 0.0f;
+                const float target = 1.0f + (f.duckFloor.load (std::memory_order_relaxed) - 1.0f) * amount;
+                const float down = 1.0f - std::exp (-1.0f / ((float) rate * 0.010f));
+                const float up = 1.0f - std::exp (-1.0f / ((float) rate * juce::jmax (0.05f, f.duckRelease.load (std::memory_order_relaxed))));
+                float g = f.duckNow;
+
+                for (int i = 0; i < n; ++i)
+                {
+                    g += (target - g) * (target < g ? down : up);
+                    wet[i] *= g;
+                    if (side != nullptr)
+                        side[i] *= g;
+                }
+
+                f.duckNow = ! keyed && g > 0.9999f ? 1.0f : g;
+                f.duckShown.store (f.duckNow, std::memory_order_relaxed);
+            }
+        }
+
         raise (f.peak, peakOf (wet, n));
 
         float start, step;
@@ -4728,7 +4804,9 @@ void Mixer::process (const float* const* raw, const float* const* feed, int numI
             // The same send into that monitor's in-ears output while it is live.
             if (const bool twin = outs[(size_t) (m + 1)].twin.load (std::memory_order_relaxed); twin || f.earG[(size_t) m].now != 0.0f)
             {
-                f.earG[(size_t) m].advance (on && twin ? f.mon[(size_t) m].load (std::memory_order_relaxed) : 0.0f, fastStep, n, start, step);
+                // Its own level there once Tom has set one (1 Jan 2027); until then the monitor's send, as it always was.
+                const float own = f.ear[(size_t) m].load (std::memory_order_relaxed);
+                f.earG[(size_t) m].advance (on && twin ? (own >= 0.0f ? own : f.mon[(size_t) m].load (std::memory_order_relaxed)) : 0.0f, fastStep, n, start, step);
                 addGliding (outs[(size_t) (firstEarsOutput + m)].bus[0].data(), wet, start, step, n);
                 addGliding (outs[(size_t) (firstEarsOutput + m)].bus[1].data(), wet, start, step, n);
                 addSide (outs[(size_t) (firstEarsOutput + m)], start, step);

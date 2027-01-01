@@ -285,6 +285,8 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **Feeds** (an effect slot) | Every channel's send to this effect, one fader each. The same sends as on each channel's Sends page. |
 | **Reset** (an effect slot's Setup page) | Name, colour, effect and EQ back to a fresh slot's. Levels and sends stay. |
 | **+ IEM** (after a monitor's name on an effect's Sends page) | That send also feeds the same person's in-ears. |
+| **Duck key**, **Depth**, **Thresh**, **Rel** (an effect slot's Setup page) | Duck: the channel that turns this effect down while it sounds, how far it dips, how loud the key must be, and how long the effect takes to come back. The small figure beside them is how far it is down now. |
+| **Tom IEM** (an effect's Sends page; the monitor's own name) | The effect's own level in that person's in-ears. Until it is moved it follows the monitor's fader, which then reads **+ IEM**. |
 | **Remove FX** | Clears the slot, switches it off, takes away every send to it and takes it off the screens. **+ FX** brings a fresh one back. |
 | **OFF** (under a name on the FX faders) | That effect slot is switched off. |
 | **Harmony**, **Voice 2**, **Level 2** | The vocal harmony's first voice, its second voice and the second voice's level. |
@@ -448,7 +450,7 @@ for an effect or an output), then the button down the left that holds the contro
 | **Presets** (Mixer) | Set-ups. **Save** writes over the one loaded, **Save as** makes a new one. |
 | **Inputs**, **FX**, **Outputs** (Mixer) | The three fader banks. FX was "Effects". |
 | **+ Ch** (Mixer, after the last input fader) | Set up a spare channel (channels 10 to 12): opens its page. Shown while one is still off. |
-| **BT** (Mixer, FX bank, after the four effects; the rig computer only) | The Bluetooth fader: a phone's sound to the main output. Its **On** button lights green when it is sounding. |
+| **BT** (Mixer, the last of the Inputs since 1 Jan 2027; the rig computer only) | The Bluetooth fader: a phone's sound to the main output. Its **On** button lights green when it is sounding. |
 | **Custom** (Mixer, right end of the fader tabs) | Lit: the tabs are your own banks. Not lit: the standard Inputs, FX and Outputs |
 | **FOH** (Mixer, Outputs, the first strip) | The FOH fader: one level over the main mix and both fills, break music and Bluetooth included. Its **Mute** silences everything to the audience, break music too, and leaves the monitors and the in-ears (`docs/mixer.md`, "The FOH fader") |
 | **FOH MUTED** (red chip, every screen) | The FOH mute is on. A tap unmutes |
