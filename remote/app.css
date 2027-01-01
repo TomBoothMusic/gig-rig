@@ -3774,7 +3774,7 @@ main { overscroll-behavior: none; }
 /* A chain's list of blocks stands still while the block's page scrolls (Tom, 1 Jan 2027, the Rec mix on the board's screen:
    "you want to go to the next chip, but you're all the way down the bottom"): it keeps to the page's height (--main-h, set in
    core.js) and scrolls on its own when it is longer. The Rec mix, the Remaster window and the mixer's channel and output pages. */
-.chain-page > .rail { top: 8px; max-height: calc(var(--main-h, 100vh) - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 2px; }
+.chain-page > .rail { top: 8px; max-height: calc(var(--main-h, 100vh) - var(--rail-off, 16px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 2px; }
 .chain-page > .rail::-webkit-scrollbar { display: none; }
 
 /* ---------------------------------------------------------------- the shell (UI sweep, 1 Jan 2027) */
@@ -3829,3 +3829,54 @@ html.rail.has-bar .toast, html.work-full.has-bar .toast, html.book-full.has-bar 
 .bk-setrow > .btn.tiny { min-height: 38px; min-width: 52px; }
 /* Looper: every track's state word at one height, whether its inputs take one line or two. */
 .tk-top { min-height: 32px; }
+/* (The list's room, --rail-off, is measured by fitRail in screens.js: what sits above and below the chain page. In the
+   full-screen Remaster window the grid row already holds it.) */
+html.work-full .remaster > .chain-page > .rail { max-height: none; }
+
+/* ===== Effects and Mixer (UI sweep fixes, 1 Jan 2027) ===== */
+/* A landscape tablet: a channel's ten blocks fit the list whole under the page head (ten of 70 px were 29 px too many). */
+@media (orientation: landscape) and (min-height: 700px) and (max-height: 900px) { .chain-page > .rail .rail-item { min-height: 57px; } }
+/* An effect's page on an upright phone: the name never pushes ◂ ▸ onto a row of their own (they dropped 52 px on eleven
+   effects of forty-four, so the button under the thumb moved while stepping along a chain). The name and its line are cut
+   short instead; the whole name is on the block's own line under it. */
+@media (max-width: 520px) {
+    .page-head.fx-head { flex-wrap: nowrap; }
+    .page-head.fx-head .page-title { flex: 1 1 0; }
+    .page-head.fx-head .page-title b { display: block; white-space: nowrap; text-overflow: ellipsis; }
+    .page-head.fx-head .page-title small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .page-head.fx-head > .row { flex: none; }
+}
+/* A channel's Sends: all on one row where the screen is wider than a phone (the board's eighth send wrapped, +235 px). */
+@media (min-width: 601px) { .send-faders.ch-sends { grid-template-columns: repeat(var(--sends, 8), minmax(56px, 88px)); }
+    .send-faders.ch-sends.many { column-gap: 10px; } }
+/* A mixer block's page on the board's screen: a little less air inside its box (the Comp and Bus comp pages scrolled by 3
+   and 10 px). */
+@media (max-height: 640px) {
+    html.rail .screen-mixer > .chain-page > .pane { padding-top: 8px; padding-bottom: 8px; gap: 6px; } }
+/* The 1176's METER buttons stand 2 px lower than their column: its Sliders link moves down clear of OFF. */
+.f-1176 .gf-foot { margin-top: 4px; }
+/* Small controls made a finger wide where only their size was at fault. The bass head's Ultra Hi and Lo (34 x 28): */
+.f-bhead .bh-ultra .glit-btn { width: 40px; height: 36px; }
+/* the split panel's AMP tag (42 x 19 on a phone) and the photocell vibe's Chorus / Vibrato rocker (13 x 20 on an upright phone)
+   keep their look and answer a finger over a wider patch round them. */
+.lane-tag::after { content: ""; position: absolute; inset: -9px -4px; }
+@media (max-width: 900px) {
+    .f-uvibe .gb-btn { position: relative; }
+    .f-uvibe .gb-btn::after { content: ""; position: absolute; top: -12px; bottom: -12px; left: -22px; right: 0; }
+    .f-uvibe .gb-btn + .gb-btn::after { left: 0; right: -22px; }
+}
+/* A sheet on the board's screen may take more of its height (the Presets sheet's Save row was cut, 48 px over). */
+@media (min-width: 800px) and (min-height: 521px) and (max-height: 640px) { .sheet { max-height: 94%; } }
+/* Edit bank: the chips a little closer, so a row of eight outputs fits the sheet on a tablet (it wrapped, 16 px over). */
+.bank-picks { gap: 6px; } .chip.bank-pick { padding-left: 11px; padding-right: 11px; }
+/* A channel's preamp switches two to a row under the Gain knob, Auto across both (five in one column made the Input page's
+   row of boxes 480 px high on the board's screen). Nothing leaves its box. */
+.pre-sws { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pre-sws .pre-sw { min-width: 0; padding: 4px 6px; line-height: 1.1; }     /* "Air Drive" on two lines keeps the height */
+.pre-sws .pre-sw.auto { grid-column: 1 / -1; }
+/* A channel's Order page on the board's screen: rows 4 px shorter, so the seven blocks and the OUT line fit (23 px over). */
+@media (max-height: 640px) { html.rail .screen-mixer .forder-main, html.rail .screen-mixer .forder-open { min-height: 54px; } }
+/* An effect's page a few px too tall (upright phone: chorus 9, tremolo 8, gate 6; landscape tablet: photocell vibe 10, gold
+   overdrive 7, amp 6): less air above and below inside its box. */
+@media (max-width: 520px) { .pedal-page > .blocks.solo { padding-top: 8px; padding-bottom: 6px; } }
+@media (orientation: landscape) and (min-height: 700px) { html.rail .pedal-page > .blocks.solo { padding-top: 6px; padding-bottom: 6px; } }
