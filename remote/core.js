@@ -1399,7 +1399,7 @@ GR.recordSoundcheck = (c) =>
             const here2 = () => { close(); GR.send ({ op: 'check.rec', name: c.name, stems, now: true }, true); };
             return [
                 h ('p', { class: 'ask-text', text: 'Records a new recording through the mix as it is now. The old one is not changed. Press Rec again to end it.' }),
-                h ('div', { class: 'choices' },
+                h ('div', { class: 'choices rec-again' },
                     c.on ? h ('button', { class: 'choice', onclick: here2 }, h ('b', { text: 'From here' }), h ('small', { text: 'Starts now, to the end of this song.' })) : null,
                     songs.length > 1 ? h ('button', { class: 'choice', onclick: () => go (at) }, h ('b', { text: 'This song' }), h ('small', { text: 'From its start: ' + (at + 1) + '. ' + ((here && here.song) || 'Start') })) : null,
                     h ('button', { class: 'choice', onclick: () => go (-1) }, h ('b', { text: 'Whole recording' }), h ('small', { text: 'From the top: ' + barClock (c.len || 0) })),
