@@ -19,7 +19,7 @@ GR.makeDemoRig = (data) =>
     let lo, perSong, commands = 0, bm, tuner, pages, expd, byeUntil = 0;
 
     // Track states, as in the rig: 0 empty, 1 armed, 2 recording, 3 closing, 4 playing, 5 overdubbing, 6 stopping, 7 stopped
-    const freshLooper = () => ({ bank: 0, cur: 0, bar: 0, t0: 0, tracks: Array.from ({ length: 6 }, () => ({ s: 0, a: false, d: false, u: false, len: 0, start: 0, at: 0, next: 4, last: 0, downAt: 0, hold: 0 })) });
+    const freshLooper = () => ({ bank: 0, cur: 0, rec: -1, bar: 0, t0: 0, tracks: Array.from ({ length: 6 }, () => ({ s: 0, a: false, d: false, u: false, len: 0, start: 0, at: 0, next: 4, last: 0, downAt: 0, hold: 0 })) });
 
     /** A song captured before 2 Dec 2026 lists the RC-600's 11 switches: the board's own seven (src/Pedal.h) are added. */
     const allSwitches = (list) =>
@@ -437,7 +437,7 @@ GR.makeDemoRig = (data) =>
     const startRecording = (i, at, depth) =>
     {
         const t = lo.tracks[i];
-        t.start = at; t.a = false; t.d = false; t.u = false;
+        t.start = at; t.a = false; t.d = false; t.u = false; lo.rec = i;
         setState (i, 2, depth);
     };
 
@@ -482,7 +482,7 @@ GR.makeDemoRig = (data) =>
             }
             else if (t.s === 1)     t.s = 0;
             else if (t.s === 2)     { if (lo.bar > 0) { t.s = 3; t.at = t.start + Math.max (1, Math.round ((at - t.start) / lo.bar)) * lo.bar; if (t.at <= at) closeRecording (i, t.at, depth); } else closeRecording (i, at, depth); }
-            else if (t.s === 4)     { finishOthers (i, at, depth); t.d = true; t.u = false; setState (i, 5, depth); }
+            else if (t.s === 4)     { finishOthers (i, at, depth); t.d = true; t.u = false; lo.rec = i; setState (i, 5, depth); }
             else if (t.s === 5)     setState (i, 4, depth);
             else if (t.s === 7 || t.s === 6) { if (t.s === 7) t.start = L.ret === 0 && lo.bar > 0 ? t.start : nextBar (at) - (lo.bar > 0 ? lo.bar : 0); setState (i, 4, depth); }
         }
@@ -494,7 +494,15 @@ GR.makeDemoRig = (data) =>
         }
         else if (kind === 'stop')       { if (t.s === 2) closeRecording (i, at, depth); if (t.s === 1) t.s = 0; else if (t.s !== 0) stop (i, at); }
         else if (kind === 'clear')      { Object.assign (t, { s: 0, a: false, d: false, u: false, len: 0 }); if (! lo.tracks.some ((x) => x.a || x.s !== 0)) { lo.bar = 0; } }
-        else if (kind === 'undo')       { if (! t.a) return; if (t.u) { t.u = false; } else { t.u = true; } if (t.s === 5) t.s = 4; }
+        else if (kind === 'undo')
+        {
+            // As Looper::undo: a take being recorded is thrown away; an overdub is undone or redone; a track holding
+            // only its first recording is emptied (Tom, 23 Nov 2026), so it shows blue and the next press records afresh.
+            if (t.s === 1 || t.s === 2 || t.s === 3) { act (i, 'clear', depth); return; }
+            if (t.s === 5) t.s = 4;
+            if (t.d)        t.u = ! t.u;
+            else if (t.a)   act (i, 'clear', depth);
+        }
         else if (kind === 'undoOrClear') { if (t.s === 7) act (i, 'clear', depth); else act (i, 'undo', depth); }
     };
 
@@ -526,7 +534,8 @@ GR.makeDemoRig = (data) =>
     {
         if (tgt === 80) return allStartStop (depth);
         const current = tgt >= 66 && tgt < 77;
-        const track = current ? lo.cur : Math.floor (tgt / 11), kind = kindNames[current ? tgt - 66 : tgt % 11];
+        const kind = kindNames[current ? tgt - 66 : tgt % 11];
+        const track = current ? (kind === 'undo' && lo.rec >= 0 ? lo.rec : lo.cur) : Math.floor (tgt / 11);     // undo acts on the last thing recorded, as the Looper
         if (kind && track >= 0 && track < 6) act (track, kind, depth);
     }
 
@@ -547,6 +556,16 @@ GR.makeDemoRig = (data) =>
         else if (what === 'clearAll')   clearAll();
         else if (what === 'bank')       lo.bank = 1 - lo.bank;
         else if (what)                  act (track, what, 0);
+    };
+
+    // A hold's undo acts only on a track that was running when the switch went down; a hold's "undo or clear" clears a
+    // stopped one (Looper's hold, p.stateBefore): a hold on a stopped or empty track's rec/play switch undoes nothing.
+    const runHold = (what, track, before) =>
+    {
+        const running = before === 2 || before === 3 || before === 4 || before === 5 || before === 6;
+        if (what === 'undo')                { if (running) act (track, 'undo', 0); }
+        else if (what === 'undoOrClear')    { if (before === 7) act (track, 'clear', 0); else if (running) act (track, 'undo', 0); }
+        else run (what, track);
     };
 
     const startedPlaying = (kind) =>
@@ -587,14 +606,14 @@ GR.makeDemoRig = (data) =>
         const d = GR.describe (lay().banks[bank][sw]);
         if (! d.fn) return;
         const plan = plans[d.fn.words] || [];
-        const track = d.track === null ? 0 : d.track < 0 ? lo.cur : d.track;
-        const t = now(), again = press.last[sw] && t - press.last[sw] < 400;
+        const track = d.track === null ? 0 : d.track < 0 ? (plan[0] === 'undo' && lo.rec >= 0 ? lo.rec : lo.cur) : d.track;
+        const t = now(), again = press.last[sw] && t - press.last[sw] < 400, before = lo.tracks[track].s;
         press.last[sw] = t;
 
         if (again && plan[2]) { run (plan[2], track); press.last[sw] = 0; }
         else run (plan[0], track);
 
-        if (plan[1]) press.timers[sw] = setTimeout (() => run (plan[1], track), 2000);
+        if (plan[1]) press.timers[sw] = setTimeout (() => runHold (plan[1], track, before), 2000);
     };
 
     const tick = (t) =>
@@ -664,7 +683,7 @@ GR.makeDemoRig = (data) =>
 
         const tracks = lo.tracks.map ((tr, i) =>
         {
-            const sounding = (tr.s === 4 || tr.s === 5 || tr.s === 6) && tr.a && ! tr.u, taking = tr.s === 2 || tr.s === 3 || tr.s === 5;
+            const sounding = (tr.s === 4 || tr.s === 5 || tr.s === 6) && tr.a, taking = tr.s === 2 || tr.s === 3 || tr.s === 5;
             const pk = sounding || taking ? wobble (i) * 0.5 * (lay().tracks[i].level / 100) : 0;
 
             if (pk > 0)
