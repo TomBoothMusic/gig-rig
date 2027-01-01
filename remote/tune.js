@@ -202,6 +202,7 @@ GR.tunePage = (root, page, back) =>
 
     if (! st.open || st.rec !== page.name || (page.file && st.file !== page.file))
     {
+        GR.ui.tunePanel = null;         // a vocal picked afresh opens on Correction, not on the card used last time
         pickFile (root, page, leave);
         return;
     }

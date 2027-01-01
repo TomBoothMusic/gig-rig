@@ -2191,9 +2191,9 @@ GR.screens.tools = (root) =>
             tunerOn && GR.ui.strobeHidden ? h ('button', { class: 'btn primary', onclick: () => { GR.ui.strobeHidden = false; GR.render(); } }, 'Full-screen strobe') : null,
             h ('p', { class: 'hint', text: GR.strobe.words (s) }),
             h ('div', { class: 'row wrap' },
-                h ('label', { class: 'field grow' }, 'Mute', GR.select ([{ id: 'guitars', label: 'Guitars only' }, { id: 'main', label: 'Main mix' }, { id: 'nothing', label: 'Nothing' }],
+                h ('label', { class: 'field grow tuner-mute' }, 'Mute', GR.select ([{ id: 'guitars', label: 'Guitars only' }, { id: 'main', label: 'Main mix' }, { id: 'nothing', label: 'Nothing' }],
                     GR.strobe.silence (tu), (v) => { tu.silence = v; tu.mutes = v !== 'nothing'; GR.send ({ op: 'tuner.set', key: 'silence', value: v }, true).then (() => GR.render()); GR.render(); }, 'Mute while tuning')),
-                h ('label', { class: 'field grow' }, 'Input', GR.select (sockets, tu.socket, (v) => { tu.socket = Number (v); GR.send ({ op: 'tuner.set', key: 'socket', value: Number (v) }, true); }, 'Listen to')),
+                h ('label', { class: 'field grow tuner-in' }, 'Input', GR.select (sockets, tu.socket, (v) => { tu.socket = Number (v); GR.send ({ op: 'tuner.set', key: 'socket', value: Number (v) }, true); }, 'Listen to')),
                 h ('label', { class: 'field' }, 'A =', GR.select ([432, 436, 437, 438, 439, 440, 441, 442, 443, 444].map ((hz) => ({ id: hz, label: hz + ' Hz' })).concat (
                     [432, 436, 437, 438, 439, 440, 441, 442, 443, 444].includes (tu.reference) ? [] : [{ id: tu.reference, label: tu.reference + ' Hz' }]), tu.reference,
                     (v) => { tu.reference = Number (v); GR.send ({ op: 'tuner.set', key: 'reference', value: Number (v) }, true); }, 'Tune A to')),
@@ -2457,7 +2457,7 @@ GR.screens.record = (root) =>
 {
     const m = GR.state.mixer, r = m.rec, live0 = (GR.live || {}).rec || {};
     const page = GR.ui.recPage;
-    const go = (to) => { GR.ui.recPage = to; GR.render(); };
+    const go = (to) => { GR.ui.recPage = to; GR.toTop(); GR.render(); };
     // The Remix and Remaster windows take the whole screen (Tom, 28 Dec 2026: no need to go into other menus, and it tells them
     // apart from the live pages); Exit is their way out, and leaving the Record screen any other way ends it too (workFullOff).
     const full = !! (page && (page.kind === 'remix' || page.kind === 'remaster' || page.kind === 'tune'));
@@ -2572,7 +2572,7 @@ GR.screens.record = (root) =>
                                  h ('button', { class: 'btn danger', disabled: ! mv.n, onclick: () => GR.ask ('Forget every move remembered for this recording?', 'Clear', () => act ({ clear: true })) }, 'Clear'))];
                      } }) }, moves.n ? 'Moves ' + moves.n : 'Moves'),
                  h ('button', { class: 'btn', title: 'The mixer\'s effects', onclick: () => { GR.ui.mixPage = null; GR.go ('mixer'); } }, 'Mixer'),
-                 h ('button', { class: 'btn', title: 'The master chain', onclick: () => go ({ kind: 'mix' }) }, 'Chain')])),
+                 h ('button', { class: 'btn', title: 'The master chain', onclick: () => go ({ kind: 'mix', from: 'remix' }) }, 'Chain')])),
             songs.length ? songRow : h ('p', { class: 'hint', text: chk.on || chk.paused ? 'One song.' : 'Pick a recording, then Remix.' }),
             h ('div', { class: 'remix-body' },
                 h ('div', { class: 'send-faders rec-faders remix-faders' },
@@ -2637,7 +2637,9 @@ GR.screens.record = (root) =>
         if (GR.cameInto ('rec')) GR.ui.recRail = 0;
         const picked = GR.clamp (GR.ui.recRail || 0, 0, items.length - 1);
         root.append (
-            pageHead (() => go (null), 'Record', 'Rec mix', r.hear ? 'On main' : 'File only'),
+            // Opened from the Remix window's Chain, Back goes back there (Tom found it went to the Record front page).
+            page.from === 'remix' ? pageHead (() => go ({ kind: 'remix' }), 'Remix', 'Rec mix', r.hear ? 'On main' : 'File only')
+                                  : pageHead (() => go (null), 'Record', 'Rec mix', r.hear ? 'On main' : 'File only'),
             recBar.build(),
             chainPage (items, picked, (n) => { GR.ui.recRail = n; GR.render(); }));
         GR.onLive = recBar.live;
@@ -2664,10 +2666,11 @@ GR.screens.record = (root) =>
             const c = l.check || {}, p = l.copy || {}, cl = l.client || {};
             if (!! cl.on !== wasClient) { wasClient = !! cl.on; if (! cl.on && cl.result) GR.toast (cl.result, !! cl.failed); GR.render(); return; }
             if (!! c.on !== wasCheck || !! p.on !== wasCopy) { wasCheck = !! c.on; wasCopy = !! p.on; GR.render(); return; }
-            line.textContent = c.on ? 'Soundcheck: ' + c.name + ', ' + recClock (c.pos || 0) + ' of ' + recClock (c.len || 0) + (c.missed > 0 ? '. Drive dropouts: ' + c.missed : '') + (c.loops ? '. ' + c.loops : '')
+            // One line, cut with "..." where it is long (the player bar names the song and the time); a dropout warning comes first.
+            line.textContent = c.on ? (c.missed > 0 ? 'Drive dropouts: ' + c.missed + '. ' : '') + 'Soundcheck: ' + c.name + ', ' + recClock (c.pos || 0) + ' of ' + recClock (c.len || 0) + (c.loops ? '. ' + c.loops : '')
                 : p.on ? p.now + ' (' + Math.round ((p.done || 0) * 100) + '%). Leave the drive in.'
                 : p.result ? p.result : Number (recs.free || 0).toFixed (0) + ' GB free';
-            line.className = 'hint' + ((p.failed && ! p.on && ! c.on) || c.missed > 0 ? ' bad' : '');
+            line.className = 'hint one-line' + ((p.failed && ! p.on && ! c.on) || c.missed > 0 ? ' bad' : '');
         };
         GR.onLive ({ check: liveCheck, copy: liveCopy });
     };
@@ -2712,7 +2715,7 @@ GR.screens.record = (root) =>
                 h ('button', { class: 'choice' + (withLoops ? ' on' : ''), 'aria-pressed': withLoops ? 'true' : 'false', disabled: playing || ! (x.check > 0), onclick: () => { GR.ui.recLoops = ! withLoops; GR.render(); } },
                     h ('b', { text: withLoops ? 'Footwork: on' : 'Footwork: off' }), h ('small', { text: 'Looper, kicks, FX switches, pedal, as played.' }))),
             group ('Post production', '#f2a93b',
-                h ('button', { class: 'choice', disabled: ! (x.check > 0) || playing || !! liveMaster.on, onclick: () => go ({ kind: 'tune', name: x.name }) },
+                h ('button', { class: 'choice', disabled: ! (x.check > 0) || playing || !! liveMaster.on, onclick: () => { GR.ui.tunePanel = null; go ({ kind: 'tune', name: x.name }); } },
                     h ('b', { text: '1  Tune vocal' }), h ('small', { text: x.check > 0 ? 'Optional. Gentle pitch fix of a raw vocal.' : 'No raw files.' })),
                 h ('button', { class: 'choice', disabled: ! (x.check > 0) || !! liveMaster.on,
                         onclick: () => GR.send ({ op: 'check.start', name: x.name, loop: false, loops: true }, true)
@@ -2807,7 +2810,7 @@ GR.screens.record = (root) =>
         line.textContent = x.note ? x.note
             : x.on ? (x.lost > 0 ? 'Drive too slow: ' + x.lost + ' samples dropped from the files (live sound unaffected).' : 'Recording ' + x.files + ' files, 0 dropped.')
             : x.files > 0 ? 'Last: ' + x.files + ' files in ' + x.folder : 'Stopped';
-        line.className = 'hint' + (x.note || x.lost > 0 ? ' bad' : '');
+        line.className = 'hint one-line' + (x.note || x.lost > 0 ? ' bad' : '');
         room.textContent = Number (x.free || 0).toFixed (0) + ' GB free, about ' + Number (x.hours || 0).toFixed (1) + ' h';
         (x.pk || []).forEach ((p, i) => { if (meters[i]) meters[i].style.width = Math.round (GR.meterPos (p) * 100) + '%'; });
     };
@@ -2816,6 +2819,19 @@ GR.screens.record = (root) =>
 };
 
 // ---------------------------------------------------------------- Rig
+
+let lastHistory = null;        // the Rig page's History card: the last answer, drawn at once on a redraw
+
+// A Rig page of its own opens at its top; Back puts the Rig list back where it was, at the card that was pressed.
+GR.rigGo = (to) =>
+{
+    const m = document.getElementById ('main');
+    if (to && ! GR.ui.rigPage && m) GR.ui.rigScroll = m.scrollTop;
+    GR.ui.rigPage = to;
+    GR.toTop();
+    GR.render();
+    if (! to && m) m.scrollTop = GR.ui.rigScroll || 0;
+};
 
 GR.screens.rig = (root) =>
 {
@@ -2851,14 +2867,14 @@ GR.screens.rig = (root) =>
     {
         const busy = !! (live0.backup && live0.backup.on);
         root.append (
-            pageHead (() => { GR.ui.rigPage = null; GR.render(); }, 'Rig', 'Put back', place.name ? place.name : 'No drive'),
+            pageHead (() => { GR.rigGo (null); }, 'Rig', 'Put back', place.name ? place.name : 'No drive'),
             placeChips,
             backupLine,
             place.list.length
                 ? h ('div', { class: 'choices' }, place.list.map ((x) => h ('button', { class: 'choice', disabled: busy,
                         onclick: () => GR.ask ('Put back the backup "' + x.name + '" from "' + place.name + '"? Songs, presets, mixer set-ups and settings go back to how they were then. '
                                              + 'What is there now is kept on this computer first. Nothing changes until the app restarts.', 'Put back',
-                                             () => GR.send ({ op: 'backup.restore', place: place.name, name: x.name }).then (() => { GR.ui.rigPage = null; GR.render(); })) },
+                                             () => GR.send ({ op: 'backup.restore', place: place.name, name: x.name }).then (() => { GR.rigGo (null); })) },
                     h ('b', { text: x.name }), h ('small', { text: x.files + ' files, ' + Number (x.mb).toFixed (1) + ' MB, ' + x.build }))))
                 : h ('p', { class: 'hint', text: 'No backups on "' + place.name + '".' }));
         watchBackup (backupLine);
@@ -2912,7 +2928,7 @@ GR.screens.rig = (root) =>
                 : h ('button', { class: 'choice', disabled: ! place.name, onclick: () => GR.ask ('Back up to "' + place.name + '"? ' + (place.usb ? 'USB copying can click the audio: not during a set.' : 'A copy on this computer does not save you if the computer dies: use a USB stick too.'), 'Back up',
                         () => order ({ op: 'backup.make', place: place.name })) },
                     h ('b', { text: 'Back up now' }), h ('small', { text: place.name ? 'To "' + place.name + '".' : 'No drive.' })),
-            h ('button', { class: 'choice go', disabled: busy || ! place.list.length, onclick: () => { GR.ui.rigPage = { kind: 'restore' }; GR.render(); } },
+            h ('button', { class: 'choice go', disabled: busy || ! place.list.length, onclick: () => { GR.rigGo ({ kind: 'restore' }); } },
                 h ('b', { text: 'Put one back' }), h ('small', { text: place.list.length + (place.list.length === 1 ? ' backup' : ' backups') + ' on "' + place.name + '".' }))),
         backupLine);
 
@@ -3031,7 +3047,9 @@ GR.screens.rig = (root) =>
             h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'health.test' }, true) }, 'Test the warning')));
     // A test day (crashes and restarts made on purpose) is left out of the comparison; tap a day's name to mark it or take the mark off.
     const markTestDay = (d, on) => GR.send ({ op: 'health.testDay', d, on }, true).then (readHistory);
-    const readHistory = () => GR.send ({ op: 'health.log' }, true).then ((r) =>
+    // The last answer is drawn at once on every redraw and the fresh one replaces it: drawn empty and filled a moment later, the
+    // card grew under the page and the Rig page crept 121 px further down at every redraw once scrolled past it.
+    const showHistory = (r) =>
     {
         const log = (r && r.log) || { days: [] };
         histLine.textContent = ! r || r.ok === false ? 'The history did not arrive.'
@@ -3045,7 +3063,9 @@ GR.screens.rig = (root) =>
             h ('td', { class: d.hot ? 'lv1' : '', text: String (d.hot) }),
             h ('td', { class: d.peak >= 175 ? 'lv2' : d.peak >= 100 ? 'lv1' : '', text: d.peak + '%' }),
             h ('td', { class: d.crash ? 'lv2' : '', text: String (d.crash) }))));
-    });
+    };
+    const readHistory = () => GR.send ({ op: 'health.log' }, true).then ((r) => { if (r && r.ok !== false) lastHistory = r; showHistory (r); });
+    if (lastHistory) showHistory (lastHistory);
     readHistory();
 
     // ---- the clock: the computer's own time, shifted by hand when it is wrong (the computer's clock is never touched) ----
@@ -3137,7 +3157,7 @@ GR.screens.rig = (root) =>
 
     // The start-up check's door: one big button, coloured by the worst line (Tom: before every gig).
     const startWord = h ('small');
-    const startButton = h ('button', { class: 'choice go start-door', onclick: () => { GR.ui.rigPage = { kind: 'start' }; GR.render(); } },
+    const startButton = h ('button', { class: 'choice go start-door', onclick: () => { GR.rigGo ({ kind: 'start' }); } },
         h ('b', { text: 'Start-up check' }), startWord);
 
     // Shut down (Tom, 18 Dec 2026, as his desks do): the computer shuts down the ordinary way, then the wall switch is safe.
@@ -3214,7 +3234,7 @@ function startCheck (root)
     const tiles = {};
     const meters = h ('div', { class: 'start-meters' });
     const meterRows = {};
-    const back = () => { GR.ui.rigPage = null; GR.render(); };
+    const back = () => { GR.rigGo (null); };
 
     // Where a tap on a tile goes: the place that fixes it.
     const goes = {

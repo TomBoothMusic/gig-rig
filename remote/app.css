@@ -3776,3 +3776,73 @@ main { overscroll-behavior: none; }
    core.js) and scrolls on its own when it is longer. The Rec mix, the Remaster window and the mixer's channel and output pages. */
 .chain-page > .rail { top: 8px; max-height: calc(var(--main-h, 100vh) - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 2px; }
 .chain-page > .rail::-webkit-scrollbar { display: none; }
+
+/* ---- Record, Tools and Rig (UI sweep fixes, 1 Jan 2027) ---- */
+/* A Record page's status line stays one line (a soundcheck's long line pushed every card down and off the board's screen). */
+.screen-record p.hint.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The Loops sheet on a short screen (the board's): shorter buttons, so two rows of loops show in place of one and a half. */
+@media (max-height: 700px) and (min-width: 700px) {
+    .lb-list { margin-bottom: 6px; }
+    .lb-list .lb-pick { min-height: 42px; padding-top: 4px; padding-bottom: 4px; }
+    .lb-len, .lb-go { min-height: 44px; }
+}
+/* "Record again" on a short screen: its four choices shorter, so Stems and Cancel show with no scroll inside the sheet. */
+@media (max-height: 700px) { .choices.rec-again { gap: 6px; } .choices.rec-again .choice { min-height: 0; padding-top: 7px; padding-bottom: 7px; } }
+/* With the player bar up on a short screen (the board's: 59 px less) the Files list and the start-up check draw tighter, so
+   each still stands still. Nothing moves place. */
+@media (max-height: 700px) {
+    html.has-bar .rec-files { gap: 0 24px; line-height: 1.3; }
+    html.has-bar .screen-record .card { padding-top: 10px; padding-bottom: 10px; }
+    html.has-bar .start-page { gap: 8px; }
+    html.has-bar .start-top { gap: 8px; }
+    html.has-bar .start-grid { gap: 8px; }
+    html.has-bar .start-banner { font-size: 28px; padding-top: 4px; padding-bottom: 4px; }
+    html.has-bar .start-top .choice { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+    html.has-bar .start-meters { gap: 1px; }
+    html.has-bar .start-tile { min-height: 72px; padding-top: 8px; padding-bottom: 8px; }
+}
+/* The Remix window on an upright phone: its head's buttons take the line under the title and a little less padding, so all six
+   fit (Chain ran 48 px off the screen). */
+@media (max-width: 520px) { .remix .page-head > .row { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; gap: 6px 4px; }
+                            .remix .page-head > .row > .btn { min-width: 40px; padding-left: 7px; padding-right: 7px; font-size: 14px; } }
+/* The Speakers knob: room under the dial, so the scale's ends (oo, +10) stay clear of the value box. */
+.remix-speakers .mk-dial { margin-bottom: 18px; }
+/* The player bar on an upright phone: the title on the first line with the close button (it was squeezed to one letter),
+   the buttons on the second, the timeline on the third. */
+@media (max-width: 520px) {
+    .player-bar .bar-head { order: 1; flex: 1 1 0; }
+    .player-bar .bar-close { order: 2; height: 36px; }
+    .player-bar .bar-btns { order: 3; flex: 1 1 100%; justify-content: space-between; }
+}
+/* The Rec mix EQ's top row on the board's screen: "EQ on" on one line and the band buttons a little closer, so LPF stays on
+   the row with the others (it dropped alone onto a second row). */
+@media (min-width: 900px) and (max-width: 1100px) {
+    .screen-record .eq-head-up > label.inline { white-space: nowrap; }
+    .screen-record .eq-head-up .eq-bands { flex-wrap: nowrap; gap: 2px; }
+    .screen-record .eq-head-up .eq-bands .chip { padding-left: 3px; padding-right: 3px; }
+}
+/* The Rec mix and the Remaster window on an upright phone: faces kept inside the pane (they ran past the screen's edge). */
+@media (max-width: 520px) {
+    .screen-record .f-sat .gb-row { flex-wrap: wrap; }
+    .screen-record .ms-bar { grid-template-columns: repeat(3, 1fr); }
+    .screen-record .pan-row { grid-template-columns: 1fr 46px auto; gap: 6px 6px; padding-left: 8px; padding-right: 8px; }
+    .screen-record .pan-name { font-size: 13px; }
+    .screen-record .rec-order-row { gap: 6px; padding-left: 8px; padding-right: 8px; }
+    .screen-record .rec-order-row .btn { min-width: 44px; }
+    html.work-full .remaster > .chain-page { grid-template-columns: 66px minmax(0, 1fr); gap: 8px; }
+    html.work-full .remaster > .chain-page > .rail .rail-item { flex-direction: column; justify-content: center; gap: 2px; padding: 4px 2px; text-align: center; font-size: 10px; }
+}
+/* Tune vocal on an upright phone: the picture a little shorter and the transport closer, so Correction and Keep fit the screen. */
+@media (max-width: 520px) {
+    html.work-full .tv-pic { height: clamp(150px, 25vh, 260px); }
+    .tv-transport { gap: 6px; margin: 6px 0; }
+    .tv-transport .tv-ab { min-width: 110px; }
+}
+/* Tools, the tuner: Input wider than Mute, so "Auto (guitar being played)" is not cut on the board's screen. */
+.field.grow.tuner-mute { flex: 1 1 140px; } .field.grow.tuner-in { flex: 1 1 250px; }
+/* Rig, Brightness on an upright phone: the two columns of choices closer, so "Picture", "Sunset" and "7:00 pm" are not cut. */
+@media (max-width: 520px) { .dim-how { column-gap: 8px; } .dim-how .inline { gap: 6px; } .dim-how select { padding-left: 6px; padding-right: 2px; font-size: 14px; } }
+/* A Record page on a phone: the Files list closer (upright), and the buttons a little shorter on its side, so the Files list and
+   a channel's Rec point fit with no scroll. */
+@media (max-width: 520px) { .rec-files { gap: 0 24px; line-height: 1.25; } }
+@media (max-height: 420px) { .screen-record .choice { min-height: 48px; padding-top: 6px; padding-bottom: 6px; } .screen-record .card { padding-top: 8px; padding-bottom: 8px; } }
