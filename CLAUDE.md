@@ -387,8 +387,8 @@ off `Mixer::recordWithoutMixing` still records the sockets. Screen: `src/Recordi
 `reclevel`/`recpan` keys and the `[recording]` sections are saved in act files on Tom's disk:
 never rename, only add.
 
-**The Record screen by job** (Tom, 29 Dec 2026; `docs/recording.md`, "The Record screen, by job"): front page Tonight / After the gig (Files is its own page),
-a recording's page Play it back / Make a new mix (1 Tune vocal, 2 Remix, 3 Remaster) / Look after it; the recording mix's row is the "master chain" on every page;
+**The Record screen by job** (Tom, 29 Dec 2026; `docs/recording.md`, "The Record screen, by job"): front page Record setup / Post production (Files is its own page),
+a recording's page Playback / Post production (1 Tune vocal, 2 Remix, 3 Remaster, 4 Client copy) / Manage (names of 1 Jan 2027, Tom: desk words; was Tonight, After the gig, Play it back, Make a new mix, Look after it); the recording mix's row is the "master chain" on every page;
 channels and effects are drawn in their mixer colours (`channelColour`, `fxColour`). Only buttons moved: the same orders.
 **4 Client copy** (Tom, 29 Dec 2026; `docs/recording.md`, "The client copy"; not tried by Tom): `src/ClientCopy.*` makes a master into
 "<song> - <date>.mp3" (320 kbps, `lame` or `ffmpeg` through `launch::run` at nice 19 on its own thread; neither there, a 16-bit WAV) in the
@@ -579,6 +579,11 @@ head its cab, played inside the model at 48 kHz, and its own trims, so the amp s
 `treble`, `presence` (5 = flat) are an EQ between the capture and its cab, turned on the amp face's own knobs. **All at 5 is the capture as before, sample for
 sample** (a check). They are **kept per capture** in `Amp models/Amp tones.txt` (`<capture> = b m t p`; file and layout on Tom's disk, never rename):
 `ParamInfo::kept` settings are never taken from a preset or song by a chain, and the chain's model mirrors the effect's own value (`Chain::mirrorKeptSettings`).
+**The bass head's own tone controls** (1 Jan 2027, Tom: the EQ built into the SVT; `docs/effects.md`, the section of that name; **not heard by
+Tom until he says so**): amp settings `hbass`, `hmid`, `hfreq` (five places), `htreble`, `ultrahi`, `ultralo` after `reverb`, the manual's
+figures at its named frequencies, after the capture and before its cab, **kept per capture** as the line's fifth to tenth figures in
+`Amp tones.txt` (written only once one is away from flat). **All at 5 with both buttons out is the amp as before, sample for sample** (a check).
+Only the bass head's face (`amp.head`, `HEADTONE` in `remote/gear.js`) shows them; every other amp face leaves them off. Ids: never rename.
 **The makers' logos** (30 Dec 2026; `docs/remote.md`, "The makers' logos"): SVGs in Tom's `Documents/GigRig/Gear logos/<maker>.svg`, only shapes and plain colours
 taken (`gearnames::readLogos`), state `gearLogos`, drawn by `GR.gearLogo`; **never commit a logo**; the folder's name is on Tom's disk. The stack-in-a-box
 pedal (`marshall`) is retired from the Add list (Tom, 30 Dec 2026: his high gain amp captures replace it); saved chains still load it.
