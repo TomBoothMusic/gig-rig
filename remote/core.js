@@ -2271,13 +2271,17 @@ GR.fitBoardLook = () =>
     const plate = document.querySelector ('.bl-plate');
     if (! plate) return;
     const box = plate.getBoundingClientRect(), tabs = document.querySelector ('.tabs');
+    // Where the plate's top is with the screen scrolled to its start: the plate's top on screen moves up as the page scrolls,
+    // and sized from that the switches grew with every scroll down and made the page longer still (Tom, 1 Jan 2027, a phone
+    // on its side: they grew when he scrolled past the bottom).
+    const main = plate.closest ('main'), top = box.top + (main ? main.scrollTop : 0);
     const tb = tabs ? tabs.getBoundingClientRect() : null;
-    const bottom = tb && tb.top > box.top + 40 ? tb.top : window.innerHeight;
-    const sig = [box.width, box.top, bottom].map (Math.round).join (',');
+    const bottom = tb && tb.top > top + 40 ? tb.top : window.innerHeight;
+    const sig = [box.width, top, bottom].map (Math.round).join (',');
     if (plate.dataset.fit === sig) return;
     plate.dataset.fit = sig;
     const caps = !! plate.querySelector ('.bl-cap');
-    const room = bottom - box.top - 10 - 2 * 8 - 2 * 10;        // the plate's own padding and the gaps between the rows
+    const room = bottom - top - 10 - 2 * 8 - 2 * 10;        // the plate's own padding and the gaps between the rows
     const scr = Math.max (40, Math.floor (Math.min ((box.width - 12) / 6 * .8, room / 3 / (caps ? 1.66 : 1.46))));
     plate.style.setProperty ('--scr', scr + 'px');
     GR.boardScr = scr;
