@@ -14,7 +14,9 @@ attack; docs/mixer.md, "The compressors, made as the originals"). The outputs' c
 not touched.
 
 A copy of each act it changes is kept first in the folder "Before Auto" beside the acts (the app does not list it). It
-never writes over a copy that is already there, so running it twice keeps the first copy. --undo puts the copies back.
+never writes over a copy that is already there, so running it twice keeps the first copy. --undo puts the copies back
+(tools/_keep.py: what it would write over is kept first in "Before undo <time>", an act changed after --go is listed,
+and the folder is renamed "Before Auto (undone <time>)" so a later --go starts afresh).
 
   python3 tools/acts_to_auto.py ~/Documents/GigRig/Mixer/Acts            (says what it would do, changes nothing)
   python3 tools/acts_to_auto.py ~/Documents/GigRig/Mixer/Acts --go       (does it)
@@ -24,9 +26,10 @@ The act in use is in the rig's own memory, not in its file: load the act again a
 with the Auto switch (the build after pull request 311); an older build ignores the new line and plays Manual.
 """
 import re
-import shutil
 import sys
 from pathlib import Path
+
+import _keep
 
 KEPT = 'Before Auto'
 LOWEST = -60.0          # the Threshold knob's bottom
@@ -119,20 +122,15 @@ def main():
     if not folder.is_dir():
         print(f'No such folder: {folder}')
         return 1
-    kept = folder / KEPT
-
     if '--undo' in flags:
-        copies = sorted(kept.glob('*.txt')) if kept.is_dir() else []
-        for copy in copies:
-            shutil.copy2(copy, folder / copy.name)
-            print(f'Put back: {copy.name}')
-        print(f'{len(copies)} acts put back as they were. The copies are still in "{KEPT}".')
+        n = _keep.undo([folder], KEPT)
+        print(f'{n} acts put back as they were.')
         return 0
 
     go = '--go' in flags
     changed = 0
     for act in sorted(folder.glob('*.txt')):
-        text = act.read_text(encoding='utf-8')
+        text, form = _keep.read(act)
         new, notes = to_auto(text, shift)
         print(f'{act.name}:')
         for note in notes or ['no channel compressor found']:
@@ -141,10 +139,7 @@ def main():
             continue
         changed += 1
         if go:
-            kept.mkdir(exist_ok=True)
-            if not (kept / act.name).exists():
-                shutil.copy2(act, kept / act.name)
-            act.write_text(new, encoding='utf-8')
+            _keep.write(folder, KEPT, act, new, form)
 
     if go:
         print(f'{changed} acts changed. A copy of each as it was is in "{KEPT}". Load the act again to hear it.')

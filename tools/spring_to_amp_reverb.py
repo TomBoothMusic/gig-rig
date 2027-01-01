@@ -38,7 +38,9 @@ Folders it reads (give the GigRig documents folder, ~/Documents/GigRig):
   Gear names.txt         Tom's own lines `amp: <words> = ... | look` say which captures are drawn as the combo.
 
 A copy of each file it changes goes first into "Before amp reverb" beside it (the app does not list that folder),
-never over a copy already there. --undo puts the copies back.
+never over a copy already there. --undo puts the copies back
+(tools/_keep.py: what it would write over is kept first in "Before undo <time>", a file changed after --go is
+listed, and the folder is renamed "... (undone <time>)" so a later --go starts afresh).
 
   python3 tools/spring_to_amp_reverb.py ~/Documents/GigRig            (says what it would do, changes nothing)
   python3 tools/spring_to_amp_reverb.py ~/Documents/GigRig --go       (does it)
@@ -49,9 +51,10 @@ again afterwards to hear them. Needs a build with the amp's Reverb; an older bui
 """
 import math
 import re
-import shutil
 import sys
 from pathlib import Path
+
+import _keep
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tremolo_to_vibrato import (blocks_of, values_of, capture_looks, is_combo, number, fmt, clamp, line_up,
@@ -227,12 +230,7 @@ def main():
         print('No "Effect presets" or "Songs" folder in', root)
         return 1
     if undo:
-        for sub in ('Effect presets', 'Songs'):
-            kept = root / sub / KEPT
-            if kept.is_dir():
-                for f in sorted(kept.glob('*.txt')):
-                    shutil.copy2(f, root / sub / f.name)
-                    print('put back', sub + '/' + f.name)
+        _keep.undo([root / 'Effect presets', root / 'Songs'], KEPT)
         return 0
 
     looks = capture_looks(root)
@@ -240,7 +238,7 @@ def main():
     folder = root / 'Effect presets'
     if folder.is_dir():
         for f in sorted(folder.glob('*.txt')):
-            text = f.read_text(encoding='utf-8', errors='replace')
+            text = _keep.read_text(f)
             new, notes, ways = move_preset(text, looks)
             if ways:
                 ways_by_preset[f.stem.lower()] = ways
@@ -249,15 +247,15 @@ def main():
     folder = root / 'Songs'
     if folder.is_dir():
         default = folder / 'Default sounds.txt'
-        default_presets = song_facts(default.read_text(encoding='utf-8', errors='replace'))[0] if default.is_file() else {}
+        default_presets = song_facts(_keep.read_text(default))[0] if default.is_file() else {}
         for f in sorted(folder.glob('*.txt')):
-            text = f.read_text(encoding='utf-8', errors='replace')
+            text = _keep.read_text(f)
             new, notes = move_song(text, ways_by_preset, default_presets)
             if new != text or notes:
                 plans.append((folder, f, new, notes))
 
     for folder, f, new, notes in plans:
-        text = f.read_text(encoding='utf-8', errors='replace')
+        text, form = _keep.read(f)
         if new != text:
             changed += 1
             print(('MOVED  ' if go else 'would move  ') + folder.name + '/' + f.name)
@@ -266,11 +264,7 @@ def main():
         for n in notes:
             print('    ' + n)
         if go and new != text:
-            kept = folder / KEPT
-            kept.mkdir(exist_ok=True)
-            if not (kept / f.name).exists():
-                shutil.copy2(f, kept / f.name)
-            f.write_text(new, encoding='utf-8')
+            _keep.write(folder, KEPT, f, new, form)
     print('%d file(s) %s.' % (changed, 'moved' if go else 'would change (nothing written: add --go)'))
     return 0
 

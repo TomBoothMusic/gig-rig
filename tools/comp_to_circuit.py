@@ -32,7 +32,8 @@ NOT moved: the compressor slot on the mixer's channel strips (Mixer/Acts). It wa
 purpose when the circuit was built, an act keeps a whole strip in one file, and those are Tom's to ask for.
 
 A copy of each file it changes goes first into "Before circuit compressor" beside it (the app does not list that
-folder), never over a copy already there. --undo puts the copies back.
+folder), never over a copy already there. --undo puts the copies back (see tools/_keep.py: what it would write over is kept
+first in "Before undo <time>", a file changed after --go is listed, and the folder is renamed "... (undone <time>)").
 
   python3 tools/comp_to_circuit.py ~/Documents/GigRig            (says what it would do, changes nothing)
   python3 tools/comp_to_circuit.py ~/Documents/GigRig --go       (does it)
@@ -43,9 +44,10 @@ Circuit switch (build 889 or later); an older build ignores the line and plays t
 """
 import math
 import re
-import shutil
 import sys
 from pathlib import Path
+
+import _keep
 
 KEPT = 'Before circuit compressor'
 
@@ -258,9 +260,9 @@ def preset_comps(root, names):
         f = root / 'Effect presets' / (name + '.txt')
         kept = root / 'Effect presets' / KEPT / (name + '.txt')
         if f.is_file():
-            comps += [v for _, _, v in comp_slots(f.read_bytes().decode('utf-8', errors='replace').replace('\r\n', '\n'))]
+            comps += [v for _, _, v in comp_slots(_keep.read_text(f))]
         elif kept.is_file():
-            comps += [v for _, _, v in comp_slots(kept.read_text(encoding='utf-8', errors='replace'))]
+            comps += [v for _, _, v in comp_slots(_keep.read_text(kept))]
     return comps
 
 
@@ -277,7 +279,7 @@ def move_song(text, root):
             spelled[key] = (m.group(1), (m.group(2) or '').strip())
     notes, add_after, replace = [], {}, {}
     default = root / 'Songs' / 'Default sounds.txt'
-    default_presets = chain_presets(default.read_text(encoding='utf-8', errors='replace')) if default.is_file() else {}
+    default_presets = chain_presets(_keep.read_text(default)) if default.is_file() else {}
     own_presets = chain_presets(text)
     for key, song in sets.items():
         chain, nth = key
@@ -342,18 +344,11 @@ def main():
         print('No "Effect presets" or "Songs" folder in', root)
         return 1
     if undo:
-        for sub in ('Effect presets', 'Songs'):
-            kept = root / sub / KEPT
-            if kept.is_dir():
-                for f in sorted(kept.glob('*.txt')):
-                    shutil.copy2(f, root / sub / f.name)
-                    print('put back', sub + '/' + f.name)
+        _keep.undo([root / 'Effect presets', root / 'Songs'], KEPT)
         return 0
     changed = 0
     for folder, f, mover in files(root):
-        raw = f.read_bytes().decode('utf-8', errors='replace')
-        windows = '\r\n' in raw                              # a file keeps the line ends it has
-        text = raw.replace('\r\n', '\n')
+        text, form = _keep.read(f)                           # a file keeps its line ends, byte order mark and every byte
         new, notes = mover(text, root)
         if new == text:
             for n in notes:
@@ -364,11 +359,7 @@ def main():
         for n in notes:
             print('    ' + n)
         if go:
-            kept = folder / KEPT
-            kept.mkdir(exist_ok=True)
-            if not (kept / f.name).exists():
-                shutil.copy2(f, kept / f.name)
-            f.write_bytes((new.replace('\n', '\r\n') if windows else new).encode('utf-8'))
+            _keep.write(folder, KEPT, f, new, form)
     print('%d file(s) %s.' % (changed, 'moved' if go else 'would change (nothing written: add --go)'))
     return 0
 

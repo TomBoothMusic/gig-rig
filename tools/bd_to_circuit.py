@@ -23,7 +23,9 @@ Folders it reads (give the GigRig documents folder, ~/Documents/GigRig):
                          Tone 5.9 (said in the list).
 
 A copy of each file it changes goes first into "Before circuit blue overdrive" beside it (the app does not list that
-folder), never over a copy already there. --undo puts the copies back.
+folder), never over a copy already there. --undo puts the copies back
+(tools/_keep.py: what it would write over is kept first in "Before undo <time>", a file changed after --go is
+listed, and the folder is renamed "... (undone <time>)" so a later --go starts afresh).
 
   python3 tools/bd_to_circuit.py ~/Documents/GigRig            (says what it would do, changes nothing)
   python3 tools/bd_to_circuit.py ~/Documents/GigRig --go       (does it)
@@ -33,9 +35,10 @@ The chains in use are in the app's memory: load the song again afterwards to hea
 effect; an older build reports `bluescircuit` as an effect it does not know.
 """
 import re
-import shutil
 import sys
 from pathlib import Path
+
+import _keep
 
 KEPT = 'Before circuit blue overdrive'
 
@@ -168,7 +171,7 @@ def move_song(text):
                                      number(val, OLD_LEVEL)))
                 notes.append('song level -> %s%s' % (val, note))
             new = 'set = %s / bluescircuit%s / %s = %s' % (chain, word, key, val)
-        elif re.match(r'^\s*(set|switch)\b', line, re.I):
+        elif re.match(r'^\s*(set|(?:bank\s+\d+\s+)?switch)\b', line, re.I):   # bank 2 rows too
             new = re.sub(r'(/\s*)' + WORDS + r'(?=(\s*#\d+)?\s*(/|on off|$))', r'\1bluescircuit', line, flags=re.I)
         if new != line:
             notes.append('%s  ->  %s' % (line.strip(), new.strip()))
@@ -194,16 +197,11 @@ def main():
         print('No "Effect presets" or "Songs" folder in', root)
         return 1
     if undo:
-        for sub in ('Effect presets', 'Songs'):
-            kept = root / sub / KEPT
-            if kept.is_dir():
-                for f in sorted(kept.glob('*.txt')):
-                    shutil.copy2(f, root / sub / f.name)
-                    print('put back', sub + '/' + f.name)
+        _keep.undo([root / 'Effect presets', root / 'Songs'], KEPT)
         return 0
     changed = 0
     for folder, f, mover in files(root):
-        text = f.read_text(encoding='utf-8', errors='replace')
+        text, form = _keep.read(f)                           # line ends, byte order mark and every byte kept
         new, notes = mover(text)
         if new == text:
             continue
@@ -212,11 +210,7 @@ def main():
         for n in notes:
             print('    ' + n)
         if go:
-            kept = folder / KEPT
-            kept.mkdir(exist_ok=True)
-            if not (kept / f.name).exists():
-                shutil.copy2(f, kept / f.name)
-            f.write_text(new, encoding='utf-8')
+            _keep.write(folder, KEPT, f, new, form)
     print('%d file(s) %s.' % (changed, 'moved' if go else 'would change (nothing written: add --go)'))
     return 0
 
