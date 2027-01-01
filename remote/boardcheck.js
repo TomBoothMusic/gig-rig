@@ -61,7 +61,7 @@ GR.boardCheck = (root) =>
     const stage = page.stage;
     let askedAt = 0;
 
-    const leave = () => { GR.sendQuiet ({ op: 'bring.off' }); GR.ui.rigPage = null; GR.render(); };
+    const leave = () => { GR.sendQuiet ({ op: 'bring.off' }); GR.rigGo (null); };
     const goStage = (s) => { page.stage = s; GR.render(); };
 
     // ---- along the top: the six stages with their scores ----
@@ -215,7 +215,7 @@ GR.boardCheck = (root) =>
 GR.boardCheckDoor = () =>
 {
     const word = h ('small');
-    const el = h ('button', { class: 'choice go bring-door', hidden: true, onclick: () => { GR.ui.rigPage = { kind: 'bring' }; GR.render(); } },
+    const el = h ('button', { class: 'choice go bring-door', hidden: true, onclick: () => { GR.rigGo ({ kind: 'bring' }); } },
         h ('b', { text: 'Board check' }), word);
 
     const follow = (l) =>

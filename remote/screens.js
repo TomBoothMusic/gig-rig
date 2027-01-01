@@ -287,6 +287,15 @@ const pageHead = (back, backTo, title, sub, right) =>
 
 GR.pageHead = pageHead;
 
+// The desk typeface is asked for as the page starts, so the Mixer is usually drawn in it the first time.
+let deskFontAsked = false;
+if (document.fonts) document.fonts.load ('700 13px Desk').then (() => {}, () => {});
+
+/** A channel's Sends on a wide screen: every send on one row (the eighth wrapped onto a row of its own on the board's screen). */
+const oneRowOfSends = (el) => { const n = el.children.length; el.style.setProperty ('--sends', n); if (n > 9) el.classList.add ('many'); return el; };
+
+const withClass = (cls, el) => { el.classList.add (cls); return el; };
+
 /** Previous and next, for stepping along a row of channels or a chain of pedals without going back. */
 const stepButtons = (i, count, go, what) => [
     h ('button', { class: 'btn step', disabled: i <= 0, 'aria-label': 'Previous ' + what, onclick: () => go (i - 1) }, '◂'),
@@ -394,13 +403,41 @@ GR.shortName = shortName;
 GR.typeOf = typeOf;
 
 /** A page made of a signal chain: the chain runs down the left as small pictures, and the one that is picked fills the rest. */
-const chainPage = (items, picked, pick) =>
+const chainPage = (items, picked, pick) => fitRail (
     h ('div', { class: 'chain-page' },
         h ('nav', { class: 'rail', 'aria-label': 'The signal chain, top to bottom', 'data-keep-scroll': 'chain-rail' }, items.map ((it, i) =>
             h ('button', { class: 'rail-item' + (i === picked ? ' on' : '') + (it.on === false ? ' off' : ''), 'aria-current': i === picked ? 'true' : null,
                 onclick: () => { if (i !== picked) { const m = document.getElementById ('main'); if (m) m.scrollTop = 0; } pick (i); } },    // a new block's page opens at its top
                 icon (it.ico), h ('span', { text: it.label }), it.on === undefined ? null : h ('i', { class: 'rail-led' })))),
-        paneOf (items[picked]));
+        paneOf (items[picked])));
+
+/** The chain's list keeps to what is left of the page under whatever sits above it (the page head, the Rec mix's meters) and
+    what follows it, so at the page's top its last block is on the screen (1 Jan 2027: it ran 48 px under the board's edge and
+    made pages that fit scroll). Measured once the page is drawn (--rail-off, the room it cannot have), and the picked block is
+    brought into the list's own view (never the page's). Looks only. */
+const fitRail = (page) =>
+{
+    queueMicrotask (() =>
+    {
+        const main = document.getElementById ('main'), rail = page.querySelector (':scope > .rail'), screen = page.parentElement;
+        if (! main || ! rail || ! page.isConnected || ! screen) return;
+        const mr = main.getBoundingClientRect(), pr = page.getBoundingClientRect(), sr = screen.getBoundingClientRect();
+        const above = pr.top - mr.top - main.clientTop + main.scrollTop;
+        const below = (sr.bottom - pr.bottom) + parseFloat (getComputedStyle (main).paddingBottom || 0);
+        page.style.setProperty ('--rail-off', Math.max (0, Math.round (above + below)) + 'px');
+        const on = rail.querySelector ('.rail-item.on');
+        if (! on) return;
+        const rr = rail.getBoundingClientRect(), or = on.getBoundingClientRect();
+        const to = or.top < rr.top ? rail.scrollTop - (rr.top - or.top) : or.bottom > rr.bottom ? rail.scrollTop + (or.bottom - rr.bottom) : null;
+        if (to === null) return;
+        // the page's own scroll, not a finger's: it must not hold the next drawing (GR.ownScroll, core.js)
+        if (! GR.ownScroll.rail) { const was = GR.ownScroll; GR.ownScroll = Object.assign ((el) => railSetBy (el) || was (el), { rail: true }); }
+        rail.scrollTop = to;
+        rail.dataset.setTop = rail.scrollTop;
+    });
+    return page;
+};
+const railSetBy = (el) => !! (el && el.classList && el.classList.contains ('rail') && el.dataset.setTop !== undefined && Math.abs (el.scrollTop - Number (el.dataset.setTop)) <= 1.5);
 
 /** The picked item's page. (Until 21 Dec 2026 an EQ's Freq / Gain / Q buttons went up beside the page's title, Tom 14 Dec 2026:
     one row less to scroll on the board's screen; they are gone, but a page that still has an .eq-readout gets it there.) */
@@ -513,7 +550,7 @@ const splitPanel = (chain, r, pedalButton, cols, entry, gap, width) =>
     for (let i = r.split + 1; i < ampAt; ++i) di.push (i);
     for (let i = ampAt + 1; i < r.join; ++i) amp.push (i);
     const blend = GR.clamp (Math.round ((join.v || {}).blend !== undefined ? join.v.blend : 50), 0, 100);
-    const open = (i) => () => { GR.ui.fxPage = { c: GR.clamp (GR.ui.fxChain, 0, GR.state.effects.chains.length - 1), i }; GR.render(); };
+    const open = (i) => () => { GR.ui.fxPage = { c: GR.clamp (GR.ui.fxChain, 0, GR.state.effects.chains.length - 1), i }; GR.toTop(); GR.render(); };
     const joinOn = !! join.on;
     // Join off is the amp side alone; Blend at an end is one side alone too.
     const diHeard = joinOn && blend < 100, ampHeard = ! joinOn || blend > 0;
@@ -618,7 +655,7 @@ function addEffectSheet (c)
                 {
                     const place = chain.slots.length;
                     const r = await GR.send ({ op: 'fx.add', chain: c, type: e.id }, true);
-                    if (r.ok) { GR.ui.fxPage = { c, i: place }; GR.render(); GR.toast ('Added ' + e.name + ' to ' + chain.name + '.'); close(); }
+                    if (r.ok) { GR.ui.fxPage = { c, i: place }; GR.toTop(); GR.render(); GR.toast ('Added ' + e.name + ' to ' + chain.name + '.'); close(); }
                 } }, e.name))),
             ]),
         ];
@@ -658,18 +695,18 @@ function pedalPage (root, c, i)
 {
     const chain = GR.state.effects.chains[c], slot = chain.slots[i], type = typeOf (slot.type);
     const key = 'fx' + c + '.' + i + slot.type;
-    const go = (to) => { GR.ui.fxPage = { c, i: to }; GR.render(); };
-    const back = () => { GR.ui.fxPage = null; GR.render(); };
+    const go = (to, top) => { GR.ui.fxPage = { c, i: to }; if (top) GR.toTop(); GR.render(); };
+    const back = () => { GR.ui.fxPage = null; GR.toTop(); GR.render(); };
 
     const move = async (to) => { const r = await GR.send ({ op: 'fx.move', chain: c, slot: i, to }, true); if (r.ok) go (to); };
     const remove = () => GR.ask ('Take ' + type.name + ' out of ' + chain.name + '? Its settings go with it.', 'Remove it',
-        () => { GR.ui.fxPage = null; GR.send ({ op: 'fx.remove', chain: c, slot: i }, true); }, { danger: true });
+        () => { GR.ui.fxPage = null; GR.toTop(); GR.send ({ op: 'fx.remove', chain: c, slot: i }, true); }, { danger: true });
 
     GR.ui.open[key] = true;
     tint (root, colourOfName (chain.name));
 
     root.append (
-        pageHead (back, 'Pedalboard', ((GR.gearNameOf && GR.gearNameOf (slot)) || {}).name || shortName (type.name), chain.name + ', ' + (i + 1) + ' of ' + chain.slots.length, stepButtons (i, chain.slots.length, go, 'effect')),
+        withClass ('fx-head', pageHead (back, 'Pedalboard', ((GR.gearNameOf && GR.gearNameOf (slot)) || {}).name || shortName (type.name), chain.name + ', ' + (i + 1) + ' of ' + chain.slots.length, stepButtons (i, chain.slots.length, (to) => go (to, true), 'effect'))),
         h ('div', { class: 'pedal-page' + (GR.hasFace && GR.hasFace (slot) ? ' faced' : '') },
             // A pedal drawn as a face (gear.js) is its own picture; the small one is only for the sliders.
             GR.hasFace && GR.hasFace (slot) ? null : h ('div', { class: 'pedal-hero' }, pedalPicture (slot)),
@@ -710,7 +747,7 @@ GR.screens.effects = (root) =>
     const gap = 14;
     const cols = GR.clamp (Math.floor ((width + gap) / ((width < 520 ? 84 : 118) + gap)), 2, 8);
     const pedalButton = (slot, i) => h ('button', { class: 'pedal-btn', 'aria-label': 'Open ' + typeOf (slot.type).name + (slot.on ? ', on' : ', off'),
-        onclick: () => { GR.ui.fxPage = { c, i }; GR.render(); } }, GR.pedalPicture (slot));
+        onclick: () => { GR.ui.fxPage = { c, i }; GR.toTop(); GR.render(); } }, GR.pedalPicture (slot));
 
     // The row is cut into runs that snake as before and split regions (Split ... Amp side ... Join, 27 Dec 2026), each drawn
     // across the whole board as two lanes, the DI side over the amp side, from a fork on the left to Join on the right. A run
@@ -760,7 +797,7 @@ GR.screens.effects = (root) =>
     });
 
     const board = tint (h ('div', { class: 'board' + (chain.on && fx.enabled ? '' : ' dark') }, cells), colourOfName (chain.name));
-    const chainChips = GR.chips (fx.chains.map ((ch, i) => ({ id: i, label: ch.name, cls: ch.on ? '' : 'dim' })), c, (i) => { GR.ui.fxChain = i; GR.ui.fxPage = null; GR.render(); }, 'scroll');
+    const chainChips = GR.chips (fx.chains.map ((ch, i) => ({ id: i, label: ch.name, cls: ch.on ? '' : 'dim' })), c, (i) => { GR.ui.fxChain = i; GR.ui.fxPage = null; GR.toTop(); GR.render(); }, 'scroll');
     [...chainChips.children].forEach ((chip, i) => tint (chip, colourOfName (fx.chains[i].name)));
     board.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
 
@@ -1200,7 +1237,7 @@ function channelItems (c)
                     GR.valueFader ({ id: 'rev', label: 'Rev', unit: '', min: 0, max: 100, def: 50, whole: true, kind: 'knob' }, ch.iemVerb.amount, (v) => { ch.iemVerb.amount = v; set ('iemVerbAmount', v); }, { cls: 'v-iem' }),
                     GR.valueFader ({ id: 'decay', label: 'Decay', unit: 's', min: 0.5, max: 5.5, def: 1, kind: 'knob' }, ch.iemVerb.decay, (v) => { ch.iemVerb.decay = v; set ('iemVerbDecay', v); }, { cls: 'v-iem' }),
                     h ('div', { class: 'fader-side' }, h ('label', { class: 'inline' }, 'Rev', GR.toggle (!! ch.iemVerb.on, (on) => { ch.iemVerb.on = on; set ('iemVerb', on); }, 'Rev'))) ] : null) ] }
-        : { ico: 'sends', label: 'Sends', build: () => [ h ('div', { class: 'send-faders' },
+        : { ico: 'sends', label: 'Sends', build: () => [ oneRowOfSends (h ('div', { class: 'send-faders ch-sends' },
             sendFader ('Main', 'v-main', ch.fader, (v) => { ch.fader = v; set ('fader', v); }),
             monitorsOf (m).map ((o, i) => (ch.monTaken || [])[i]
                 ? sendNote (o.name, 'v-mon', 'IEM ch')
@@ -1208,7 +1245,7 @@ function channelItems (c)
                     ch.monTap ? { value: ch.monTap[i], change: (v) => { ch.monTap[i] = v; setNow ('monTap' + i, v).then (() => GR.render()); } } : null)),
             ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', fillSend (ch, x.i), (v) => { ch.fill[x.i] = v; set ('fill' + x.i, v); },
                 ch.fillTap ? { value: ch.fillTap[x.i], change: (v) => { ch.fillTap[x.i] = v; setNow ('fillTap' + x.i, v); } } : null)),
-            m.fx.map ((f, i) => hiddenFx (f) ? null : sendFader (f.name + (ch.fxSong[i] ? ' (song)' : ''), 'v-fx', ch.fx[i], (v) => { ch.fx[i] = v; set ('fx' + i, v); }))),
+            m.fx.map ((f, i) => hiddenFx (f) ? null : sendFader (f.name + (ch.fxSong[i] ? ' (song)' : ''), 'v-fx', ch.fx[i], (v) => { ch.fx[i] = v; set ('fx' + i, v); })))),
             // Where this channel's Pre sends to the monitors are taken: only there to choose while one of them is Pre (Tom, 7 Dec 2026).
             ch.monTap && monitorsOf (m).some ((o, i) => ch.monTap[i] && ! (ch.monTaken || [])[i])
                 ? h ('div', { class: 'param send-pretap' }, h ('label', { text: 'Pre tap' }),
@@ -1526,14 +1563,14 @@ function mixPage (root, page)
 
     // Stepping from one effect to the next passes over a spare slot that is off (it is on no screen until it is added).
     const fxAt = kind === 'fx' ? list.map ((e, f) => f).filter ((f) => f === i || ! hiddenFx (list[f])) : [];
-    const fxSteps = kind === 'fx' ? stepButtons (fxAt.indexOf (i), fxAt.length, (to) => { GR.ui.mixPage = { kind, i: fxAt[to] }; GR.render(); }, what) : null;
+    const fxSteps = kind === 'fx' ? stepButtons (fxAt.indexOf (i), fxAt.length, (to) => { GR.ui.mixPage = { kind, i: fxAt[to] }; GR.toTop(); GR.render(); }, what) : null;
 
     root.append (
-        pageHead (() => { GR.ui.mixPage = null; GR.render(); }, 'Faders', list[i].name + (kind === 'out' ? ' output' : ''),
+        pageHead (() => { GR.ui.mixPage = null; GR.toTop(); GR.render(); }, 'Faders', list[i].name + (kind === 'out' ? ' output' : ''),
             (kind === 'ch' ? 'Ch ' : kind === 'fx' ? 'FX ' : 'Out ') + (kind === 'fx' ? (fxAt.indexOf (i) + 1) + '/' + fxAt.length : (i + 1) + '/' + list.length) + (kind === 'ch' && ! isStandardOrder (list[i]) ? ' · ⇅' : ''),
-            [kind === 'ch' ? h ('button', { class: 'btn', 'aria-label': 'Order of this channel\'s processing', onclick: () => { GR.ui.mixPage = { kind, i, order: true }; GR.ui.mixMoving = null; GR.render(); } }, 'Order')
+            [kind === 'ch' ? h ('button', { class: 'btn', 'aria-label': 'Order of this channel\'s processing', onclick: () => { GR.ui.mixPage = { kind, i, order: true }; GR.ui.mixMoving = null; GR.toTop(); GR.render(); } }, 'Order')
                 : null]
-                .concat (kind === 'fx' ? fxSteps : stepButtons (i, list.length, (to) => { GR.ui.mixPage = { kind, i: to }; GR.render(); }, what))),
+                .concat (kind === 'fx' ? fxSteps : stepButtons (i, list.length, (to) => { GR.ui.mixPage = { kind, i: to }; GR.toTop(); GR.render(); }, what))),
         kind === 'fx' && ! list[i].on ? h ('p', { class: 'note warn fx-off-note', text: 'This effect is switched off, so nothing is heard from it. Switch it on on its Setup page.' }) : null,
         chainPage (items, picked, (n) => { GR.ui.mixRail[kind] = n; GR.ui.mixRailName[kind] = items[n].label; GR.render(); }));
 }
@@ -1553,6 +1590,7 @@ function mixOrderPage (root, c)
         GR.ui.mixMoving = null;
         GR.ui.mixPage = { kind: 'ch', i: c };
         if (label) { GR.ui.mixRailName = GR.ui.mixRailName || {}; GR.ui.mixRailName.ch = label; GR.keepBlock(); }
+        GR.toTop();
         GR.render();
     };
     const setOrder = async (next) =>
@@ -1643,7 +1681,7 @@ function venueSheet()
                         h ('button', { class: 'btn', onclick: () => jump (0, true) }, 'Room EQ'),
                         h ('button', { class: 'btn', onclick: () => jump (5, false) }, 'Limiter' + (limiter ? (limiter.on ? ' on' : ' off') : '')))),
                 h ('p', { class: 'hint', text: 'Recalls: Main EQ · Notches · Limiter · Delay · Fills · FX + FX level' }),
-                h ('p', { class: 'hint', text: 'Act keeps: channels · sends · Main comp · Bus comp · Tape' }),
+                h ('p', { class: 'hint', text: 'Act keeps: channels · sends · Main comp · Bus comp · Saturator' }),
                 h ('div', { class: 'row wrap' },
                     now ? h ('button', { class: 'btn primary', onclick: () => GR.ask ('Save tonight\'s settings over the venue "' + now + '"?', 'Save', () => GR.send ({ op: 'mix.save', kind: 'venue', name: now })) }, 'Save') : null,
                     h ('button', { class: 'btn' + (now ? '' : ' primary'), onclick: () => GR.askName ('New venue', 'Saved as the room is set now. An existing name is overwritten.', '', 'Save',
@@ -1694,7 +1732,7 @@ function presetSheet()
         };
 
         return [
-            row ('act', 'Act', m.act, m.actChanged, m.acts, 'channels · names · sends · Main comp · Bus comp · Tape · fader banks'),
+            row ('act', 'Act', m.act, m.actChanged, m.acts, 'channels · names · sends · Main comp · Bus comp · Saturator · fader banks'),
             h ('div', { class: 'card' },
                 h ('div', { class: 'row between' }, h ('b', { text: 'Venue' }), h ('span', { class: 'hint', text: (m.venue || 'none') + (m.venueChanged ? ' *' : '') })),
                 h ('p', { class: 'hint', text: 'Recalls: Main EQ · Notches · Limiter · Delay · Fills · FX + FX level' }),
@@ -1738,9 +1776,10 @@ function bankEdit (at)
         return [
             h ('label', { class: 'field' }, 'Name', h ('input', { type: 'text', value: name, maxlength: 16, placeholder: 'Solo', oninput: (ev) => { name = ev.target.value; } })),
             h ('p', { class: 'hint', text: 'Tap in the order you want them, left to right. ' + items.length + ' of ' + max + '.' }),
-            group ('Inputs', chans.map ((x) => chip (x.key, x.ch.iem ? 'iem' : ''))),
+            // Bluetooth with the inputs, where its fader is since 1 Jan 2027 (it was listed under FX)
+            group ('Inputs', chans.map ((x) => chip (x.key, x.ch.iem ? 'iem' : '')).concat ((bt && bt.can) || items.includes ('bt') ? [chip ('bt')] : [])),
             group ('Outputs', (mx.foh ? [chip ('foh', 'foh')] : []).concat (mx.outputs.map ((o, i) => chip ('out' + i)))),      // the FOH fader too (Tom, 18 Dec 2026)
-            group ('FX', mx.fx.map ((e, f) => hiddenFx (e) && ! items.includes ('fx' + f) ? null : chip ('fx' + f)).concat ((bt && bt.can) || items.includes ('bt') ? [chip ('bt')] : [])),
+            group ('FX', mx.fx.map ((e, f) => hiddenFx (e) && ! items.includes ('fx' + f) ? null : chip ('fx' + f))),
             h ('div', { class: 'row end' },
                 h ('button', { class: 'btn', onclick: close }, 'Cancel'),
                 h ('button', { class: 'btn primary', onclick: () =>
@@ -1846,7 +1885,7 @@ GR.screens.mixer = (root) =>
     // + FX is a place in the row where there is room for it; on an upright phone it is a small button beside "Returns to",
     // so it never takes a fader's place or pushes the faders onto a second tab by itself.
     if (spareFx >= 0 && ! narrow) fxShown.push ({ add: true });
-    const addFx = () => { m.fx[spareFx].on = true; GR.send ({ op: 'mix.fx', f: spareFx, key: 'on', value: true }); GR.ui.mixPage = { kind: 'fx', i: spareFx }; GR.render(); };
+    const addFx = () => { m.fx[spareFx].on = true; GR.send ({ op: 'mix.fx', f: spareFx, key: 'on', value: true }); GR.ui.mixPage = { kind: 'fx', i: spareFx }; GR.toTop(); GR.render(); };
     const fxPer = narrow ? per : fxShown.length || 1;
     // One FX tab however many pages (Tom, 28 Dec 2026: tabs squashed too small to press are worse than a second tap): with
     // more than five to show the tab reads "FX 1/2", and a tap on it while it is lit turns to the next page.
@@ -1933,7 +1972,7 @@ GR.screens.mixer = (root) =>
                     if (own === 'main') ch.fader = v; else if (own === 'mon') ch.mon[n] = v; else if (own === 'fill') { fillSend (ch, n); ch.fill[n] = v; } else ch.fx[n] = v;
                     GR.sendValue ('ch' + c + key, { op: 'mix.ch', c, key, value: v });
                 },
-                open: () => { GR.ui.mixPage = { kind: 'ch', i: c }; GR.render(); },
+                open: () => { GR.ui.mixPage = { kind: 'ch', i: c }; GR.toTop(); GR.render(); },
                 meter: (el) => { meters.ch[c] = el; },
                 gr: (el) => { meters.gr[c] = el; },
                 mute: () => { ch.mute = ! ch.mute; GR.send ({ op: 'mix.ch', c, key: 'mute', value: ch.mute }, true); GR.render(); },
@@ -1948,7 +1987,7 @@ GR.screens.mixer = (root) =>
             strips.push (strip ({
                 key: 'fx' + f, name: e.name, cls: 'fxret', colour: fxColour (e), db: toMon ? e.mon[n] : toFill ? fillSend (e, n) : e.ret, dim: ! e.on, sub: e.on ? '' : 'OFF',
                 change: (v) => { if (toMon) e.mon[n] = v; else if (toFill) { fillSend (e, n); e.fill[n] = v; } else e.ret = v; GR.sendValue ('fx' + f + key, { op: 'mix.fx', f, key, value: v }); },
-                open: () => { GR.ui.mixPage = { kind: 'fx', i: f }; GR.render(); },
+                open: () => { GR.ui.mixPage = { kind: 'fx', i: f }; GR.toTop(); GR.render(); },
                 meter: (el) => { meters.fx[f] = el; },
             }));
         };
@@ -1971,12 +2010,14 @@ GR.screens.mixer = (root) =>
     if (inBank)
         shown.forEach ((x, at) => { if (at >= inBank.from && at < inBank.to) chStrip (x.ch, x.c); });
     if (lastIn && btCan && kind === 'main') btStrip();
+    // In a monitor's or an effect's sends Bluetooth's place stays, empty, so no strip moves sideways from the main mix's view.
+    else if (lastIn && btCan) strips.push (h ('div', { class: 'strip-gap', 'aria-hidden': 'true' }));
 
     // After the last input strip: the way to a spare channel that is still off (its page has From and On). Counted against
     // the channel strips only, never Bluetooth's.
     const spareAt = m.channels.findIndex (hiddenSpare);
     if (lastIn && spareAt >= 0 && inBank.to - inBank.from < per)
-        strips.push (h ('button', { class: 'btn ghost add-ch', title: 'Set up a spare channel', onclick: () => { GR.ui.mixPage = { kind: 'ch', i: spareAt }; GR.render(); } },
+        strips.push (h ('button', { class: 'btn ghost add-ch', title: 'Set up a spare channel', onclick: () => { GR.ui.mixPage = { kind: 'ch', i: spareAt }; GR.toTop(); GR.render(); } },
             h ('b', { text: '+ Ch' }), h ('small', { text: m.channels.filter (hiddenSpare).length + ' spare' })));
 
     if (fxBank)
@@ -1995,7 +2036,7 @@ GR.screens.mixer = (root) =>
                 key: 'out' + o, name: out.name, cls: 'master', db: out.level, dim: out.mute,
                 sub: ! out.connected ? 'no socket' : out.isFill ? (out.follow ? 'delay' : 'aux') : o > 0 && (out.inEars || out.ears) ? 'IEM' : '',
                 change: (v) => { out.level = v; GR.sendValue ('out' + o, { op: 'mix.out', o, key: 'level', value: v }); },
-                open: () => { GR.ui.mixPage = { kind: 'out', i: o }; GR.render(); },
+                open: () => { GR.ui.mixPage = { kind: 'out', i: o }; GR.toTop(); GR.render(); },
                 meter: (el) => { meters.out[o] = el; },
                 mute: () => { out.mute = ! out.mute; GR.send ({ op: 'mix.out', o, key: 'mute', value: out.mute }, true); GR.render(); },
                 muted: out.mute,
@@ -2072,6 +2113,13 @@ GR.screens.mixer = (root) =>
         const wraps = (b) => { const r = document.createRange(); r.selectNodeContents (b); return r.getClientRects().length > 1; };
         const tabsNow = [...mixTop.querySelectorAll ('.bank:not(.layout)')];
         if (tabsNow.some ((b) => b.clientWidth < 64 || b.scrollWidth > b.clientWidth + 1 || wraps (b))) mixTop.classList.add ('stacked');
+        // Judged in the stand-in typeface the first time, the tabs looked too wide and stacked, then jumped once the desk
+        // typeface came: looked at again, once, when it has loaded.
+        if (document.fonts && ! deskFontAsked && ! document.fonts.check ('700 13px Desk'))
+        {
+            deskFontAsked = true;
+            document.fonts.load ('700 13px Desk').then (() => { if (GR.ui.tab === 'mixer') GR.render(); }, () => {});
+        }
     });
 
     root.append (
@@ -2191,9 +2239,9 @@ GR.screens.tools = (root) =>
             tunerOn && GR.ui.strobeHidden ? h ('button', { class: 'btn primary', onclick: () => { GR.ui.strobeHidden = false; GR.render(); } }, 'Full-screen strobe') : null,
             h ('p', { class: 'hint', text: GR.strobe.words (s) }),
             h ('div', { class: 'row wrap' },
-                h ('label', { class: 'field grow' }, 'Mute', GR.select ([{ id: 'guitars', label: 'Guitars only' }, { id: 'main', label: 'Main mix' }, { id: 'nothing', label: 'Nothing' }],
+                h ('label', { class: 'field grow tuner-mute' }, 'Mute', GR.select ([{ id: 'guitars', label: 'Guitars only' }, { id: 'main', label: 'Main mix' }, { id: 'nothing', label: 'Nothing' }],
                     GR.strobe.silence (tu), (v) => { tu.silence = v; tu.mutes = v !== 'nothing'; GR.send ({ op: 'tuner.set', key: 'silence', value: v }, true).then (() => GR.render()); GR.render(); }, 'Mute while tuning')),
-                h ('label', { class: 'field grow' }, 'Input', GR.select (sockets, tu.socket, (v) => { tu.socket = Number (v); GR.send ({ op: 'tuner.set', key: 'socket', value: Number (v) }, true); }, 'Listen to')),
+                h ('label', { class: 'field grow tuner-in' }, 'Input', GR.select (sockets, tu.socket, (v) => { tu.socket = Number (v); GR.send ({ op: 'tuner.set', key: 'socket', value: Number (v) }, true); }, 'Listen to')),
                 h ('label', { class: 'field' }, 'A =', GR.select ([432, 436, 437, 438, 439, 440, 441, 442, 443, 444].map ((hz) => ({ id: hz, label: hz + ' Hz' })).concat (
                     [432, 436, 437, 438, 439, 440, 441, 442, 443, 444].includes (tu.reference) ? [] : [{ id: tu.reference, label: tu.reference + ' Hz' }]), tu.reference,
                     (v) => { tu.reference = Number (v); GR.send ({ op: 'tuner.set', key: 'reference', value: Number (v) }, true); }, 'Tune A to')),
@@ -2457,7 +2505,7 @@ GR.screens.record = (root) =>
 {
     const m = GR.state.mixer, r = m.rec, live0 = (GR.live || {}).rec || {};
     const page = GR.ui.recPage;
-    const go = (to) => { GR.ui.recPage = to; GR.render(); };
+    const go = (to) => { GR.ui.recPage = to; GR.toTop(); GR.render(); };
     // The Remix and Remaster windows take the whole screen (Tom, 28 Dec 2026: no need to go into other menus, and it tells them
     // apart from the live pages); Exit is their way out, and leaving the Record screen any other way ends it too (workFullOff).
     const full = !! (page && (page.kind === 'remix' || page.kind === 'remaster' || page.kind === 'tune'));
@@ -2572,7 +2620,7 @@ GR.screens.record = (root) =>
                                  h ('button', { class: 'btn danger', disabled: ! mv.n, onclick: () => GR.ask ('Forget every move remembered for this recording?', 'Clear', () => act ({ clear: true })) }, 'Clear'))];
                      } }) }, moves.n ? 'Moves ' + moves.n : 'Moves'),
                  h ('button', { class: 'btn', title: 'The mixer\'s effects', onclick: () => { GR.ui.mixPage = null; GR.go ('mixer'); } }, 'Mixer'),
-                 h ('button', { class: 'btn', title: 'The master chain', onclick: () => go ({ kind: 'mix' }) }, 'Chain')])),
+                 h ('button', { class: 'btn', title: 'The master chain', onclick: () => go ({ kind: 'mix', from: 'remix' }) }, 'Chain')])),
             songs.length ? songRow : h ('p', { class: 'hint', text: chk.on || chk.paused ? 'One song.' : 'Pick a recording, then Remix.' }),
             h ('div', { class: 'remix-body' },
                 h ('div', { class: 'send-faders rec-faders remix-faders' },
@@ -2637,7 +2685,9 @@ GR.screens.record = (root) =>
         if (GR.cameInto ('rec')) GR.ui.recRail = 0;
         const picked = GR.clamp (GR.ui.recRail || 0, 0, items.length - 1);
         root.append (
-            pageHead (() => go (null), 'Record', 'Rec mix', r.hear ? 'On main' : 'File only'),
+            // Opened from the Remix window's Chain, Back goes back there (Tom found it went to the Record front page).
+            page.from === 'remix' ? pageHead (() => go ({ kind: 'remix' }), 'Remix', 'Rec mix', r.hear ? 'On main' : 'File only')
+                                  : pageHead (() => go (null), 'Record', 'Rec mix', r.hear ? 'On main' : 'File only'),
             recBar.build(),
             chainPage (items, picked, (n) => { GR.ui.recRail = n; GR.render(); }));
         GR.onLive = recBar.live;
@@ -2664,10 +2714,11 @@ GR.screens.record = (root) =>
             const c = l.check || {}, p = l.copy || {}, cl = l.client || {};
             if (!! cl.on !== wasClient) { wasClient = !! cl.on; if (! cl.on && cl.result) GR.toast (cl.result, !! cl.failed); GR.render(); return; }
             if (!! c.on !== wasCheck || !! p.on !== wasCopy) { wasCheck = !! c.on; wasCopy = !! p.on; GR.render(); return; }
-            line.textContent = c.on ? 'Soundcheck: ' + c.name + ', ' + recClock (c.pos || 0) + ' of ' + recClock (c.len || 0) + (c.missed > 0 ? '. Drive dropouts: ' + c.missed : '') + (c.loops ? '. ' + c.loops : '')
+            // One line, cut with "..." where it is long (the player bar names the song and the time); a dropout warning comes first.
+            line.textContent = c.on ? (c.missed > 0 ? 'Drive dropouts: ' + c.missed + '. ' : '') + 'Soundcheck: ' + c.name + ', ' + recClock (c.pos || 0) + ' of ' + recClock (c.len || 0) + (c.loops ? '. ' + c.loops : '')
                 : p.on ? p.now + ' (' + Math.round ((p.done || 0) * 100) + '%). Leave the drive in.'
                 : p.result ? p.result : Number (recs.free || 0).toFixed (0) + ' GB free';
-            line.className = 'hint' + ((p.failed && ! p.on && ! c.on) || c.missed > 0 ? ' bad' : '');
+            line.className = 'hint one-line' + ((p.failed && ! p.on && ! c.on) || c.missed > 0 ? ' bad' : '');
         };
         GR.onLive ({ check: liveCheck, copy: liveCopy });
     };
@@ -2712,7 +2763,7 @@ GR.screens.record = (root) =>
                 h ('button', { class: 'choice' + (withLoops ? ' on' : ''), 'aria-pressed': withLoops ? 'true' : 'false', disabled: playing || ! (x.check > 0), onclick: () => { GR.ui.recLoops = ! withLoops; GR.render(); } },
                     h ('b', { text: withLoops ? 'Footwork: on' : 'Footwork: off' }), h ('small', { text: 'Looper, kicks, FX switches, pedal, as played.' }))),
             group ('Post production', '#f2a93b',
-                h ('button', { class: 'choice', disabled: ! (x.check > 0) || playing || !! liveMaster.on, onclick: () => go ({ kind: 'tune', name: x.name }) },
+                h ('button', { class: 'choice', disabled: ! (x.check > 0) || playing || !! liveMaster.on, onclick: () => { GR.ui.tunePanel = null; go ({ kind: 'tune', name: x.name }); } },
                     h ('b', { text: '1  Tune vocal' }), h ('small', { text: x.check > 0 ? 'Optional. Gentle pitch fix of a raw vocal.' : 'No raw files.' })),
                 h ('button', { class: 'choice', disabled: ! (x.check > 0) || !! liveMaster.on,
                         onclick: () => GR.send ({ op: 'check.start', name: x.name, loop: false, loops: true }, true)
@@ -2807,7 +2858,7 @@ GR.screens.record = (root) =>
         line.textContent = x.note ? x.note
             : x.on ? (x.lost > 0 ? 'Drive too slow: ' + x.lost + ' samples dropped from the files (live sound unaffected).' : 'Recording ' + x.files + ' files, 0 dropped.')
             : x.files > 0 ? 'Last: ' + x.files + ' files in ' + x.folder : 'Stopped';
-        line.className = 'hint' + (x.note || x.lost > 0 ? ' bad' : '');
+        line.className = 'hint one-line' + (x.note || x.lost > 0 ? ' bad' : '');
         room.textContent = Number (x.free || 0).toFixed (0) + ' GB free, about ' + Number (x.hours || 0).toFixed (1) + ' h';
         (x.pk || []).forEach ((p, i) => { if (meters[i]) meters[i].style.width = Math.round (GR.meterPos (p) * 100) + '%'; });
     };
@@ -2816,6 +2867,19 @@ GR.screens.record = (root) =>
 };
 
 // ---------------------------------------------------------------- Rig
+
+let lastHistory = null;        // the Rig page's History card: the last answer, drawn at once on a redraw
+
+// A Rig page of its own opens at its top; Back puts the Rig list back where it was, at the card that was pressed.
+GR.rigGo = (to) =>
+{
+    const m = document.getElementById ('main');
+    if (to && ! GR.ui.rigPage && m) GR.ui.rigScroll = m.scrollTop;
+    GR.ui.rigPage = to;
+    GR.toTop();
+    GR.render();
+    if (! to && m) m.scrollTop = GR.ui.rigScroll || 0;
+};
 
 GR.screens.rig = (root) =>
 {
@@ -2851,14 +2915,14 @@ GR.screens.rig = (root) =>
     {
         const busy = !! (live0.backup && live0.backup.on);
         root.append (
-            pageHead (() => { GR.ui.rigPage = null; GR.render(); }, 'Rig', 'Put back', place.name ? place.name : 'No drive'),
+            pageHead (() => { GR.rigGo (null); }, 'Rig', 'Put back', place.name ? place.name : 'No drive'),
             placeChips,
             backupLine,
             place.list.length
                 ? h ('div', { class: 'choices' }, place.list.map ((x) => h ('button', { class: 'choice', disabled: busy,
                         onclick: () => GR.ask ('Put back the backup "' + x.name + '" from "' + place.name + '"? Songs, presets, mixer set-ups and settings go back to how they were then. '
                                              + 'What is there now is kept on this computer first. Nothing changes until the app restarts.', 'Put back',
-                                             () => GR.send ({ op: 'backup.restore', place: place.name, name: x.name }).then (() => { GR.ui.rigPage = null; GR.render(); })) },
+                                             () => GR.send ({ op: 'backup.restore', place: place.name, name: x.name }).then (() => { GR.rigGo (null); })) },
                     h ('b', { text: x.name }), h ('small', { text: x.files + ' files, ' + Number (x.mb).toFixed (1) + ' MB, ' + x.build }))))
                 : h ('p', { class: 'hint', text: 'No backups on "' + place.name + '".' }));
         watchBackup (backupLine);
@@ -2912,7 +2976,7 @@ GR.screens.rig = (root) =>
                 : h ('button', { class: 'choice', disabled: ! place.name, onclick: () => GR.ask ('Back up to "' + place.name + '"? ' + (place.usb ? 'USB copying can click the audio: not during a set.' : 'A copy on this computer does not save you if the computer dies: use a USB stick too.'), 'Back up',
                         () => order ({ op: 'backup.make', place: place.name })) },
                     h ('b', { text: 'Back up now' }), h ('small', { text: place.name ? 'To "' + place.name + '".' : 'No drive.' })),
-            h ('button', { class: 'choice go', disabled: busy || ! place.list.length, onclick: () => { GR.ui.rigPage = { kind: 'restore' }; GR.render(); } },
+            h ('button', { class: 'choice go', disabled: busy || ! place.list.length, onclick: () => { GR.rigGo ({ kind: 'restore' }); } },
                 h ('b', { text: 'Put one back' }), h ('small', { text: place.list.length + (place.list.length === 1 ? ' backup' : ' backups') + ' on "' + place.name + '".' }))),
         backupLine);
 
@@ -3031,7 +3095,9 @@ GR.screens.rig = (root) =>
             h ('button', { class: 'btn', onclick: () => GR.send ({ op: 'health.test' }, true) }, 'Test the warning')));
     // A test day (crashes and restarts made on purpose) is left out of the comparison; tap a day's name to mark it or take the mark off.
     const markTestDay = (d, on) => GR.send ({ op: 'health.testDay', d, on }, true).then (readHistory);
-    const readHistory = () => GR.send ({ op: 'health.log' }, true).then ((r) =>
+    // The last answer is drawn at once on every redraw and the fresh one replaces it: drawn empty and filled a moment later, the
+    // card grew under the page and the Rig page crept 121 px further down at every redraw once scrolled past it.
+    const showHistory = (r) =>
     {
         const log = (r && r.log) || { days: [] };
         histLine.textContent = ! r || r.ok === false ? 'The history did not arrive.'
@@ -3045,7 +3111,9 @@ GR.screens.rig = (root) =>
             h ('td', { class: d.hot ? 'lv1' : '', text: String (d.hot) }),
             h ('td', { class: d.peak >= 175 ? 'lv2' : d.peak >= 100 ? 'lv1' : '', text: d.peak + '%' }),
             h ('td', { class: d.crash ? 'lv2' : '', text: String (d.crash) }))));
-    });
+    };
+    const readHistory = () => GR.send ({ op: 'health.log' }, true).then ((r) => { if (r && r.ok !== false) lastHistory = r; showHistory (r); });
+    if (lastHistory) showHistory (lastHistory);
     readHistory();
 
     // ---- the clock: the computer's own time, shifted by hand when it is wrong (the computer's clock is never touched) ----
@@ -3137,7 +3205,7 @@ GR.screens.rig = (root) =>
 
     // The start-up check's door: one big button, coloured by the worst line (Tom: before every gig).
     const startWord = h ('small');
-    const startButton = h ('button', { class: 'choice go start-door', onclick: () => { GR.ui.rigPage = { kind: 'start' }; GR.render(); } },
+    const startButton = h ('button', { class: 'choice go start-door', onclick: () => { GR.rigGo ({ kind: 'start' }); } },
         h ('b', { text: 'Start-up check' }), startWord);
 
     // Shut down (Tom, 18 Dec 2026, as his desks do): the computer shuts down the ordinary way, then the wall switch is safe.
@@ -3214,7 +3282,7 @@ function startCheck (root)
     const tiles = {};
     const meters = h ('div', { class: 'start-meters' });
     const meterRows = {};
-    const back = () => { GR.ui.rigPage = null; GR.render(); };
+    const back = () => { GR.rigGo (null); };
 
     // Where a tap on a tile goes: the place that fixes it.
     const goes = {

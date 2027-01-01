@@ -195,7 +195,7 @@ function targetPicks (tgt, set)
 function targetSheet (title, i, chg)
 {
     const edit = chg || change;
-    GR.openSheet ({ title, build: (close) =>
+    GR.openSheet ({ title, cls: 'bsheet', build: (close) =>
     {
         const l = GR.ui.draft.links[i];
         if (! l) { close(); return []; }
@@ -314,7 +314,7 @@ function loopPicks (d, bank, sw, chg)
 
 function linkSheet (i)
 {
-    GR.openSheet ({ title: 'Link', build: (close) =>
+    GR.openSheet ({ title: 'Link', cls: 'bsheet', build: (close) =>
     {
         const l = GR.ui.draft.links[i];
         if (! l) { close(); return []; }
@@ -385,7 +385,7 @@ function combosSection (d)
 /** Pick the switch for a new combo: spare ones first, then any other. */
 function comboSheet (d)
 {
-    GR.openSheet ({ title: 'Which switch?', build: (close) =>
+    GR.openSheet ({ title: 'Which switch?', cls: 'bsheet', build: (close) =>
     {
         const bank = GR.ui.buildBank || 0;
         const tile = (sw) =>

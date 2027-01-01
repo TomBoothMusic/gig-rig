@@ -299,9 +299,11 @@ function switchPage (root, d, sw)
             h ('button', { class: 'btn', onclick: () => { close(); addFx(); } }, 'FX'),
             h ('button', { class: 'btn', disabled: GR.looperOff(), onclick: () => { close(); addLink(); } }, 'Looper'))] });
 
-    root.append (section ('Also',
+    const also = section ('Also',
         items.length ? h ('div', { class: 'blinks' }, items) : h ('p', { class: 'hint', text: 'Nothing else.' }),
-        h ('button', { class: 'btn', onclick: add }, '+ Add')));
+        h ('button', { class: 'btn', onclick: add }, '+ Add'));
+    if (! items.length) also.classList.add ('also-none');      // on the board's screen: one line (app.css, "the shell")
+    root.append (also);
 
     // What waits under an effect job, and what the looper does when the effects let go.
     if (job === 'fx' && waiting && ! GR.looperOff())

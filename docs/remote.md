@@ -825,6 +825,22 @@ What it is and is not:
   - To see real sound on the page without a rig: the two throwaway programs described in `docs/handover.md` ("Looking at the live picture").
 - Since 7 Dec 2026 the curve has ten points: B5 and B6 were added so a band can do a notch filter's job (Q fully up), and the notch filters left the page.
 
+## The UI sweep (1 Jan 2027)
+
+Four reviewers opened every screen of the demo at the board's size (1024 x 600), the tablet both ways and the phone both
+ways, and looked for pages that open part way down, pages a little too tall, lists that scroll with the page and things
+that jump. Rules that came out of it, for any new page:
+
+- **A press that shows a different page calls `GR.toTop()` before `GR.render()`.** `GR.render` keeps the scroll place for
+  live redraws of the same page, so without it a page opens as far down as the last one was.
+- **A chain page's block list (`.chain-page > .rail`) is sized by `fitRail` in `remote/screens.js`** from what sits above
+  and below it (`--rail-off`), so it fits the screen at the page's top; the picked block scrolls into the list's own view.
+- **Measure what a page needs with the player bar up too** (`--bar-h`, set by `drawPlayerBar`): the board look, the toast
+  and the Record pages all make room for it.
+- **The Desk typeface is asked for at the start**, and the Mixer draws once more if it came late (it measured its tabs
+  with the wrong letters and jumped 50 px).
+- Layout changes that move a control to a new place are shown to Tom as before and after pictures first.
+
 ## Not built yet
 
 - A password or a "look but do not touch" mode.

@@ -3774,5 +3774,178 @@ main { overscroll-behavior: none; }
 /* A chain's list of blocks stands still while the block's page scrolls (Tom, 1 Jan 2027, the Rec mix on the board's screen:
    "you want to go to the next chip, but you're all the way down the bottom"): it keeps to the page's height (--main-h, set in
    core.js) and scrolls on its own when it is longer. The Rec mix, the Remaster window and the mixer's channel and output pages. */
-.chain-page > .rail { top: 8px; max-height: calc(var(--main-h, 100vh) - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 2px; }
+.chain-page > .rail { top: 8px; max-height: calc(var(--main-h, 100vh) - var(--rail-off, 16px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 2px; }
 .chain-page > .rail::-webkit-scrollbar { display: none; }
+
+/* ---------------------------------------------------------------- the shell (UI sweep, 1 Jan 2027) */
+/* The toast sits above the player bar while the bar shows (--bar-h is set by drawPlayerBar in core.js), never over its buttons. */
+html.has-bar .toast { bottom: calc(76px + var(--bar-h, 0px) + env(safe-area-inset-bottom, 0px)); }
+html.rail.has-bar .toast, html.work-full.has-bar .toast, html.book-full.has-bar .toast { bottom: calc(14px + var(--bar-h, 0px)); }
+/* A phone upright: the ten tabs share the width by their words, so no name is cut (Switches is the longest). */
+@media (max-width: 520px) {
+    .tab { flex: 1 1 0; min-width: min-content; letter-spacing: -0.01em; }
+    .tab > span:last-child { text-overflow: clip; }
+    /* A warning chip in the top bar: the tempo and the beat make room for it, so the chips keep to one line and the page does not jump
+       down under a finger (DROPOUT and DSP come and go by themselves). The song's name may shrink further, with its ellipsis. */
+    .top:has(.warn-chip:not([hidden])) .tempo, .top:has(.warn-chip:not([hidden])) .beat { display: none; }
+    .top:has(.warn-chip:not([hidden])) .top-left { flex-basis: 70px; }
+}
+/* Chrome on its side (240 high): the ten tabs share the height, so the page can not be dragged. */
+@media (orientation: landscape) and (max-height: 260px) {
+    html:not(.rail) .tabs { min-height: 0; overflow: hidden; }
+    html:not(.rail) .tab { flex: 1 1 0; min-height: 0; padding-top: 0; padding-bottom: 0; }
+}
+/* The Switches and Build pages on the board's screen (a short rail screen): the cards and their big buttons a little tighter, so a
+   switch's page and Build's Song page fit with no scroll where they can. The landscape tablet is untouched. */
+@media (max-height: 640px) {
+    html.rail .screen-switches.bpage .card, html.rail .screen-build.bpage .card { padding: 8px 12px; gap: 6px; }
+    html.rail .screen-switches.bpage .pick, html.rail .screen-build.bpage .pick { min-height: 52px; }
+    html.rail .screen-switches.bpage .picks.jobs .pick { min-height: 48px; }
+    html.rail .screen-switches .card.also-none { flex-direction: row; align-items: center; gap: 12px; }
+    html.rail .screen-switches .card.also-none > .hint { flex: 1 1 auto; margin: 0; }
+    html.rail .screen-switches .card.also-none > .btn { flex: 0 0 auto; min-width: 120px; }
+}
+/* The caption under a board-look switch on a phone: at the smallest switches "Hold + D/E: song" was cut by 2 px; it may run 24 px past
+   the switch (the next switch's caption is short, and the columns are wider than the switches). Board and tablets: as before. */
+#main .bl-cap { max-width: max(calc(var(--scr) * 1.2), calc(var(--scr) + 24px)); }
+#main .bl-cap > .pad-fx { display: block; white-space: nowrap; overflow-wrap: normal; text-overflow: ellipsis; }
+/* Build's Link, "Which switch?" and "SWn: also" sheets on a short screen (the board, a phone on its side): big buttons 50 high, so
+   the Link sheet fits the board's screen with no scroll inside it. */
+@media (max-height: 640px) { .sheet.bsheet .pick { min-height: 50px; } .sheet.bsheet .picks { gap: 6px; } .sheet.bsheet .sheet-body { gap: 6px; } }
+/* Songs: the Search row stays at the top while the list scrolls under it (it went with the first flick). */
+.screen-songs > .row:has(> input[type=search]) { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 6px 0; margin: -6px 0; }
+/* The songbook on a tablet or a phone on its side: the Scroll button holds its width when the scroll starts ("0:02 / 3:35"), the Key
+   button never shrinks to one letter, so the bar stands still between songs; the list's rows and buttons are finger-sized (38+). */
+@media (min-width: 700px) {
+    .bk-scroll { min-width: 108px; }
+    .bk-key { min-width: 84px; }
+    .bk-row { padding-top: 11px; padding-bottom: 11px; }
+    .bk-which, .bk-search, .bk-listfoot .btn { min-height: 38px; }
+}
+/* Small buttons on a phone, on the Looper, Switches and Build screens (Feet, Clear all loops), and the setlists' Edit: finger-sized. */
+@media (max-width: 520px), (orientation: landscape) and (max-height: 520px) {
+    .screen-looper .btn.tiny, .screen-switches .btn.tiny, .screen-build .btn.tiny { min-height: 36px; }
+}
+.bk-setrow > .btn.tiny { min-height: 38px; min-width: 52px; }
+/* Looper: every track's state word at one height, whether its inputs take one line or two. */
+.tk-top { min-height: 32px; }
+/* (The list's room, --rail-off, is measured by fitRail in screens.js: what sits above and below the chain page. In the
+   full-screen Remaster window the grid row already holds it.) */
+html.work-full .remaster > .chain-page > .rail { max-height: none; }
+
+/* ===== Effects and Mixer (UI sweep fixes, 1 Jan 2027) ===== */
+/* A landscape tablet: a channel's ten blocks fit the list whole under the page head (ten of 70 px were 29 px too many). */
+@media (orientation: landscape) and (min-height: 700px) and (max-height: 900px) { .chain-page > .rail .rail-item { min-height: 57px; } }
+/* An effect's page on an upright phone: the name never pushes ◂ ▸ onto a row of their own (they dropped 52 px on eleven
+   effects of forty-four, so the button under the thumb moved while stepping along a chain). The name and its line are cut
+   short instead; the whole name is on the block's own line under it. */
+@media (max-width: 520px) {
+    .page-head.fx-head { flex-wrap: nowrap; }
+    .page-head.fx-head .page-title { flex: 1 1 0; }
+    .page-head.fx-head .page-title b { display: block; white-space: nowrap; text-overflow: ellipsis; }
+    .page-head.fx-head .page-title small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .page-head.fx-head > .row { flex: none; }
+}
+/* A channel's Sends: all on one row where the screen is wider than a phone (the board's eighth send wrapped, +235 px). */
+@media (min-width: 601px) { .send-faders.ch-sends { grid-template-columns: repeat(var(--sends, 8), minmax(56px, 88px)); }
+    .send-faders.ch-sends.many { column-gap: 10px; } }
+/* A mixer block's page on the board's screen: a little less air inside its box (the Comp and Bus comp pages scrolled by 3
+   and 10 px). */
+@media (max-height: 640px) {
+    html.rail .screen-mixer > .chain-page > .pane { padding-top: 8px; padding-bottom: 8px; gap: 6px; } }
+/* The 1176's METER buttons stand 2 px lower than their column: its Sliders link moves down clear of OFF. */
+.f-1176 .gf-foot { margin-top: 4px; }
+/* Small controls made a finger wide where only their size was at fault. The bass head's Ultra Hi and Lo (34 x 28): */
+.f-bhead .bh-ultra .glit-btn { width: 40px; height: 36px; }
+/* the split panel's AMP tag (42 x 19 on a phone) and the photocell vibe's Chorus / Vibrato rocker (13 x 20 on an upright phone)
+   keep their look and answer a finger over a wider patch round them. */
+.lane-tag::after { content: ""; position: absolute; inset: -9px -4px; }
+@media (max-width: 900px) {
+    .f-uvibe .gb-btn { position: relative; }
+    .f-uvibe .gb-btn::after { content: ""; position: absolute; top: -12px; bottom: -12px; left: -22px; right: 0; }
+    .f-uvibe .gb-btn + .gb-btn::after { left: 0; right: -22px; }
+}
+/* A sheet on the board's screen may take more of its height (the Presets sheet's Save row was cut, 48 px over). */
+@media (min-width: 800px) and (min-height: 521px) and (max-height: 640px) { .sheet { max-height: 94%; } }
+/* Edit bank: the chips a little closer, so a row of eight outputs fits the sheet on a tablet (it wrapped, 16 px over). */
+.bank-picks { gap: 6px; } .chip.bank-pick { padding-left: 11px; padding-right: 11px; }
+/* A channel's preamp switches two to a row under the Gain knob, Auto across both (five in one column made the Input page's
+   row of boxes 480 px high on the board's screen). Nothing leaves its box. */
+.pre-sws { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pre-sws .pre-sw { min-width: 0; padding: 4px 6px; line-height: 1.1; }     /* "Air Drive" on two lines keeps the height */
+.pre-sws .pre-sw.auto { grid-column: 1 / -1; }
+/* A channel's Order page on the board's screen: rows 4 px shorter, so the seven blocks and the OUT line fit (23 px over). */
+@media (max-height: 640px) { html.rail .screen-mixer .forder-main, html.rail .screen-mixer .forder-open { min-height: 54px; } }
+/* An effect's page a few px too tall (upright phone: chorus 9, tremolo 8, gate 6; landscape tablet: photocell vibe 10, gold
+   overdrive 7, amp 6): less air above and below inside its box. */
+@media (max-width: 520px) { .pedal-page > .blocks.solo { padding-top: 8px; padding-bottom: 6px; } }
+@media (orientation: landscape) and (min-height: 700px) { html.rail .pedal-page > .blocks.solo { padding-top: 6px; padding-bottom: 6px; } }
+/* ---- Record, Tools and Rig (UI sweep fixes, 1 Jan 2027) ---- */
+/* A Record page's status line stays one line (a soundcheck's long line pushed every card down and off the board's screen). */
+.screen-record p.hint.one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The Loops sheet on a short screen (the board's): shorter buttons, so two rows of loops show in place of one and a half. */
+@media (max-height: 700px) and (min-width: 700px) {
+    .lb-list { margin-bottom: 6px; }
+    .lb-list .lb-pick { min-height: 42px; padding-top: 4px; padding-bottom: 4px; }
+    .lb-len, .lb-go { min-height: 44px; }
+}
+/* "Record again" on a short screen: its four choices shorter, so Stems and Cancel show with no scroll inside the sheet. */
+@media (max-height: 700px) { .choices.rec-again { gap: 6px; } .choices.rec-again .choice { min-height: 0; padding-top: 7px; padding-bottom: 7px; } }
+/* With the player bar up on a short screen (the board's: 59 px less) the Files list and the start-up check draw tighter, so
+   each still stands still. Nothing moves place. */
+@media (max-height: 700px) {
+    html.has-bar .rec-files { gap: 0 24px; line-height: 1.3; }
+    html.has-bar .screen-record .card { padding-top: 10px; padding-bottom: 10px; }
+    html.has-bar .start-page { gap: 8px; }
+    html.has-bar .start-top { gap: 8px; }
+    html.has-bar .start-grid { gap: 8px; }
+    html.has-bar .start-banner { font-size: 28px; padding-top: 4px; padding-bottom: 4px; }
+    html.has-bar .start-top .choice { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+    html.has-bar .start-meters { gap: 1px; }
+    html.has-bar .start-tile { min-height: 72px; padding-top: 8px; padding-bottom: 8px; }
+}
+/* The Remix window on an upright phone: its head's buttons take the line under the title and a little less padding, so all six
+   fit (Chain ran 48 px off the screen). */
+@media (max-width: 520px) { .remix .page-head > .row { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; gap: 6px 4px; }
+                            .remix .page-head > .row > .btn { min-width: 40px; padding-left: 7px; padding-right: 7px; font-size: 14px; } }
+/* The Speakers knob: room under the dial, so the scale's ends (oo, +10) stay clear of the value box. */
+.remix-speakers .mk-dial { margin-bottom: 18px; }
+/* The player bar on an upright phone: the title on the first line with the close button (it was squeezed to one letter),
+   the buttons on the second, the timeline on the third. */
+@media (max-width: 520px) {
+    .player-bar .bar-head { order: 1; flex: 1 1 0; }
+    .player-bar .bar-close { order: 2; height: 36px; }
+    .player-bar .bar-btns { order: 3; flex: 1 1 100%; justify-content: space-between; }
+}
+/* The Rec mix EQ's top row on the board's screen: "EQ on" on one line and the band buttons a little closer, so LPF stays on
+   the row with the others (it dropped alone onto a second row). */
+@media (min-width: 900px) and (max-width: 1100px) {
+    .screen-record .eq-head-up > label.inline { white-space: nowrap; }
+    .screen-record .eq-head-up .eq-bands { flex-wrap: nowrap; gap: 2px; }
+    .screen-record .eq-head-up .eq-bands .chip { padding-left: 3px; padding-right: 3px; }
+}
+/* The Rec mix and the Remaster window on an upright phone: faces kept inside the pane (they ran past the screen's edge). */
+@media (max-width: 520px) {
+    .screen-record .f-sat .gb-row { flex-wrap: wrap; }
+    .screen-record .ms-bar { grid-template-columns: repeat(3, 1fr); }
+    .screen-record .pan-row { grid-template-columns: 1fr 46px auto; gap: 6px 6px; padding-left: 8px; padding-right: 8px; }
+    .screen-record .pan-name { font-size: 13px; }
+    .screen-record .rec-order-row { gap: 6px; padding-left: 8px; padding-right: 8px; }
+    .screen-record .rec-order-row .btn { min-width: 44px; }
+    html.work-full .remaster > .chain-page { grid-template-columns: 66px minmax(0, 1fr); gap: 8px; }
+    html.work-full .remaster > .chain-page > .rail .rail-item { flex-direction: column; justify-content: center; gap: 2px; padding: 4px 2px; text-align: center; font-size: 10px; }
+}
+/* Tune vocal on an upright phone: the picture a little shorter and the transport closer, so Correction and Keep fit the screen. */
+@media (max-width: 520px) {
+    html.work-full .tv-pic { height: clamp(150px, 25vh, 260px); }
+    .tv-transport { gap: 6px; margin: 6px 0; }
+    .tv-transport .tv-ab { min-width: 110px; }
+}
+/* Tools, the tuner: Input wider than Mute, so "Auto (guitar being played)" is not cut on the board's screen. */
+.field.grow.tuner-mute { flex: 1 1 140px; } .field.grow.tuner-in { flex: 1 1 250px; }
+/* Rig, Brightness on an upright phone: the two columns of choices closer, so "Picture", "Sunset" and "7:00 pm" are not cut. */
+@media (max-width: 520px) { .dim-how { column-gap: 8px; } .dim-how .inline { gap: 6px; } .dim-how select { padding-left: 6px; padding-right: 2px; font-size: 14px; } }
+/* A Record page on a phone: the Files list closer (upright), and the buttons a little shorter on its side, so the Files list and
+   a channel's Rec point fit with no scroll. */
+@media (max-width: 520px) { .rec-files { gap: 0 24px; line-height: 1.25; } }
+@media (max-height: 420px) { .screen-record .choice { min-height: 48px; padding-top: 6px; padding-bottom: 6px; } .screen-record .card { padding-top: 8px; padding-bottom: 8px; } }
