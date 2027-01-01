@@ -1137,16 +1137,20 @@ const eqKindItem = (c, ch, i, item) =>
 /** Stereo (Tom, 7 Dec 2026: a duo partner's keyboard on two sockets): one strip and one fader for two sockets. Any channel but an
     in-ear one: press Stereo, pick L from and R from. Inside the rig a spare channel that is not in use carries the right side and
     follows every setting (the rig picks it, ch.right is its number); it has no strip while it does, and no channel beside this one changes. */
-function stereoBox (c)
+function stereoBox (c, under)
 {
     const m = GR.state.mixer, ch = m.channels[c], right = ch.right ? m.channels[ch.right - 1] : null;
-    if (ch.iem || ch.linked) return null;
+    // Trial M1 (UI sweep, 1 Jan 2027): IEM and Direct sit in this right-hand box under Mode, so the Input page fits the board.
+    under = (under || []).filter (Boolean);
+    if (ch.linked) return null;
+    if (ch.iem) return under.length ? h ('div', { class: 'in-stereo in-side' }, under) : null;
     const sockets = [{ id: 0, label: 'None' }].concat (GR.inChoices (m.sockets || 16));
     const turn = (on) => GR.send ({ op: 'mix.ch', c, key: 'link', value: on }).then (() => GR.render());
     return h ('div', { class: 'in-stereo' + (ch.link ? ' on' : '') }, h ('div', { class: 'gk-cap', text: 'Mode' }),
         h ('button', { class: 'btn' + (ch.link ? ' on' : ''), 'aria-pressed': ch.link ? 'true' : 'false', onclick: () => turn (! ch.link) }, ch.link ? 'Stereo' : 'Mono'),
         ch.link && right ? h ('div', { class: 'param ch-from' }, h ('label', { text: 'R from' }),
-            GR.select (sockets, right.socket || 0, (v) => { right.socket = Number (v); GR.send ({ op: 'mix.ch', c: ch.right - 1, key: 'socket', value: right.socket }, true).then (() => GR.render()); }, 'R from')) : null);
+            GR.select (sockets, right.socket || 0, (v) => { right.socket = Number (v); GR.send ({ op: 'mix.ch', c: ch.right - 1, key: 'socket', value: right.socket }, true).then (() => GR.render()); }, 'R from')) : null,
+        under.length ? h ('div', { class: 'in-under' }, under) : null);
 }
 
 /** The strip's colour (Tom, 23 Dec 2026: Nikayla likes green): a button with the colour on it that opens a sheet of swatches.
@@ -1236,10 +1240,10 @@ function channelItems (c)
                     ? h ('div', { class: 'in-pan fixed' }, h ('div', { class: 'gk-cap', text: 'Pan' }), h ('b', { text: 'L + R' }), h ('span', { class: 'hint', text: 'Stereo' }))
                     : h ('div', { class: 'in-pan' }, GR.gearKnob ({ id: 'pan', label: 'Pan', unit: '', min: -1, max: 1, def: 0 }, ch.pan, (v) => { ch.pan = v; set ('pan', v); },
                         { size: 'L', style: 'black', marks: [{ f: 0, t: 'L' }, { f: 0.5, t: 'C' }, { f: 1, t: 'R' }], say: panText })),
-                stereoBox (c)),
-            h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
-                GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')),
-            directParam (c, ch) ] },
+                stereoBox (c, [
+                    h ('div', { class: 'param' }, h ('label', { text: 'IEM' }),
+                        GR.select (iemChoices, ch.iem || 0, (v) => { ch.iem = Number (v); GR.send ({ op: 'mix.ch', c, key: 'iem', value: ch.iem }, true).then (() => GR.render()); }, 'IEM')),
+                    directParam (c, ch) ])) ] },
     ].concat (stripOrder (ch).map ((i) => eqKindItem (c, ch, i, blockItem ('ch' + c + '.' + i, ch.strip[i], {
         rta: { where: 'ch', i: c }, name: ch.name,
         setOn: (on) => GR.send ({ op: 'mix.param', where: 'ch', i: c, slot: i, id: 'on', value: on }, true),
