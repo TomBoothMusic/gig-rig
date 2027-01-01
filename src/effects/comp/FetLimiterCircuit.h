@@ -125,8 +125,48 @@ struct Fet
     }
 };
 
+/** The "omega" function (w + log w = x), solved once into a table at the program's start: never on the sound
+    thread (a table made at first use took about a millisecond there, behind a lock; review, 1 Jan 2027). */
+namespace omega
+{
+    constexpr int points = 2048;
+    constexpr double low = -12.0, high = 200.0;
+
+    inline double solved (double x) noexcept
+    {
+        double w = x < 1.0 ? std::exp (x) / (1.0 + std::exp (x)) + 1.0e-12 : x - std::log (x);
+        for (int k = 0; k < 30; ++k)
+            w -= (w + std::log (w) - x) / (1.0 + 1.0 / w);
+        return w;
+    }
+
+    inline std::array<double, points + 1> made() noexcept
+    {
+        std::array<double, points + 1> t {};
+        for (int i = 0; i <= points; ++i)
+        {
+            // The table is evenly spaced in sqrt(x - low), so it is fine where the function bends.
+            const double s = (double) i / points, x = low + (high - low) * s * s;
+            t[(size_t) i] = solved (x);
+        }
+        return t;
+    }
+
+    inline const std::array<double, points + 1> table = made();
+
+    inline double at (double x) noexcept
+    {
+        if (x <= low)   return std::exp (x);
+        if (x >= high)  return x - std::log (x);
+        const double p = std::sqrt ((x - low) / (high - low)) * points;
+        const int i = std::min ((int) p, points - 1);
+        const double f = p - i;
+        return table[(size_t) i] + f * (table[(size_t) i + 1] - table[(size_t) i]);
+    }
+}
+
 /** A diode in series with a resistor: the current for a voltage across the pair. (The answer is the "omega"
-    function; a table of it is made once.) */
+    function, above.) */
 class DiodeRoad
 {
 public:
@@ -140,45 +180,12 @@ public:
     /** Amps, and how fast they grow with the voltage. */
     void at (double volts, double& amps, double& perVolt) const noexcept
     {
-        const double w = omega (volts / diodeVolts + shift);
+        const double w = omega::at (volts / diodeVolts + shift);
         amps = std::max (scale * w - diodeAmps, 0.0);
         perVolt = w / ((1.0 + w) * r);
     }
 
 private:
-    static constexpr int points = 2048;
-    static constexpr double low = -12.0, high = 200.0;
-
-    static double solved (double x) noexcept
-    {
-        double w = x < 1.0 ? std::exp (x) / (1.0 + std::exp (x)) + 1.0e-12 : x - std::log (x);
-        for (int k = 0; k < 30; ++k)
-            w -= (w + std::log (w) - x) / (1.0 + 1.0 / w);
-        return w;
-    }
-
-    static double omega (double x) noexcept
-    {
-        static const auto table = []
-        {
-            std::array<double, points + 1> t {};
-            for (int i = 0; i <= points; ++i)
-            {
-                // The table is evenly spaced in sqrt(x - low), so it is fine where the function bends.
-                const double s = (double) i / points, x = low + (high - low) * s * s;
-                t[(size_t) i] = solved (x);
-            }
-            return t;
-        }();
-
-        if (x <= low)   return std::exp (x);
-        if (x >= high)  return x - std::log (x);
-        const double p = std::sqrt ((x - low) / (high - low)) * points;
-        const int i = std::min ((int) p, points - 1);
-        const double f = p - i;
-        return table[(size_t) i] + f * (table[(size_t) i + 1] - table[(size_t) i]);
-    }
-
     double r = 470.0, scale = 0.0, shift = 0.0;
 };
 
@@ -222,17 +229,45 @@ public:
             return rest + charge;
         }
 
-        // Newton's method on the new charge. Each step lands under the answer, never over it.
-        for (int k = 0; k < 3; ++k)
+        // Newton's method on the new charge. With the gate resting over pinch-off (buttons 4 to 20) each step lands
+        // under the answer, never over it, and three are enough. The charge is found inside a bracket all the same:
+        // the new charge's error grows with the charge (f below), so every point tried is either under the answer
+        // or over it. With all buttons in the gate rests UNDER pinch-off, the transistor does nothing until the
+        // capacitor has climbed `-rest`, and a step taken from there (where the transistor does not yet turn the
+        // sound down) overshoots far past the answer: the bracket and the kink at pinch-off then catch it, and the
+        // solve goes on until it has settled (review, 1 Jan 2027: 10.3 V in one sample where 1.6 V was right).
+        double under = -1.0e300, overAt = 1.0e300;
+        bool guarded = false;
+        for (int k = 0; k < (guarded ? 40 : 3); ++k)
         {
             const double g = 1.0 + steep * std::max (rest + e, 0.0);
             const double across = drive / g + heardLess - place.biasVolts - e;
             double amps, perVolt;
             road.at (across, amps, perVolt);
             const double f = e - charge - step * (amps - e * leak);
+            if (f == 0.0)
+                break;
+            if (f < 0.0) under = std::max (under, e); else overAt = std::min (overAt, e);
             const double fall = rest + e > 0.0 ? drive * steep / (g * g) : 0.0;
             const double slope = 1.0 + step * (perVolt * (fall + 1.0) + leak);
-            e -= f / slope;
+            double next = e - f / slope;
+
+            if (rest + e <= 0.0 && next > -rest && -rest < overAt && -rest > under)
+            {
+                next = -rest;               // from under pinch-off, try pinch-off itself first
+                guarded = true;
+            }
+            if (next < under || next > overAt)
+            {
+                next = 0.5 * (std::max (under, overAt - 1.0) + std::min (overAt, under + 1.0));
+                guarded = true;
+            }
+            if (guarded && std::abs (next - e) < 1.0e-10)
+            {
+                e = next;
+                break;
+            }
+            e = next;
         }
 
         charge = std::max (e, 0.0);
