@@ -88,7 +88,7 @@ function orderPage (root, c)
                 h ('span', { class: 'bnav-go', text: picked ? '✕' : target ? '⇥' : '⇅' })),
             h ('button', { class: 'forder-led' + (slot.on ? ' on' : ''), 'aria-label': type.name + (slot.on ? ' on' : ' off'),
                 onclick: () => { slot.on = ! slot.on; GR.send ({ op: 'fx.slotOn', chain: c, slot: i, on: slot.on }, true); GR.render(); } }, h ('i'), h ('small', { text: slot.on ? 'On' : 'Off' })),
-            h ('button', { class: 'btn tiny ghost forder-open', 'aria-label': 'Open ' + type.name, onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.render(); } }, 'Edit'));
+            h ('button', { class: 'btn tiny ghost forder-open', 'aria-label': 'Open ' + type.name, onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.toTop(); GR.render(); } }, 'Edit'));
     };
 
     paint (root, chainColour (c));
@@ -159,7 +159,7 @@ function ampPage (root, c)
                 GR.render();
             }, { sub: slot.on ? 'On' : 'Off', colour })])),
             section ('Knobs', h ('div', { class: 'blinks' },
-                kit().hue (h ('button', { class: 'blink', onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.render(); } },
+                kit().hue (h ('button', { class: 'blink', onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.toTop(); GR.render(); } },
                     h ('b', { text: 'Input / Output' }), h ('span', { class: 'bnav-go', text: '›' })), colour))),
         ]) : h ('p', { class: 'hint', text: 'No amp in ' + chain.name + '.' }),
         h ('div', { class: 'row wrap' },
@@ -207,7 +207,7 @@ function drivePage (root, c)
                 GR.render();
             }, { sub: slot.on ? 'On' : 'Off', colour }))) : h ('p', { class: 'hint', text: 'No drive in ' + chain.name + '.' })),
         slots.length ? section ('Knobs', h ('div', { class: 'blinks' }, slots.map (({ slot, i }) =>
-            kit().hue (h ('button', { class: 'blink', onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.render(); } },
+            kit().hue (h ('button', { class: 'blink', onclick: () => { GR.ui.fxView = null; GR.ui.fxPage = { c, i }; GR.toTop(); GR.render(); } },
                 h ('b', { text: GR.typeOf (slot.type).name }), h ('span', { class: 'bnav-go', text: '›' })), colour)))) : null,
         parts.length
             ? parts.map ((part) => section (parts.length > 1 ? 'Preset ' + part.i : 'Preset',
