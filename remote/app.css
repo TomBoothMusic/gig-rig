@@ -3986,3 +3986,19 @@ html.rail .bt-right .fader-side > .btn { padding-left: 0; padding-right: 0; }
     html.rail .bt-left .picks.sources { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); }
     html.rail .bt-left .picks.lengths { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
 }
+
+/* ---------------------------------------------------------------- Trial S3 (UI sweep, 1 Jan 2027): Songs, the Loaded card as one line */
+/* LOADED and the song's name on one line, the status sentence on one line under it (a tap shows it whole), the four buttons beside them
+   where the width allows (the board, a landscape tablet), else under them; two a row on a phone. */
+.card.now-one { gap: 8px; }
+.now-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+.now-left { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.now-name { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.now-name h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now-status { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.now-status.open { white-space: normal; }
+.now-buttons { flex: 0 1 auto; flex-wrap: wrap; }
+@media (max-width: 520px) {
+    .now-buttons { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .now-buttons > .btn { min-height: 44px; padding-left: 6px; padding-right: 6px; }
+}
