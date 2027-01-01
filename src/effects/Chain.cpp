@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
+#include <mutex>
+#include <set>
 #include <sstream>
 
 namespace gigrig::fx
@@ -90,6 +93,31 @@ SlotModel SlotModel::fresh (const std::string& type)
     return slot;
 }
 
+namespace
+{
+    // The settings an effect keeps itself (ParamInfo::kept: the amp's tone knobs, per capture). A chain's model mirrors
+    // them so the screens show them, but they never go into a preset or song: they would only be passed over there.
+    bool keptSetting (const std::string& type, const std::string& id)
+    {
+        static std::mutex lock;
+        static std::map<std::string, std::set<std::string>> known;
+        std::lock_guard<std::mutex> l (lock);
+        auto found = known.find (type);
+
+        if (found == known.end())
+        {
+            std::set<std::string> ids;
+            if (auto fx = makeEffect (type))
+                for (const auto& p : fx->params())
+                    if (p.kept)
+                        ids.insert (p.id);
+            found = known.emplace (type, std::move (ids)).first;
+        }
+
+        return found->second.count (id) > 0;
+    }
+}
+
 std::string ChainModel::toText() const
 {
     std::ostringstream s;
@@ -101,7 +129,8 @@ std::string ChainModel::toText() const
         s << "on=" << (slot.on ? 1 : 0) << "\n";
 
         for (const auto& [k, v] : slot.params)
-            s << k << "=" << v << "\n";
+            if (! keptSetting (slot.type, k))
+                s << k << "=" << v << "\n";
 
         for (const auto& [k, v] : slot.texts)
             s << "text." << k << "=" << v << "\n";
