@@ -709,19 +709,24 @@ function pedalPage (root, c, i)
     GR.ui.open[key] = true;
     tint (root, colourOfName (chain.name));
 
+    // The on switch and Move / Remove sit in the page head (UI sweep, 1 Jan 2027): the block's own head line (the name again and
+    // its switch) and the tools row under the face took 108 points on every effect's page. Same controls, same orders.
+    const head = withClass ('fx-head', pageHead (back, 'Pedalboard', ((GR.gearNameOf && GR.gearNameOf (slot)) || {}).name || shortName (type.name), chain.name + ', ' + (i + 1) + ' of ' + chain.slots.length, stepButtons (i, chain.slots.length, (to) => go (to, true), 'effect')));
+    head.classList.add ('lifted');
+    head.insertBefore (h ('div', { class: 'fx-tools' },
+        GR.toggle (slot.on, (on) => { slot.on = on; GR.send ({ op: 'fx.slotOn', chain: c, slot: i, on }, true); GR.render(); }, type.name),
+        h ('button', { class: 'btn tiny', disabled: i === 0, onclick: () => move (i - 1) }, '◂ Move'),
+        h ('button', { class: 'btn tiny', disabled: i === chain.slots.length - 1, onclick: () => move (i + 1) }, 'Move ▸'),
+        h ('button', { class: 'btn tiny danger-ghost', onclick: remove }, 'Remove')), head.lastChild);
+
     root.append (
-        withClass ('fx-head', pageHead (back, 'Pedalboard', ((GR.gearNameOf && GR.gearNameOf (slot)) || {}).name || shortName (type.name), chain.name + ', ' + (i + 1) + ' of ' + chain.slots.length, stepButtons (i, chain.slots.length, (to) => go (to, true), 'effect'))),
-        h ('div', { class: 'pedal-page' + (GR.hasFace && GR.hasFace (slot) ? ' faced' : '') },
+        head,
+        h ('div', { class: 'pedal-page lifted' + (GR.hasFace && GR.hasFace (slot) ? ' faced' : '') },
             // A pedal drawn as a face (gear.js) is its own picture; the small one is only for the sliders.
             GR.hasFace && GR.hasFace (slot) ? null : h ('div', { class: 'pedal-hero' }, pedalPicture (slot)),
             h ('div', { class: 'blocks solo' }, GR.block (key, slot, {
                 setOn: (on) => GR.send ({ op: 'fx.slotOn', chain: c, slot: i, on }, true),
                 setParam: (id, value) => GR.sendValue ('fx' + c + '.' + i + id, { op: 'fx.param', chain: c, slot: i, id, value }),
-                tools: [
-                    h ('button', { class: 'btn tiny', disabled: i === 0, onclick: () => move (i - 1) }, '◂ Move'),
-                    h ('button', { class: 'btn tiny', disabled: i === chain.slots.length - 1, onclick: () => move (i + 1) }, 'Move ▸'),
-                    h ('button', { class: 'btn tiny danger-ghost', onclick: remove }, 'Remove'),
-                ],
             })),
             // The amp's model, as big buttons (Tom, 1 Dec 2026: tapping the amp gave no way to choose the model).
             slot.type === 'amp' && GR.ampPicks ? h ('div', { class: 'pedal-model' }, h ('h3', { text: 'Model' }), GR.ampPicks (c, i)) : null));
