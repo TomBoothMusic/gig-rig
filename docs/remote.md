@@ -283,6 +283,21 @@ every effect in `fxCatalogue` so the demo can add any of them. Where the app now
 an effect differently from the demo's copy (a setting gained, a range widened), it replaces that
 description too.
 
+**Top-ups never bring Tom's own set-up forward** (1 Jan 2027, Tom saw the Bass9 alone in the demo's Bass chain while the rig
+had chord bass, Split, three amps and Join): chains, songs, presets and acts stay as they were captured. So now and then capture
+again from a copy of the rig's own files, never from the rig itself (the capture loads every song, and the app runs one at a time):
+
+1. On the rig, copy `~/Documents/GigRig/Songs`, `Effect presets` and `Mixer` (without any `Deleted`, `Last time`, `Before ...` or
+   `Not used ...` folders), the names of the files in `Amp models` and its `Cabs.txt`, and `~/.config/GigRig/effects-rack.txt` and
+   `mixer.txt`. Never `Gear names.txt`, `Gear logos`, the songbook or recordings.
+2. **Mask before anything reaches the repository** (it is public): the duo partners' names (Partner B, Partner D, Partner N) and
+   every maker's name or model number in an amp capture, a cab file or a preset name (`British stack - Gain 12`, `Bass - Rock head
+   Gain 3`, `Speaker 4x12` and so on), in file contents and file names alike, so songs still find their presets.
+3. Put them in an empty home (`Documents/GigRig/...` and `.config/GigRig/...`); give every amp file named in the list a stand-in
+   `.nam` (any capture from the project files; the demo plays no sound) and every cab a stand-in `.wav`.
+4. `HOME=<that home> GIGRIG_REMOTE=8080 xvfb-run -a build/GigRig_artefacts/Release/GigRig &`, then `capture` and then `top-up`
+   (the top-up describes every effect the Add list offers), and check the file for the names of step 2 before committing.
+
 ## Pages inside a screen (28 Nov 2026)
 
 Tom's rule for the final screens: many pages with few, big controls are better than one crowded
