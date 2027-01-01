@@ -9,6 +9,7 @@
 #include "NAM/get_dsp.h"
 
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <algorithm>
 #include <vector>
@@ -95,6 +96,7 @@ struct NamAmp::Model
     bool trimmed = false;
     std::vector<float> scratch;     // the input times inputTrim
     float tone[NamAmp::toneBands][2] {};    // the tone knobs' filters' memory (each model its own, so a fade across never mixes them)
+    float head[NamAmp::headBands][2] {};    // the bass head's tone controls' memory, the same way
 };
 
 void NamAmp::setModelFolder (const std::string& f)       { std::lock_guard<std::mutex> l (folderLock); folder = f; }
@@ -272,6 +274,27 @@ NamAmp::NamAmp()
     // presets and songs. At 1 (how it starts, and how every older file reads) it is the amp as before, sample for sample.
     pReverb = addParam ("reverb", "Reverb", "", 1.0f, 10.0f, 1.0f);
 
+    // The bass head's own tone controls (1 Jan 2027; the header says what each does). Kept per capture like the tone knobs.
+    auto kept = [this] (ParamInfo p) { p.kept = true; return addParam (std::move (p)); };
+    pHBass   = tone ("hbass",   "Bass");
+    pHMid    = tone ("hmid",    "Midrange");
+    pHTreble = tone ("htreble", "Treble");
+    {
+        ParamInfo p;
+        p.id = "hfreq"; p.label = "Frequency"; p.kind = ParamInfo::Kind::choice; p.min = 0.0f; p.max = 4.0f; p.def = 2.0f;
+        p.choices = { "220 Hz", "450 Hz", "800 Hz", "1.6 kHz", "3 kHz" }; p.smoothingMs = 0.0f;
+        pHFreq = kept (std::move (p));
+    }
+    for (auto* which : { &pUltraHi, &pUltraLo })
+    {
+        ParamInfo p;
+        p.id = which == &pUltraHi ? "ultrahi" : "ultralo"; p.label = which == &pUltraHi ? "Ultra Hi" : "Ultra Lo";
+        p.kind = ParamInfo::Kind::toggle; p.min = 0.0f; p.max = 1.0f; p.def = 0.0f; p.smoothingMs = 0.0f;
+        *which = kept (std::move (p));
+    }
+    const int order[toneFigures] { pBass, pMiddle, pTreble, pPresence, pHBass, pHMid, pHTreble, pHFreq, pUltraHi, pUltraLo };
+    std::copy (order, order + toneFigures, toneIndex);
+
     std::string def;
     {
         std::lock_guard<std::mutex> l (folderLock);
@@ -371,8 +394,9 @@ void NamAmp::setText (const std::string& key, const std::string& value)
     }
 
     toneModel = m->name;
-    const auto t = tonesFor (folderOf (value), m->name);
-    setParam (pBass, t[0]); setParam (pMiddle, t[1]); setParam (pTreble, t[2]); setParam (pPresence, t[3]);
+    const auto t = toneLineFor (folderOf (value), m->name);
+    for (int i = 0; i < toneFigures; ++i)
+        setParam (toneIndex[i], t[(size_t) i]);
 
     loadStatus = "playing " + m->name + " (trained at " + std::to_string ((int) (m->trainedRate / 1000.0 + 0.5)) + " kHz)";
     if (! m->cab.empty())
@@ -395,11 +419,12 @@ std::string NamAmp::folderOf (const std::string& value)
     return given.has_parent_path() ? given.parent_path().string() : modelFolder();
 }
 
-std::array<float, 4> NamAmp::tonesFor (const std::string& folderPath, const std::string& model)
+NamAmp::ToneLine NamAmp::toneLineFor (const std::string& folderPath, const std::string& model)
 {
     // "Amp tones.txt": one line per capture, "<capture name> = <bass> <middle> <treble> <presence>" (0 to 10; 5 = the capture
-    // as it is). No line, or a line that can't be read, is all four at 5. The file and its layout are on Tom's disk: never rename.
-    std::array<float, 4> t { 5.0f, 5.0f, 5.0f, 5.0f };
+    // as it is), and since 1 Jan 2027 perhaps the bass head's six after them. No line, or a line that can't be read, is flat;
+    // a line of four has the bass head's six flat. The file and its layout are on Tom's disk: never rename, only add.
+    auto t = flatTones();
     std::ifstream in (std::filesystem::path (folderPath) / toneFileName);
     std::string line, values;
     while (std::getline (in, line))
@@ -407,17 +432,37 @@ std::array<float, 4> NamAmp::tonesFor (const std::string& folderPath, const std:
         if (! lineFor (line, model, &values))
             continue;
         std::istringstream v (values);
-        std::array<float, 4> got {};
+        ToneLine got = flatTones();
         int n = 0;
-        while (n < 4 && v >> got[(size_t) n]) ++n;
-        if (n == 4)
-            for (size_t i = 0; i < 4; ++i)
-                t[i] = std::isfinite (got[i]) ? std::clamp (got[i], 0.0f, 10.0f) : 5.0f;
+        while (n < toneFigures && v >> got[(size_t) n]) ++n;
+        if (n < 4)
+            continue;
+        t = flatTones();
+        for (int i = 0; i < n; ++i)
+        {
+            const float hi = i == 7 ? 4.0f : i >= 8 ? 1.0f : 10.0f;
+            float g = std::isfinite (got[(size_t) i]) ? std::clamp (got[(size_t) i], 0.0f, hi) : t[(size_t) i];
+            if (i >= 7) g = std::round (g);                  // a switch's place, or a button in or out
+            t[(size_t) i] = g;
+        }
     }
     return t;
 }
 
+std::array<float, 4> NamAmp::tonesFor (const std::string& folderPath, const std::string& model)
+{
+    const auto t = toneLineFor (folderPath, model);
+    return { t[0], t[1], t[2], t[3] };
+}
+
 bool NamAmp::keepTones (const std::string& folderPath, const std::string& model, const std::array<float, 4>& t)
+{
+    auto line = toneLineFor (folderPath, model);
+    std::copy (t.begin(), t.end(), line.begin());
+    return keepToneLine (folderPath, model, line);
+}
+
+bool NamAmp::keepToneLine (const std::string& folderPath, const std::string& model, const ToneLine& t)
 {
     // Rewrites the capture's own line (or adds one) and keeps every other line as it was, through a new file put in place.
     // A file that is there but can't be read is never written: that would lose every other capture's line.
@@ -435,8 +480,15 @@ bool NamAmp::keepTones (const std::string& folderPath, const std::string& model,
         if (in.bad())
             return false;
     }
+    // The bass head's six are written only once one is away from flat, so every other capture's line stays as it was.
+    const auto flat = flatTones();
+    const bool head = ! std::equal (t.begin() + 4, t.end(), flat.begin() + 4);
     char mine[256];
-    std::snprintf (mine, sizeof mine, " = %.2f %.2f %.2f %.2f", t[0], t[1], t[2], t[3]);
+    if (head)
+        std::snprintf (mine, sizeof mine, " = %.2f %.2f %.2f %.2f %.2f %.2f %.2f %d %d %d", t[0], t[1], t[2], t[3], t[4], t[5], t[6],
+                       (int) t[7], (int) t[8], (int) t[9]);
+    else
+        std::snprintf (mine, sizeof mine, " = %.2f %.2f %.2f %.2f", t[0], t[1], t[2], t[3]);
     bool placed = false;
     for (auto& l : lines)
         if (lineFor (l, model))
@@ -447,7 +499,8 @@ bool NamAmp::keepTones (const std::string& folderPath, const std::string& model,
             placed = true;
         }
     if (lines.empty())
-        lines.push_back ("# Each amp capture's own tone knobs (Bass Middle Treble Presence, 0 to 10, 5 = the capture as it is). The rig writes this file.");
+        lines.push_back ("# Each amp capture's own tone knobs (Bass Middle Treble Presence, 0 to 10, 5 = the capture as it is; then, on a bass head, "
+                         "its Bass Midrange Treble, Frequency 0 to 4 and Ultra Hi and Ultra Lo 0 or 1). The rig writes this file.");
     if (! placed)
         lines.push_back (trimmed (model) + mine);
 
@@ -466,15 +519,15 @@ bool NamAmp::keepTones (const std::string& folderPath, const std::string& model,
 
 void NamAmp::keepSetting (int index)
 {
-    if ((index != pBass && index != pMiddle && index != pTreble && index != pPresence) || toneModel.empty())
+    const auto at = std::find (toneIndex, toneIndex + toneFigures, index);
+    if (at == toneIndex + toneFigures || toneModel.empty())
         return;
     // Only the knob that moved: the others are read from the file afresh, because another amp playing the same capture
     // may have moved them since this one loaded it.
     const auto folder = folderOf (modelName);
-    auto t = tonesFor (folder, toneModel);
-    const size_t which = index == pBass ? 0 : index == pMiddle ? 1 : index == pTreble ? 2 : 3;
-    t[which] = getParam (index);
-    keepTones (folder, toneModel, t);
+    auto t = toneLineFor (folder, toneModel);
+    t[(size_t) (at - toneIndex)] = getParam (index);
+    keepToneLine (folder, toneModel, t);
 }
 
 std::string NamAmp::getText (const std::string& key) const     { return key == "model" ? modelName : std::string(); }
@@ -529,7 +582,7 @@ void NamAmp::onPrepare (double rate, int /*maxBlock*/)
 
 void NamAmp::onReset() noexcept
 {
-    if (current != nullptr) std::memset (current->tone, 0, sizeof (current->tone));
+    if (current != nullptr) { std::memset (current->tone, 0, sizeof (current->tone)); std::memset (current->head, 0, sizeof (current->head)); }
     down.clear();
     up.clear();
     carry = 0.0f;
@@ -569,12 +622,105 @@ namespace
         }
         c[0] = (float) (b0 / a0); c[1] = (float) (b1 / a0); c[2] = (float) (b2 / a0); c[3] = (float) (a1 / a0); c[4] = (float) (a2 / a0);
     }
+
+    // A filter that changes nothing, to the last bit (y = x; its memory stays at nought).
+    void straight (float* c)    { c[0] = 1.0f; c[1] = c[2] = c[3] = c[4] = 0.0f; }
+
+    // How loud filters in a row make a tone of hz, in dB.
+    double gainDb (const float (*c)[5], int count, double hz, double rate)
+    {
+        const std::complex<double> z1 = std::polar (1.0, -2.0 * 3.14159265358979323846 * hz / rate), z2 = z1 * z1;
+        std::complex<double> h = 1.0;
+        for (int k = 0; k < count; ++k)
+            h *= ((double) c[k][0] + (double) c[k][1] * z1 + (double) c[k][2] * z2) / (1.0 + (double) c[k][3] * z1 + (double) c[k][4] * z2);
+        return 20.0 * std::log10 (std::max (std::abs (h), 1.0e-12));
+    }
+
+    // A shelf whose lift or cut at atHz (inside the shelf, not at its corner) is exactly db, with others in front of it:
+    // the manual names a control's figure at one frequency, and a shelf's own figure is its far end. A few rounds of
+    // scaling its gain is enough (a shelf's dB are nearly in step with the gain it is asked for).
+    void shelfFitted (float (*c)[5], int which, int kind, double cornerHz, double atHz, double db, double rate)
+    {
+        if (db == 0.0) { straight (c[which]); return; }
+        double ask = db;
+        for (int round = 0; round < 6; ++round)
+        {
+            shelfOrPeak (c[which], kind, cornerHz, 0.7, ask, rate);
+            const double got = gainDb (c, which + 1, atHz, rate);
+            if (std::abs (got - db) < 0.005 || std::abs (got) < 1.0e-6)
+                break;
+            ask *= db / got;
+        }
+    }
+
+    // A bell of exactly db at its centre, or a straight filter at 0 dB (so a knob at 5 is not a filter that rounds).
+    void bell (float* c, double hz, double q, double db, double rate)
+    {
+        if (db == 0.0) straight (c);
+        else           shelfOrPeak (c, 0, hz, q, db, rate);
+    }
+}
+
+void NamAmp::updateHead (double r) noexcept
+{
+    // The bass head's tone controls, as its manual gives them (the header). The knobs are straight in dB each side of 5.
+    const float hb = value (pHBass), hm = value (pHMid), ht = value (pHTreble);
+    const int hf = std::clamp ((int) std::lround (value (pHFreq)), 0, 4);
+    const bool uh = value (pUltraHi) >= 0.5f, ul = value (pUltraLo) >= 0.5f;
+    const float k[6] { hb, hm, ht, (float) hf, uh ? 1.0f : 0.0f, ul ? 1.0f : 0.0f };
+    const bool flat = hb == 5.0f && hm == 5.0f && ht == 5.0f && ! uh && ! ul;
+    bool same = toneRate == r;
+    for (int i = 0; i < 6; ++i) same = same && k[i] == headKnob[i];
+    if (same && (headOn || flat))
+        return;
+    for (int i = 0; i < 6; ++i) headKnob[i] = k[i];
+
+    if (flat)
+    {
+        // Every knob at 5, both buttons out: the capture as it is, sample for sample. No filter runs.
+        headOn = false;
+        if (current != nullptr)  std::memset (current->head, 0, sizeof (current->head));
+        if (fadingOut != nullptr) std::memset (fadingOut->head, 0, sizeof (fadingOut->head));
+        return;
+    }
+
+    bell (headCoef[0], 40.0, 0.7, (hb - 5.0f) * 2.4, r);                                         // Bass: 12 dB either way at 40 Hz
+    bell (headCoef[1], headMidHz[hf], 0.8, hm < 5.0f ? (hm - 5.0f) * 4.0 : (hm - 5.0f) * 2.0, r);  // Midrange: 20 down, 10 up
+    straight (headCoef[2]);
+    shelfFitted (headCoef, 2, 2, 2500.0, 4000.0, ht < 5.0f ? (ht - 5.0f) * 4.0 : (ht - 5.0f) * 3.0, r);   // Treble: 20 down, 15 up at 4 kHz
+    straight (headCoef[3]);
+    if (uh) shelfFitted (headCoef, 3, 2, 5000.0, 8000.0, 9.0, r);                                // Ultra Hi: 9 dB up at 8 kHz
+    // Ultra Lo: 10 dB down at 500 Hz, and 2 dB up at 40 Hz with the dip's own skirt counted.
+    straight (headCoef[4]);
+    straight (headCoef[5]);
+    if (ul)
+    {
+        bell (headCoef[4], 500.0, 0.7, -10.0, r);
+        const double skirt = gainDb (&headCoef[4], 1, 40.0, r);       // what the dip takes at 40 Hz
+        double ask = 2.0 - skirt;
+        for (int round = 0; round < 6; ++round)
+        {
+            shelfOrPeak (headCoef[5], 1, 80.0, 0.7, ask, r);
+            const double got = gainDb (&headCoef[4], 2, 40.0, r);
+            if (std::abs (got - 2.0) < 0.005) break;
+            ask += 2.0 - got;
+        }
+    }
+    headOn = true;
 }
 
 void NamAmp::updateTone() noexcept
 {
+    const double r = sampleRate() / (double) factor;
+    updateGuitarTone();
+    updateHead (r);
+    toneRate = r;
+}
+
+void NamAmp::updateGuitarTone() noexcept
+{
     const float k[toneBands] = { value (pBass), value (pMiddle), value (pTreble), value (pPresence) };
-    bool same = toneRate > 0.0, flat = true;
+    bool same = toneRate == sampleRate() / (double) factor, flat = true;
     for (int b = 0; b < toneBands; ++b)
     {
         same = same && k[b] == toneKnob[b];
@@ -587,7 +733,6 @@ void NamAmp::updateTone() noexcept
     if (flat)
     {
         toneOn = false;
-        toneRate = 1.0;
         for (int b = 0; b < toneBands; ++b) toneKnob[b] = k[b];
         if (current != nullptr)  std::memset (current->tone, 0, sizeof (current->tone));
         if (fadingOut != nullptr) std::memset (fadingOut->tone, 0, sizeof (fadingOut->tone));
@@ -600,7 +745,6 @@ void NamAmp::updateTone() noexcept
     shelfOrPeak (toneCoef[2], 2, 2600.0, 0.7, (k[2] - 5.0f) * 2.4, r);      // Treble: +-12 dB, a shelf over 2.6 kHz
     shelfOrPeak (toneCoef[3], 2, 5000.0, 0.7, (k[3] - 5.0f) * 1.6, r);      // Presence: +-8 dB, a shelf over 5 kHz
     for (int b = 0; b < toneBands; ++b) toneKnob[b] = k[b];
-    toneRate = r;
     toneOn = true;
 }
 
@@ -633,6 +777,23 @@ void NamAmp::runModel (Model& m, const float* in, float* out, int n) noexcept
             {
                 const auto& c = toneCoef[k];
                 auto& z = m.tone[k];
+                const float y = c[0] * v + z[0];
+                z[0] = c[1] * v - c[3] * y + z[1];
+                z[1] = c[2] * v - c[4] * y;
+                v = y;
+            }
+            out[i] = v;
+        }
+
+    // The bass head's tone controls, after those (only while one is away from flat).
+    if (headOn)
+        for (int i = 0; i < n; ++i)
+        {
+            float v = out[i];
+            for (int k = 0; k < headBands; ++k)
+            {
+                const auto& c = headCoef[k];
+                auto& z = m.head[k];
                 const float y = c[0] * v + z[0];
                 z[0] = c[1] * v - c[3] * y + z[1];
                 z[1] = c[2] * v - c[4] * y;

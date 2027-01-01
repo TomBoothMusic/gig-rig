@@ -2407,6 +2407,42 @@ rate (48 kHz inside 96): bass a low shelf at 110 Hz (2.4 dB a step), middle a be
 - Captures and cab files that are not Tom's own are kept out of the repository (their licences differ). The first ones, a
   GPL collection of Marshall and Vox captures and two open cab files, are in the project files under `amp-models/`.
 
+### The bass head's own tone controls (1 January 2027)
+
+Tom (1 Jan 2027): "building the EQ into the amp, the SVT, much like we did with the rest of the amp models". His bass chain
+ran Split, the Sansamp capture on the DI side, then on the amp side the SVT capture, a Channel EQ (`peq`) and the B-15 capture.
+The SVT captures are the head alone (no speaker, no microphone: their own data says so); the B-15 capture is a whole miked
+flip-top, amp and speaker, so it is the cab after the head. The Channel EQ between them was standing in for the head's own
+tone controls.
+
+The amp effect has six more settings after `reverb`, the 1970s-style valve bass head's panel as its current owner's manual
+gives it (the manual's figures are the judge; the maker's name stays out of the repository):
+
+| Id | On the face | What it does |
+| --- | --- | --- |
+| `hbass` | Bass | 12 dB of cut or boost at 40 Hz (a bell, Q 0.7) |
+| `hmid` | Midrange | 20 dB of cut or 10 dB of boost at the Frequency switch's place (a bell, Q 0.8) |
+| `hfreq` | Frequency | 220 Hz, 450 Hz, 800 Hz (where it starts), 1.6 kHz, 3 kHz |
+| `htreble` | Treble | 20 dB of cut or 15 dB of boost at 4 kHz (a shelf from 2.5 kHz, its gain fitted so 4 kHz gets the figure) |
+| `ultrahi` | Ultra Hi | a button: 9 dB up at 8 kHz (a shelf from 5 kHz, fitted) |
+| `ultralo` | Ultra Lo | a button: 10 dB down at 500 Hz (a bell, Q 0.7) and 2 dB up at 40 Hz (a shelf from 80 Hz, fitted with the dip's own skirt) |
+
+- Knobs run 0 to 10 with 5 flat, straight in dB each side of 5 (ours: the real pots' law is not published), and glide like
+  every knob. The curves' widths are ours; the figures at the named frequencies are the manual's, held by a check to 0.75 dB.
+- They sit where the guitar amps' tone knobs sit: after the capture, before a cab from `Cabs.txt`, at the model's own rate.
+  On the real head the tone stack comes before the power valves; a capture of the whole head can only be shaped after it
+  (our assumption, as for the other amps). **Every knob at 5 and both buttons out, how they start and how every older
+  file reads, is the amp as before, to the last sample** (the filters are not run; a check, part `effects`).
+- **Kept per capture**, like the tone knobs (`ParamInfo::kept`): in `Amp tones.txt` the line's fifth to tenth figures,
+  `<capture> = bass middle treble presence  hbass hmid htreble hfreq ultrahi ultralo`, written only once one of the six is
+  away from flat, so every other line stays four figures. A line of four reads them flat; a figure past its end is held to
+  it. An older build reads the first four and passes over the rest. `NamAmp::toneLineFor` / `keepToneLine`; the four-figure
+  `tonesFor` / `keepTones` still work and keep the six as they are. Checks in `ampChecks`.
+- Only the bass head's face (`amp.head` in `remote/gear.js`, `HEADTONE`) shows them, and it leaves the guitar amps' four off;
+  every other amp face leaves these six off. Its small picture in the chain is squat, so it reads as a head and the next
+  block as its cab. Words in `docs/labels.md`, "The bass head".
+- Tom's Channel EQ after the SVT is untouched: moving its settings onto the head's knobs, and taking it out, waits for Tom.
+
 ### The amp model's curve, worked out quickly (10 December 2026)
 
 An amp model bends the sound with one curve (tanh) several thousand times for every sample. The model's

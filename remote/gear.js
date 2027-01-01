@@ -987,6 +987,10 @@ const satBar = (key, block, o) =>
 const BLUE_NAME = { longer: 56, cap: 14.7, stretch: 1.2 };
 // The settings of the amp's own Reverb and Vibrato: on the combo's face only, left off every other capture's.
 const VIB = ['reverb', 'vibrato', 'speed', 'intensity'];
+// The bass head's own tone controls (1 Jan 2027): on the bass head's face only, left off every other capture's. And the
+// guitar amps' four tone knobs, which the bass head's face leaves off in turn (its own Bass, Midrange and Treble are these).
+const HEADTONE = ['hbass', 'hmid', 'hfreq', 'htreble', 'ultrahi', 'ultralo'];
+const GTRTONE = ['bass', 'middle', 'treble', 'presence'];
 const FACES =
 {
     // ---- the studio units
@@ -1242,7 +1246,7 @@ const FACES =
                      [K ('key', 'S', 'Key', { w: 'lcd' }), K ('hold', 'S', 'Hold', { w: 'btns' })]] },
     // ---- the amp
     amp: { kind: 'amp', cls: 'f-blackface', knob: 'skirt', title: 'Amp', sub: 'captures', m: { k: 'amp', n: ['input', 'output'] },
-           only: (id) => id !== 'middle' && id !== 'presence',
+           only: (id) => id !== 'middle' && id !== 'presence' && ! HEADTONE.includes (id),
            // The amp's own Vibrato (Tom, 30 Dec 2026), the panel's last two knobs: Speed and Intensity, 1 to 10 as printed. The real
            // amp switches it from a footswitch, so the on switch here is ours (the switch job "Vibrato" does the same from the board).
            // Only this face has it: the other captures' amps never had this circuit (VIB below keeps it off their faces).
@@ -1255,14 +1259,23 @@ const FACES =
     // (cab, DI, head). The settings are the amp's own two; only the words beside them change with the gear.
     // head: a big valve bass head (black tolex, a dark control strip with white-ruled boxes, the model's own plate on the right,
     // two rocker switches, a tall black grille with a white piping line and the maker's badge in a ruled box).
-    'amp.head': { kind: 'amp', cls: 'f-bhead', knob: 'bhead', title: 'BASS', sub: 'valve head', m: { k: 'amp', n: ['input', 'output'] },
-                  only: (id) => ! ['bass', 'middle', 'treble', 'presence'].concat (VIB).includes (id), lay: [[BOX ('ruled', K ('input', 'L', 'Gain')), BOX ('ruled', K ('output', 'L', 'Master'))]] },
+    // Since 1 Jan 2027 (Tom: "building the EQ into the amp") its panel is the real head's, left to right as the manual has it:
+    // Gain, the two Ultra buttons, Bass, Midrange, the five-way Frequency switch, Treble, Master. Gain and Master are the amp's
+    // Input and Output; the tone controls sit between the capture and whatever follows it, as on the real head before its
+    // power stage, and are kept per capture (Amp tones.txt). Its small picture is squat, a head and not a cab.
+    'amp.head': { kind: 'amp', cls: 'f-bhead', knob: 'bhead', title: 'BASS', sub: 'valve head', m: { k: 'amp', n: ['input', 'hbass', 'htreble', 'output'] },
+                  only: (id) => ! GTRTONE.concat (VIB).includes (id),
+                  lay: [[BOX ('ruled', K ('input', 'S', 'Gain')),
+                         BOX ('ruled bh-ultra', K ('ultrahi', 'S', 'Ultra Hi', { w: 'lit', ends: ['', ''] }), K ('ultralo', 'S', 'Ultra Lo', { w: 'lit', ends: ['', ''] })),
+                         BOX ('ruled', K ('hbass', 'S', 'Bass')), BOX ('ruled', K ('hmid', 'S', 'Midrange')),
+                         BOX ('ruled', K ('hfreq', 'S', 'Frequency', { w: 'rot', short: (c) => c.replace (' Hz', '').replace (' kHz', 'k') })),
+                         BOX ('ruled', K ('htreble', 'S', 'Treble')), BOX ('ruled', K ('output', 'S', 'Master'))]] },
     // di: a bass preamp and DI box (black crinkle box, gold lettering and a gold line round the controls, the name big under them).
     'amp.di': { kind: 'stomp', cls: 'f-bddi', knob: 'black', title: 'BASS DRIVER', sub: 'DI', foot: 'metal', lamp: 'red', wide: true, m: { k: 'box', n: ['output', 'input'] },
-                only: (id) => ! ['bass', 'middle', 'treble', 'presence'].concat (VIB).includes (id), lay: [[K ('output', 'L', 'Level'), K ('input', 'L', 'Drive')]] },
+                only: (id) => ! GTRTONE.concat (VIB, HEADTONE).includes (id), lay: [[K ('output', 'L', 'Level'), K ('input', 'L', 'Drive')]] },
     // fliptop: a small valve head sitting on its own tall cab (blue-black check covering, silver grille, chrome corners).
     'amp.fliptop': { kind: 'fliptop', cls: 'f-flip', knob: 'chrome', title: 'BASS', sub: 'flip top', m: { k: 'fliptop', n: ['input', 'output'] },
-                     only: (id) => ! ['bass', 'middle', 'treble', 'presence'].concat (VIB).includes (id), lay: [[K ('input', 'M', 'Volume'), K ('output', 'M', 'Master')]] },
+                     only: (id) => ! GTRTONE.concat (VIB, HEADTONE).includes (id), lay: [[K ('input', 'M', 'Volume'), K ('output', 'M', 'Master')]] },
     // topboost: a British valve combo with the bright channel (Tom, 30 Dec 2026), drawn from a photo of the real top panel:
     // a black panel with gold-ruled boxes in the unit's order (power, Master, Tremolo, Reverb, Top Boost, Normal, the inputs),
     // black chicken-head knobs, then the front: a black band with the maker's name from Tom's file and the diamond grille.
@@ -1275,7 +1288,7 @@ const FACES =
     // rockers and the model's own words (from Tom's file) beside them. Gain (how hard the capture is hit), Volume (after it) and
     // the tone knobs (Bass, Middle, Treble, Presence: the amp's EQ, 5 = the capture as it is) turn; the rest are printed (X ('fixed')).
     // dualreverb: the two-channel head with a reverb a channel; a capture is channel B (the lead channel).
-    'amp.dualreverb': { kind: 'mhead', cls: 'f-mh', knob: 'mgold', title: 'Dual Reverb', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.includes (id),
+    'amp.dualreverb': { kind: 'mhead', cls: 'f-mh', knob: 'mgold', title: 'Dual Reverb', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.concat (HEADTONE).includes (id),
                         lay: [[PWR ('mhpower'), X ('mhmodel'),
                                BOX ('mhsec mhopt mhdeco', X ('mhjack', 'Foot Switch'), X ('mhpush', 'Push On (Ch B)')),
                                BOX ('mhsec', X ('mht', 'Master (Ch B)'), ROW (K ('output', 'S', 'Volume'), X ('fixed', 'Reverb'))),
@@ -1285,7 +1298,7 @@ const FACES =
                                BOX ('mhsec mhopt', X ('mht', 'Preamp (Ch A)'), ROW (X ('fixed', 'Gain'))),
                                BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
     // fourchannel: the four-channel head, two rows of channels; the capture's channel (OD1, or OD2 when its name says so) turns.
-    'amp.fourchannel': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.includes (id),
+    'amp.fourchannel': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.concat (HEADTONE).includes (id),
                          lay: [[PWR ('mhpower'), X ('mhmodel'),
                                 BOX ('mhcol mhopt mhopt2', X ('mhbtn', 'Footswitch / MIDI Program'), X ('mhbtn', 'FX Loop')),
                                 BOX ('mhcol mhopt', BOX ('mhsec', X ('mht', 'Master'), ROW (X ('fixed', 'Master 2'), X ('fixed', 'Master 1'))), X ('mhbtn mhmid', 'Master'),
@@ -1295,7 +1308,7 @@ const FACES =
                                 BOX ('mhcol', BOX ('mhsec', X ('mht', 'OD1'), ROW (K ('output', 'S', 'Volume'), K ('bass', 'S', 'Bass'), K ('middle', 'S', 'Middle'), K ('treble', 'S', 'Treble'), K ('input', 'S', 'Gain'), X ('mhbtn', 'OD1 Mode'))), BOX ('mhsec', X ('mht', 'OD2'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'OD2 Mode')))),
                                 BOX ('mhcol mhopt mhopt2', BOX ('mhsec', X ('mht', 'Clean'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Clean Mode'))), BOX ('mhsec', X ('mht', 'Crunch'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Crunch Mode')))),
                                 BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
-    'amp.fourchannel2': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.includes (id),
+    'amp.fourchannel2': { kind: 'mhead', cls: 'f-mh f-mh4', knob: 'mgold', title: 'Four Channel', sub: 'valve head', m: { k: 'head', n: ['input', 'output'] }, only: (id) => ! VIB.concat (HEADTONE).includes (id),
                          lay: [[PWR ('mhpower'), X ('mhmodel'),
                                 BOX ('mhcol mhopt mhopt2', X ('mhbtn', 'Footswitch / MIDI Program'), X ('mhbtn', 'FX Loop')),
                                 BOX ('mhcol mhopt', BOX ('mhsec', X ('mht', 'Master'), ROW (X ('fixed', 'Master 2'), X ('fixed', 'Master 1'))), X ('mhbtn mhmid', 'Master'),
@@ -1306,7 +1319,7 @@ const FACES =
                                 BOX ('mhcol mhopt mhopt2', BOX ('mhsec', X ('mht', 'Clean'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Clean Mode'))), BOX ('mhsec', X ('mht', 'Crunch'), ROW (X ('fixed', 'Volume'), X ('fixed', 'Bass'), X ('fixed', 'Middle'), X ('fixed', 'Treble'), X ('fixed', 'Gain'), X ('mhbtn', 'Crunch Mode')))),
                                 BOX ('mhsec mhdeco', X ('mhjack', 'Input'))]] },
     'amp.topboost': { kind: 'topboost', cls: 'f-tb', knob: 'chicken', title: 'TOP BOOST', sub: 'valve combo', m: { k: 'amp', n: ['input', 'output'] },
-                      only: (id) => ! ['middle', 'presence'].concat (VIB).includes (id), lay: [[PWR ('tbpower'),
+                      only: (id) => ! ['middle', 'presence'].concat (VIB, HEADTONE).includes (id), lay: [[PWR ('tbpower'),
                              BOX ('tbsec', X ('tbt', 'Master'), ROW (K ('output', 'S', 'Volume'), X ('fixed', 'Tone Cut'))),
                              BOX ('tbsec tbopt', X ('tbt', 'Tremolo'), ROW (X ('fixed', 'Depth'), X ('fixed', 'Speed'))),
                              BOX ('tbsec tbopt', X ('tbt', 'Reverb'), ROW (X ('fixed', 'Level'))),
