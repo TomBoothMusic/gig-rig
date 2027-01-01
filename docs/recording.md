@@ -618,7 +618,7 @@ The player bar turns amber and says MASTER:
 | **▶** / **❚❚** | Play, Pause. |
 | **Loop** | The section (or the whole file) round and round. |
 | **Clr** | Clears the section. |
-| **● Rec** | Writes a new master: the section, or the whole file. It starts two seconds early so the compressors have settled, and stops by itself. The file is `Master <time>.wav` in the recording's folder, at the recordings' own rate; while it is written its name ends `(being written)`, so one a crash cut short never looks finished. |
+| **● Rec** | Writes a new master: the section, or the whole file. It starts two seconds early so the compressors have settled, and stops by itself. The file is `Master <time>.wav` in the recording's folder, at the recordings' own rate; while it is written its name ends `(being written)`, so one a crash cut short never looks finished: such a file is never listed as a master, never picked for a client copy and refused if named (1 Jan 2027). |
 | **✕** | Closes the player; Studio goes off. |
 
 When a master is written the screen asks **Keep or Discard**. While the player is open a new recording, a soundcheck, a copy

@@ -3225,6 +3225,9 @@ Things worth knowing:
   same proportion, so match on the kind of playing the sound is for.
 - **The effect and its chain must be switched on**, since it listens to what goes through them. Otherwise the
   rig says so and nothing happens. If the chain is changed while it listens, it stops and changes nothing more.
+- **If the level is moved while it works** (you turn the knob, or a song or preset with the same effects loads), it
+  stops, says "Match stopped: the level was moved, so Match left it there", and leaves the level where it was put.
+  Press Match again to match from there.
 - **If the knob runs out** (a boost cannot go under 0 dB, say) it stops at the end and says so.
 - It works on the retired drives too, and with the carry lock on it is refused like every other control.
 - The app's report has a `Match:` line: listening now, the last outcome, or "not used since the start".

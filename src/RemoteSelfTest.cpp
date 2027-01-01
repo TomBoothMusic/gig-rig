@@ -730,8 +730,14 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                 sender.fxDb[1] = -6.0f;
                 sender.fxDb[0] = -4.0f;
                 mixer.setChannel (2, sender);
+                // A loaded song's own send to it (1 Jan 2027, a review): it goes with the slot, or a slot added again was fed by it.
+                const auto songSendsBefore = mixer.songSends();
+                mixer.setSongSend (3, 1, -2.0f);
+                mixer.setSongSend (3, 0, -5.0f);
                 const auto others = mixer.setup();
                 const bool removed = fine (cmd ("{\"op\":\"mix.fx\",\"f\":1,\"key\":\"remove\",\"value\":true}"));
+                const bool songSendGone = ! mixer.hasSongSend (3, 1) && mixer.sendDb (3, 1) <= mixOffDb
+                                            && mixer.hasSongSend (3, 0) && std::abs (mixer.sendDb (3, 0) + 5.0f) < 0.01f;
                 const auto& now = mixer.setup();
                 const auto plain = defaultMixerSetup().fx[1];
                 bool gone = removed && ! now.fx[1].on && now.fx[1].removed && now.fx[1].name == plain.name && now.fx[1].monDb[0] <= mixOffDb
@@ -743,19 +749,44 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                                              && now.fx[2].name == others.fx[2].name && now.fx[2].on == others.fx[2].on;
                 // Reset (the same day): the slot's name, effect and EQ go back to how a fresh slot starts; whether it is on, where
                 // it is sent and every channel's send to it stay.
-                mixer.setFx (0, [&] { auto x = before.fx[0]; x.name = "Vocal plate"; x.on = true; x.returnDb = -5.0f; x.monDb[1] = -7.0f; x.effect.slots[0].type = "hall"; return x; }());
+                // Its Duck stays too, and a loaded song's own effect for the slot goes (the effect heard is the fresh one).
+                mixer.setFx (0, [&] { auto x = before.fx[0]; x.name = "Vocal plate"; x.on = true; x.returnDb = -5.0f; x.monDb[1] = -7.0f; x.effect.slots[0].type = "hall";
+                                      x.duckKey = 1; x.duckDb = 11.0f; x.duckThreshDb = -25.0f; x.duckReleaseMs = 700.0f; return x; }());
+                mixer.setSongFx (0, [&] { auto x = before.fx[0].effect; x.slots[0].type = "hall"; return x; }());
                 const bool wasReset = fine (cmd ("{\"op\":\"mix.fx\",\"f\":0,\"key\":\"reset\",\"value\":true}"))
+                                        && ! mixer.hasSongFx (0) && mixer.effectNow (0).toText() == defaultMixerSetup().fx[0].effect.toText()
+                                        && mixer.setup().fx[0].duckKey == 1 && std::abs (mixer.setup().fx[0].duckDb - 11.0f) < 0.01f
+                                        && std::abs (mixer.setup().fx[0].duckThreshDb + 25.0f) < 0.01f && std::abs (mixer.setup().fx[0].duckReleaseMs - 700.0f) < 0.01f
                                         && mixer.setup().fx[0].name == defaultMixerSetup().fx[0].name && mixer.setup().fx[0].effect.toText() == defaultMixerSetup().fx[0].effect.toText()
                                         && mixer.setup().fx[0].eq.toText() == defaultMixerSetup().fx[0].eq.toText()
                                         && mixer.setup().fx[0].on && ! mixer.setup().fx[0].removed && std::abs (mixer.setup().fx[0].returnDb + 5.0f) < 0.01f
                                         && std::abs (mixer.setup().fx[0].monDb[1] + 7.0f) < 0.01f && std::abs (mixer.setup().channel[2].fxDb[0] + 4.0f) < 0.01f;
                 mixer.setFx (0, before.fx[0]);
                 const bool back = fine (cmd ("{\"op\":\"mix.fx\",\"f\":1,\"key\":\"on\",\"value\":true}")) && mixer.setup().fx[1].on && ! mixer.setup().fx[1].removed
-                                    && ! (bool) api.state()["mixer"]["fx"][1]["spare"];
+                                    && ! (bool) api.state()["mixer"]["fx"][1]["spare"] && mixer.sendDb (3, 1) <= mixOffDb;
+                // Switched on by another road (the laptop's Mixer tab hands in the whole slot): never left marked removed.
+                const bool otherRoad = [&]
+                {
+                    auto x = mixer.setup().fx[1];
+                    x.on = false;
+                    x.removed = true;
+                    mixer.setFx (1, x);
+                    const bool held = mixer.setup().fx[1].removed;
+                    x.on = true;
+                    mixer.setFx (1, x);
+                    const bool byFx = ! mixer.setup().fx[1].removed;
+                    x.on = false;
+                    mixer.setFx (1, x);
+                    auto all = mixer.setup();
+                    all.fx[1].on = true;
+                    mixer.setAll (all);
+                    return held && byFx && ! mixer.setup().fx[1].removed;
+                }();
                 mixer.setFx (1, before.fx[1]);
                 mixer.setChannel (2, before.channel[2]);
-                check (gone && restUntouched && wasReset && back && screens.contains ("fxRemoveButton") && screens.contains ("fxSetupPage") && screens.contains ("fxFeedsPage") && screens.contains ("'Save as default'") && screens.contains ("fx-off-note"),
-                       "remote: removing an effect slot switches it off, clears it and every channel's send to it and takes it off the screens, nothing else moves, and + FX brings it back; Reset puts a slot's name, effect and EQ back to a fresh slot's and leaves its levels and every send; the slot's first page, Setup, has its name, colour, On / Off, both saves and Remove, its Feeds page has every channel's send, and every page of the slot says so while it is off");
+                mixer.setSongSends (songSendsBefore);
+                check (gone && songSendGone && otherRoad && restUntouched && wasReset && back && screens.contains ("fxRemoveButton") && screens.contains ("fxSetupPage") && screens.contains ("fxFeedsPage") && screens.contains ("'Save as default'") && screens.contains ("fx-off-note"),
+                       "remote: removing an effect slot switches it off, clears it and every channel's send to it and takes it off the screens, nothing else moves, and + FX brings it back; a loaded song's own sends to it go with it (the song's other sends stay); a slot switched on by any road (the laptop's Mixer tab, a whole set-up) is never left marked removed; Reset puts a slot's name, effect and EQ back to a fresh slot's, takes away a loaded song's own effect for it, and leaves its levels, its Duck and every send; the slot's first page, Setup, has its name, colour, On / Off, both saves and Remove, its Feeds page has every channel's send, and every page of the slot says so while it is off");
             }
 
             // Duck (1 Jan 2027): the page sets an effect's key channel and its three settings, the state says them back, a
@@ -777,12 +808,14 @@ void runRemoteSelfTest (const std::function<void (bool, const juce::String&)>& c
                                       && std::abs ((double) api.state()["mixer"]["fx"][2]["ear"][1] + 9.0) < 0.01 && mixer.setup().fx[2].earDb[0] >= earsAsMonitor
                                       && ! fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"ear1\",\"value\":\"loud\"}"))
                                       && fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"ear1\",\"value\":\"monitor\"}")) && mixer.setup().fx[2].earDb[1] >= earsAsMonitor;
-                const bool cleared = fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"reset\",\"value\":true}")) && mixer.setup().fx[2].duckKey == -1
+                // Reset keeps the Duck (it is a level, like the sends: 1 Jan 2027, a review); key 0 takes it away.
+                const bool cleared = fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"reset\",\"value\":true}")) && mixer.setup().fx[2].duckKey == 0
+                                       && fine (cmd ("{\"op\":\"mix.fx\",\"f\":2,\"key\":\"duckKey\",\"value\":0}")) && mixer.setup().fx[2].duckKey == -1
                                        && ! api.live()["mix"].hasProperty ("duck");
                 mixer.setFx (2, before.fx[2]);
                 mixer.setOn (mixerWasOn);
-                check (said && refused && earSet && cleared && screens.contains ("fxDuckRow") && screens.contains ("' IEM'") && screens.contains ("x.bt"),
-                       "remote: an effect's Duck key, Depth, Thresh and Rel are set from the page and said back, the live data gives each slot's dip only while one has a key, a number that is no channel is refused, and Reset takes the key away; an effect's own in-ear level is set by a number and handed back by the word monitor; the page has the in-ear fader and Bluetooth among the inputs");
+                check (said && refused && earSet && cleared && screens.contains ("fxDuckRow") && screens.contains ("' IEM'") && screens.contains ("iemSendFader") && screens.contains ("'monitor'") && screens.contains ("btCan"),
+                       "remote: an effect's Duck key, Depth, Thresh and Rel are set from the page and said back, the live data gives each slot's dip only while one has a key, a number that is no channel is refused, Reset keeps the key and key 0 takes it away; an effect's own in-ear level is set by a number and handed back by the word monitor, which the page sends on a double tap or Follow; the page has the in-ear fader and Bluetooth among the inputs");
             }
 
             // Tom's front, middle, back and room reverbs (28 Dec 2026): a slot set up as one becomes the classic reverb with E/L on

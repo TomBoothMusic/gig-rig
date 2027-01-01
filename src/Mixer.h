@@ -319,7 +319,7 @@ struct MixFxSetup
     int colour = -1;
     /** Removed (Tom, 1 Jan 2027: "couldn't find a way to delete them"): the slot is off, nothing is sent to it and it is on
         no screen until + FX adds it again, the way FX 5 to FX 8 start. Only ever true while the slot is off; switching it on
-        clears it. Saved with the act, key removed= in [fx N], written only when set, so every older act has none removed. */
+        by any road clears it (Mixer::pushFx). Saved with the act, key removed= in [fx N], written only when set, so every older act has none removed. */
     bool removed = false;
     /** Duck (Tom, 1 Jan 2027: "the reverb or delay dips while you sing and comes up in the gaps"): the channel whose sound
         turns this effect down, or -1 for none. It is heard after that channel's own processing and before its fader, loops

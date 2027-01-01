@@ -829,10 +829,11 @@ const isStandardOrder = (ch) => stripOrder (ch).every ((k, i) => k === i);
 /** One send on a channel's Sends page as an upright fader, well apart from the next (Tom, 3 Dec 2026: sliders lying close
     together are too easy to bump, mainly on the landscape screens). Dragged, never jumped, like the faders page; the
     Adjust knob turns the one last touched. cls gives it the colour of where it goes (main, a monitor, a fill, an effect). */
-const sendFader = (label, cls, db, change, tap) =>
+const sendFader = (label, cls, db, change, tap, back) =>
 {
     let now = db;
     const f = GR.fader (db, (v) => { now = v; change (v); });
+    if (back) GR.onDoubleTap (f, back);       // twice on the fader: back to where it starts
     const el = h ('div', { class: 'send ' + cls + (tap ? ' has-tap' : '') }, h ('div', { class: 'send-name', text: label }), f, tap ? sendTapButton (label, tap) : null);
     return GR.adjustable (el, label, { text: () => GR.db (now),
         step: (dir, fine) => { now = GR.stepDb (now, dir * (fine ? 0.1 : 1)); change (now); GR.render(); } });
@@ -853,6 +854,16 @@ const sendTapButton = (label, tap) =>
         tap.change (v);
     };
     return b;
+};
+/** An effect's own level in a monitor's in-ears (1 Jan 2027). While it follows the monitor's send it is drawn dimmed with
+    Follow lit under it; moved, it is its own and Follow is dark. Twice on the fader, or Follow, makes it follow again. */
+const iemSendFader = (monName, own, db, change, follow) =>
+{
+    const el = sendFader (monName + ' IEM', 'v-iem has-tap' + (own ? '' : ' follows'), db, change, null, follow);
+    el.append (h ('button', { class: 'send-tap' + (own ? '' : ' on'), type: 'button', text: 'Follow',
+                              'aria-label': monName + ' IEM: ' + (own ? 'its own level. Press to follow the monitor\'s send again.' : 'follows the monitor\'s send.'),
+                              onclick: () => { if (own) follow(); } }));
+    return el;
 };
 const sendNote = (label, cls, text) => h ('div', { class: 'send none ' + cls }, h ('div', { class: 'send-name', text: label }), h ('p', { class: 'hint', text }));
 
@@ -1356,7 +1367,10 @@ function fxItems (f)
                     const own = e.ear && e.ear[i] !== null && e.ear[i] !== undefined;
                     return [
                         sendFader (o.name + (ears && ! own ? ' + IEM' : ''), 'v-mon', e.mon[i], (v) => { e.mon[i] = v; set ('mon' + i, v); if (ears && ! own) GR.render(); }),
-                        ears ? sendFader (o.name + ' IEM', 'v-iem', own ? e.ear[i] : e.mon[i], (v) => { e.ear = e.ear || []; const was = own; e.ear[i] = v; set ('ear' + i, v); if (! was) GR.render(); }) : null ];
+                        ears ? iemSendFader (o.name, own, own ? e.ear[i] : e.mon[i],
+                            (v) => { e.ear = e.ear || []; const was = own; e.ear[i] = v; set ('ear' + i, v); if (! was) GR.render(); },
+                            // Twice on it, or Follow, hands it back to the monitor's send (1 Jan 2027: one stray touch had cut it loose for good).
+                            () => { e.ear = e.ear || []; e.ear[i] = null; set ('ear' + i, 'monitor'); GR.render(); }) : null ];
                 }),
                 ownFills (m).map ((x) => sendFader (x.o.name, 'v-fill', fillSend (e, x.i), (v) => { e.fill[x.i] = v; set ('fill' + x.i, v); }))) ] },
     ]);
@@ -1792,10 +1806,13 @@ GR.screens.mixer = (root) =>
     // An in-ear channel is left out unless the gig is on in-ears and it is on (Tom, 29 Nov 2026).
     // Bluetooth's fader is the last of the inputs (Tom, 1 Jan 2027: "that Bluetooth fader should probably go in the input
     // section"; it was beside the effects' returns): the phone's sound is a source, like a channel. Only on a rig that can play it.
-    const shown = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => shownChannel (x.ch))
-        .concat (GR.state.bt && GR.state.bt.can ? [{ bt: true }] : []);
+    // Bluetooth is drawn after the last channel of the last Inputs tab and is left out of the count of faders that makes
+    // the tabs (1 Jan 2027): counted as a channel it filled the row, so "+ Ch" never showed, and a spare channel switched
+    // on gave the board's screen a second Inputs tab holding Bluetooth alone.
+    const btCan = !! (GR.state.bt && GR.state.bt.can);
+    const shown = m.channels.map ((ch, c) => ({ ch, c })).filter ((x) => shownChannel (x.ch));
     const inBanks = [];
-    for (let from = 0; from < shown.length; from += per)
+    for (let from = 0; from < Math.max (shown.length, btCan ? 1 : 0); from += per)
         inBanks.push ({ id: 'in' + inBanks.length, from, to: Math.min (shown.length, from + per),
                         label: shown.length <= per ? 'Inputs' : bankSpan ('In', from + 1, Math.min (shown.length, from + per)) });
     // Tom's own banks come first (5 Dec 2026): the faders he reaches for in a gig, on one page, and the page opens on the first.
@@ -1947,12 +1964,15 @@ GR.screens.mixer = (root) =>
         }));
 
     // The inputs: every channel, then Bluetooth, which goes to the main output only and so is drawn only while the faders show the main mix.
+    const lastIn = inBank && inBank === inBanks[inBanks.length - 1];
     if (inBank)
-        shown.forEach ((x, at) => { if (at >= inBank.from && at < inBank.to) { if (x.bt) { if (kind === 'main') btStrip(); } else chStrip (x.ch, x.c); } });
+        shown.forEach ((x, at) => { if (at >= inBank.from && at < inBank.to) chStrip (x.ch, x.c); });
+    if (lastIn && btCan && kind === 'main') btStrip();
 
-    // After the last input strip: the way to a spare channel that is still off (its page has From and On).
+    // After the last input strip: the way to a spare channel that is still off (its page has From and On). Counted against
+    // the channel strips only, never Bluetooth's.
     const spareAt = m.channels.findIndex (hiddenSpare);
-    if (inBank && inBank === inBanks[inBanks.length - 1] && spareAt >= 0 && strips.length < per)
+    if (lastIn && spareAt >= 0 && inBank.to - inBank.from < per)
         strips.push (h ('button', { class: 'btn ghost add-ch', title: 'Set up a spare channel', onclick: () => { GR.ui.mixPage = { kind: 'ch', i: spareAt }; GR.render(); } },
             h ('b', { text: '+ Ch' }), h ('small', { text: m.channels.filter (hiddenSpare).length + ' spare' })));
 

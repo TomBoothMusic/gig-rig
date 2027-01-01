@@ -1518,6 +1518,10 @@ void Mixer::pushFx (int f, bool first)
     auto& s = now.fx[(size_t) f];
     s.effect = conformFx (s.effect);
     s.eq = conformFxEq (s.eq);
+    // A removed slot is only ever one that is off (1 Jan 2027): whatever switched it on (the page's + FX, the laptop's Mixer tab,
+    // a whole set-up handed in) it is an ordinary slot again. The one place every way in passes.
+    if (s.on)
+        s.removed = false;
 
     if (first)  a.pre.setModel (s.eq);
     else        a.pre.setModelGently (s.eq);

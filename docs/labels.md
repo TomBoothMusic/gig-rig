@@ -287,6 +287,7 @@ table above. The setting behind each is unchanged: only the word on the knob is 
 | **+ IEM** (after a monitor's name on an effect's Sends page) | That send also feeds the same person's in-ears. |
 | **Duck key**, **Depth**, **Thresh**, **Rel** (an effect slot's Setup page) | Duck: the channel that turns this effect down while it sounds, how far it dips, how loud the key must be, and how long the effect takes to come back. The small figure beside them is how far it is down now. |
 | **Tom IEM** (an effect's Sends page; the monitor's own name) | The effect's own level in that person's in-ears. Until it is moved it follows the monitor's fader, which then reads **+ IEM**. |
+| **Follow** (under an effect's **Tom IEM** fader) | Lit: the in-ear level follows the monitor's send. Dark: it has its own level. Press it, or tap the fader twice, to follow again. |
 | **Remove FX** | Clears the slot, switches it off, takes away every send to it and takes it off the screens. **+ FX** brings a fresh one back. |
 | **OFF** (under a name on the FX faders) | That effect slot is switched off. |
 | **Harmony**, **Voice 2**, **Level 2** | The vocal harmony's first voice, its second voice and the second voice's level. |
