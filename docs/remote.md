@@ -906,6 +906,19 @@ the short name in brackets here.
 - **The Remix window on an upright phone** (R4). The Speakers knob, **OUT 1+2** and the meters are in one row above the faders, and
   the faders are one row that slides sideways. Code: the portrait block for `.screen-record.remix`.
 
+
+### Tom's look on the board, 2 Jan 2027
+
+- **Measure with the scroll bar.** A page that works its layout out from `#main`'s size does so while the last page is still in
+  it, so `clientWidth` is a scroll bar narrower after a page that scrolled (the board's Chrome draws a real one). The pedalboard's
+  pedals to a row now use `offsetWidth`: it went between two and three rows by which effect's page Tom came back from.
+- **A chain that ends at Join** (Tom's bass) draws OUT under Join in the split panel (`outHere`, `.split-end`, `.split-out`),
+  not on a row of its own, and the pedals-to-a-row sums count a split region as its two lanes of narrower pedals. The bass
+  fits the board with no scrolling.
+- **The Rig front** keeps to the page's height on the board and a landscape tablet (`--main-h`): the warnings sit at the top of
+  the health card, and the health list and the doors each scroll by themselves if ever too long. It used to scroll a few points
+  on the W1 and, scrolled to the bottom, moved as the health lines were redrawn.
+
 ## Not built yet
 
 - A password or a "look but do not touch" mode.
