@@ -564,7 +564,7 @@ GR.splitRegions = splitRegions;
 
 /** One split region across the whole pedalboard: the fork, the DI lane over the amp lane (or the dry sound, with no Amp side), Join
     with its blend. Each piece opens its own page, as a pedal does. entry: the board column the sound comes down from. */
-const splitPanel = (chain, r, pedalButton, cols, entry, gap, width) =>
+const splitPanel = (chain, r, pedalButton, cols, entry, gap, width, outHere) =>
 {
     const slots = chain.slots, join = slots[r.join], split = slots[r.split];
     const ampAt = r.amp >= 0 ? r.amp : r.join;
@@ -595,11 +595,14 @@ const splitPanel = (chain, r, pedalButton, cols, entry, gap, width) =>
         h ('div', { class: 'split-lanes' },
             lane ('di', 'DI', di, diHeard),
             r.amp >= 0 ? lane ('amp', 'AMP', amp, ampHeard, r.amp) : lane ('amp dry', 'DRY', [], ampHeard)),
+        h (outHere ? 'div' : 'span', { class: outHere ? 'split-end' : 'split-end-none' },
         h ('button', { class: 'split-join' + (joinOn ? ' on' : ''), 'aria-label': 'Open Join, blend ' + blend, onclick: open (r.join) },
             h ('b', { text: 'JOIN' }),
             h ('span', { class: 'join-dial' }, h ('i', { class: 'join-turn' })),
             h ('span', { class: 'join-mix' }, h ('small', { text: 'DI' }), h ('em', { text: String (100 - blend) }), h ('small', { text: 'AMP' }), h ('em', { text: String (blend) })),
-            h ('i', { class: 'pedal-lamp' })));
+            h ('i', { class: 'pedal-lamp' })),
+            // A chain that ends at Join (Tom's bass, 2 Jan 2027): OUT sits under Join instead of taking a row of its own.
+            outHere ? h ('div', { class: 'jack split-out' }, h ('b', { text: 'OUT' }), h ('small', { text: 'mixer' })) : null));
     el.style.setProperty ('--cols', String (cols));
     el.classList.toggle ('narrow', narrow);
     el.style.setProperty ('--lane-cols', String (laneCols));
@@ -650,8 +653,10 @@ const splitPanel = (chain, r, pedalButton, cols, entry, gap, width) =>
                 + ' Q ' + n (jx) + ' ' + n (ay) + ' ' + n (jx) + ' ' + n (ay + rad), ! ampHeard),
             // the DI lane: from the fork across to Join, round its corner and down Join to the amp lane
             path ('M ' + n (fx) + ' ' + n (dy) + ' H ' + n (jx - rad) + ' Q ' + n (jx) + ' ' + n (dy) + ' ' + n (jx) + ' ' + n (dy + rad) + ' V ' + n (ay), ! diHeard),
-            // out: from Join down past the panel and along to the column the next row starts in
-            path ('M ' + n (jx) + ' ' + n (ay) + ' V ' + n (bottom) + ' ' + turn (n (jx), n (outX), n (bottom), true) + 'V ' + n (bottom + 2)));
+            // out: from Join down past the panel and along to the column the next row starts in, or down to OUT under Join
+            outHere
+                ? path ('M ' + n (jx) + ' ' + n (ay) + ' V ' + n (el.querySelector ('.split-out').getBoundingClientRect().top - box.top + 20))
+                : path ('M ' + n (jx) + ' ' + n (ay) + ' V ' + n (bottom) + ' ' + turn (n (jx), n (outX), n (bottom), true) + 'V ' + n (bottom + 2)));
     };
     if (typeof ResizeObserver === 'function') new ResizeObserver (draw).observe (el);
     requestAnimationFrame (draw);
@@ -770,7 +775,10 @@ GR.screens.effects = (root) =>
     // The pedalboard: the sound comes in at the top left and snakes along each row and back along the next.
     const main = document.getElementById ('main');
     const coarse = window.matchMedia && window.matchMedia ('(pointer: coarse)').matches;
-    const width = Math.min (1100, (main ? main.clientWidth : 360)) - 32 - (coarse ? 40 : 0);
+    // The width WITH any scroll bar: this runs while the last page is still in #main, and a page that scrolled (an effect's page,
+    // on a screen with a real scroll bar such as the board's) made the pedalboard one or three pedals a row narrower (Tom, 2 Jan 2027).
+    const mainW = main ? main.offsetWidth : 360;
+    const width = Math.min (1100, mainW) - 32 - (coarse ? 40 : 0);
     const gap = 14;
     let cols = GR.clamp (Math.floor ((width + gap) / ((width < 520 ? 84 : 118) + gap)), 2, 8);
     const pedalButton = (slot, i) => h ('button', { class: 'pedal-btn', 'aria-label': 'Open ' + typeOf (slot.type).name + (slot.on ? ', on' : ', off'),
@@ -788,17 +796,24 @@ GR.screens.effects = (root) =>
         segs.push ({ run }); segs.push ({ region: r }); run = []; run.last = r.join + 1;
     });
     for (let i = run.last; i < chain.slots.length; ++i) run.push ({ slot: chain.slots[i], i });
-    run.push ({ jack: 'OUT', sub: 'mixer' });
-    segs.push ({ run });
+    // A chain that ends at Join draws OUT inside the split panel, under Join, so it takes no row of its own.
+    if (run.length === 0 && segs.length && segs[segs.length - 1].region) segs[segs.length - 1].outHere = true;
+    else { run.push ({ jack: 'OUT', sub: 'mixer' }); segs.push ({ run }); }
 
     // On the board and a landscape tablet (Trial E2, UI sweep 1 Jan 2027): more, smaller pedals to a row, down to the phone's
     // 84 points, until the whole chain fits the screen's height without scrolling. Past that, the usual count.
     if (document.documentElement.classList.contains ('rail') && main)
     {
-        const boardW = Math.min (1100, main.clientWidth) - 32;
-        const rowsAt = (n) => segs.reduce ((t, seg) => t + (seg.region ? 1.15 : Math.ceil (seg.run.length / n)), 0);
-        const heightAt = (n) => { const cw = (boardW - 20 - (n - 1) * gap) / n; return rowsAt (n) * (Math.min (170, cw) * 4 / 3 + gap) + 26; };
-        const room = main.clientHeight - 190;       // the top row, the row of ways in, the gaps and the screen's own padding
+        const boardW = Math.min (1100, mainW) - 32;
+        // A split region is its two lanes of pedals, the 30 points between them and its own padding. A lane's pedals are narrower
+        // than the board's: the lanes span all but two columns with 30 points between pedals (splitPanel, laneCols at its least).
+        const heightAt = (n) =>
+        {
+            const cw = (boardW - 20 - (n - 1) * gap) / n, ph = Math.min (170, cw) * 4 / 3;
+            const lw = n > 3 ? (boardW - 20) / n - 30 * (n - 3) / (n - 2) : cw, lh = Math.min (170, lw) * 4 / 3;
+            return segs.reduce ((t, seg) => t + (seg.region ? 2 * lh + 54 + gap : Math.ceil (seg.run.length / n) * (ph + gap)), 0) + 26;
+        };
+        const room = main.clientHeight - 140;       // the top row, the row of ways in, the gaps and the screen's own padding (measured on the board, 2 Jan 2027)
         if (heightAt (cols) > room)
             for (let n = cols + 1; (boardW - 20 - (n - 1) * gap) / n >= 84; ++n)
                 if (heightAt (n) <= room) { cols = n; break; }
@@ -810,7 +825,7 @@ GR.screens.effects = (root) =>
     {
         if (seg.region)
         {
-            const panel = splitPanel (chain, seg.region, pedalButton, cols, entry, gap, width);
+            const panel = splitPanel (chain, seg.region, pedalButton, cols, entry, gap, width, seg.outHere);
             panel.style.gridRow = String (row + 1);
             panel.style.gridColumn = '1 / -1';
             cells.push (panel);
@@ -3343,8 +3358,8 @@ GR.screens.rig = (root) =>
         root.classList.add ('rig-front');
         root.append (
             h ('div', { class: 'rig-top' }, startButton, offButton, gigCard),
-            r.warnings.map ((w) => h ('div', { class: 'note warn', text: w })),
-            h ('section', { class: 'card rig-health' }, healthHead, healthList),
+            // The warnings at the top of the health card, so the front keeps two rows and fits the board (Tom, 2 Jan 2027).
+            h ('section', { class: 'card rig-health' }, r.warnings.map ((w) => h ('div', { class: 'note warn', text: w })), healthHead, healthList),
             h ('div', { class: 'choices rig-doors' },
                 doors.map ((d) => h ('button', { class: 'choice go', onclick: () => { GR.rigGo ({ kind: 'card', id: d.id }); } }, h ('b', { text: d.label }))),
                 bringDoor.el));
